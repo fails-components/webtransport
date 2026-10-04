@@ -228,6 +228,8 @@ export class WebSocketParser extends ParserBaseHttp2 {
     }
     /** @type {boolean|undefined} */
     this.rfin = undefined
+    /** @type {Number|undefined} */
+    this.rtype = undefined
 
     this.bidirectionalLimitsSet = false
     this.unidirectionalLimitsSet = false
@@ -538,7 +540,11 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     this.contframes = undefined // reset
                   }
                 } else {
-                  if (!this.contframes) this.contframes = []
+                  if (!this.contframes)
+                    /**
+                     * @type {Uint8Array[]}
+                     */
+                    this.contframes = []
                   const newframes = getUint8ArraysfromBuffer(
                     bufferstate,
                     offsetend - bufferstate.offset

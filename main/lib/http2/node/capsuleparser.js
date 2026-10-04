@@ -51,6 +51,8 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
     /** @type {boolean|undefined} */
     this.rfin = undefined
     this.remainlength = 0
+    /** @type {Number|undefined} */
+    this.rtype = undefined
   }
 
   /**
