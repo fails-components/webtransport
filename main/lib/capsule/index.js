@@ -14,18 +14,18 @@ export const SETTINGS_WT_SET = [
 ]
 
 /**
- * @type {typeof import("./node/capsuleparser.js").Http2CapsuleParser}}
+ * @type {typeof import("./parser/node/capsuleparser.js").Http2CapsuleParser}}
  */
 let Http2CapsuleParser
 /**
- * @type {typeof import("./node/websocketparser.js").WebSocketParser }
+ * @type {typeof import("./parser/node/websocketparser.js").WebSocketParser }
  */
 let WebSocketParser
 
 /**
  * @param {object} args
- * @param {typeof import("./node/capsuleparser.js").Http2CapsuleParser} args.Http2CapsuleParser
- * @param {typeof import("./node/websocketparser.js").WebSocketParser} args.WebSocketParser
+ * @param {typeof import("./parser/node/capsuleparser.js").Http2CapsuleParser} args.Http2CapsuleParser
+ * @param {typeof import("./parser/node/websocketparser.js").WebSocketParser} args.WebSocketParser
  */
 
 export function setupNodejsParser({
@@ -37,13 +37,13 @@ export function setupNodejsParser({
 }
 
 /**
- * @type {typeof import("./browser/browserparser.js").BrowserParser}}
+ * @type {typeof import("./parser/browser/browserparser.js").BrowserParser}}
  */
 let BrowserParser
 
 /**
  * @param {object} args
- * @param {typeof import("./browser/browserparser.js").BrowserParser} args.BrowserParser
+ * @param {typeof import("./parser/browser/browserparser.js").BrowserParser} args.BrowserParser
  */
 
 export function setupBrowserParser({ BrowserParser: BrowserParserImport }) {

@@ -1,7 +1,7 @@
 import { WebTransportBase } from './webtransportbase.js'
 import { HttpWTSession, konInitialError } from './session.js'
 import { HttpClient } from './client.js'
-import { Http2WebTransportBrowser } from './http2/browser/browser.js'
+import { Http2WebTransportBrowser } from './browserpolyfill/browser.js'
 import { logger } from './utils.js'
 import { WebTransportError } from './error.js'
 

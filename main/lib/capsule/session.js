@@ -3,12 +3,12 @@
  * @typedef {import('../dom.js').WebTransportSendGroup} WebTransportSendGroup
  * @typedef {import('../dom.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  */
-import { ParserBase } from './parserbase.js'
-import { FlowController } from './flowcontroller.js'
-import { StreamIdManager } from './streamidmanager.js'
+import { ParserBase } from './parser/parserbase.js'
+import { FlowController } from './quicheport/flowcontroller.js'
+import { StreamIdManager } from './quicheport/streamidmanager.js'
 import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'
 
-import { primordials } from './backports/primordials.cjs'
+import { primordials } from '../nodebackports/primordials.cjs'
 
 const {
   // @ts-ignore
@@ -28,10 +28,10 @@ const {
 } = primordials
 
 /**
- * @typedef {import('../types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('../types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('../types').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('./flowcontroller.js').FlowControlable} FlowControlable
+ * @typedef {import('../types.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('../types.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('../types.js').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('./quicheport/flowcontroller.js').FlowControlable} FlowControlable
  */
 
 // next partially copied from node.js, c.f. the applicable license in backports LICENSE.nodejs

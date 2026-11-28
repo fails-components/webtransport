@@ -1,11 +1,11 @@
-import { FlowController } from './flowcontroller.js'
-import { ParserBase } from './parserbase.js'
+import { FlowController } from './quicheport/flowcontroller.js'
+import { ParserBase } from './parser/parserbase.js'
 import { logger } from '../utils.js'
 import { WebTransportError } from '../error.js'
 // @ts-ignore
 import { getWriter } from './backports/writer.cjs'
 
-import { primordials } from './backports/primordials.cjs'
+import { primordials } from '../nodebackports/primordials.cjs'
 
 const {
   // @ts-ignore
@@ -56,7 +56,7 @@ const log = logger(`webtransport:capsulewebtransportstream(${pid})`)
  * @typedef {import('../types').ReadDataInt} ReadDataInt
  * @typedef {import('../types').FlowControlable} FlowControlable
  * @typedef {import('../types').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('./streamidmanager.js').StreamIdManager} StreamIdManager
+ * @typedef {import('./quicheport/streamidmanager.js').StreamIdManager} StreamIdManager
  */
 
 /**

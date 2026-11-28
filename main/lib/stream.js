@@ -2,7 +2,7 @@ import { ReadableStream, WritableStream } from './webstreams.js'
 import { logger } from './utils.js'
 import { WebTransportError } from './error.js'
 import { canByteStream } from './features.js'
-import { drainableProtocol } from './http2/backports/types.cjs'
+import { drainableProtocol } from './nodebackports/types.cjs'
 import { kSendGroupId } from './session.js'
 
 const pid = typeof process !== 'undefined' ? process.pid : 0

@@ -20,9 +20,9 @@ import {
   detachReadBuffers
 } from '../bufferHelper.js'
 import { ParserBaseHttp2 } from '../parserbasehttp2.js'
-import { logger } from '../../utils.js'
+import { logger } from '../../../utils.js'
 
-import { primordials } from '../backports/primordials.cjs'
+import { primordials } from '../../../nodebackports/primordials.cjs'
 
 const {
   // @ts-ignore

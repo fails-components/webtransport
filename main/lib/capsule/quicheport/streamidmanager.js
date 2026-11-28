@@ -1,6 +1,6 @@
-import { logger } from '../utils.js'
+import { logger } from '../../utils.js'
 
-import { primordials } from './backports/primordials.cjs'
+import { primordials } from '../../nodebackports/primordials.cjs'
 
 const {
   // @ts-ignore
@@ -18,7 +18,7 @@ const {
 } = primordials
 
 /**
- * @typedef {import('../types').StreamIdClient} StreamIdClient
+ * @typedef {import('../../types.js').StreamIdClient} StreamIdClient
  */
 
 function GetMaxStreamCount() {
@@ -27,10 +27,12 @@ function GetMaxStreamCount() {
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:streamidmanager(${pid})`)
-// Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++ and this javascript translation
+// Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
+// and the javascript translation
 // Copyright (c) 2018 The Chromium Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// found in the LICENSE.chromium  file.
+// changes made after the translation are covered by the main license of this package
 
 export class StreamIdManager {
   /**

@@ -1,7 +1,7 @@
 import { HttpWTSession, konInitialError } from './session.js'
 import { WebTransportBase } from './webtransportbase.js'
 import { HttpClient } from './client.js'
-import { Http2WebTransportClient } from './http2/node/index.js'
+import { Http2WebTransportClient } from './http2node/index.js'
 import { logger } from './utils.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)

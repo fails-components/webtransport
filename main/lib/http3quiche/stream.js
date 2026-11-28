@@ -1,5 +1,5 @@
 // @ts-ignore
-import { drainableProtocol } from '../http2/backports/types.cjs'
+import { drainableProtocol } from '../nodebackports/types.cjs'
 
 /**
  * @typedef {import('../types').OnStreamErrorCallback} OnStreamErrorCallback
