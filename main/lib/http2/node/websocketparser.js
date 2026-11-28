@@ -594,12 +594,17 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     if (typeof streamid !== 'undefined') {
                       const stream = MapPrototypeGet(this.wtstreams, streamid)
                       const code = readVarInt(wbufferstate)
+                      const reliableSize =
+                        type === ParserBase.WT_RESET_STREAM
+                          ? readVarInt(bufferstate)
+                          : undefined
                       if (stream && typeof code !== 'undefined') {
                         stream.onStreamSignal(
                           type === ParserBase.WT_RESET_STREAM
                             ? 'resetStream'
                             : 'stopSending',
-                          Number(code)
+                          Number(code),
+                          reliableSize
                         )
                       }
                     }

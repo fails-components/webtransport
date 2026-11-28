@@ -125,12 +125,17 @@ export class BrowserParser extends ParserBase {
           if (typeof streamid !== 'undefined') {
             const stream = MapPrototypeGet(this.wtstreams, streamid)
             const code = readVarInt(bufferstate)
+            const reliableSize =
+              type === ParserBase.WT_RESET_STREAM
+                ? readVarInt(bufferstate)
+                : undefined
             if (stream && typeof code !== 'undefined') {
               stream.onStreamSignal(
                 type === ParserBase.WT_RESET_STREAM
                   ? 'resetStream'
                   : 'stopSending',
-                Number(code)
+                Number(code),
+                reliableSize
               )
             }
           }

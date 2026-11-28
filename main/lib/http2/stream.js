@@ -65,7 +65,7 @@ const log = logger(`webtransport:capsulewebtransportstream(${pid})`)
  * @property {(params: { data: Uint8Array[] | undefined; fin: boolean }) => void} recvData - Receives incoming data chunk with a FIN flag.
  * @property {(offset: bigint) => boolean | undefined} updateSendWindowOffset - Updates the send window offset and returns status.
  * @property {() => void} onFin - Handles the FIN signal reception.
- * @property {(type: "resetStream" | "stopSending", code: number) => void} onStreamSignal - Handles incoming stream signals like resets or stops.
+ * @property {(type: "resetStream" | "stopSending", code: number, reliableSize?: bigint) => void} onStreamSignal - Handles incoming stream signals like resets or stops.
  * @property {(sessionid: bigint|null) => void} receiveSessionId
  */
 
@@ -453,8 +453,11 @@ export class CapsuleWebTransportStream {
     /**
      * @param {'resetStream'|'stopSending'} type
      * @param {number} code
+     * @param {bigint|undefined} reliableSize
      */
-    const onStreamSignal = function (type, code) {
+    // eslint-disable-next-line no-unused-vars
+    const onStreamSignal = function (type, code, reliableSize) {
+      // FIXME check for error in reliableSize
       switch (type) {
         case 'resetStream':
           stream.#closeIncoming(code)
@@ -642,10 +645,11 @@ export class CapsuleWebTransportStream {
   resetStream(code) {
     const inner = this.#inner
     this.#closeOutgoing()
+    const reliableSize = inner.flowController?.bytesSent
     if (typeof inner.streamid !== 'undefined')
       inner.capsuleParser?.writeCapsule({
         type: ParserBase.WT_RESET_STREAM,
-        headerVints: [inner.streamid, Number(code)],
+        headerVints: [inner.streamid, Number(code), reliableSize ?? 0n],
         payload: undefined
       })
   }
