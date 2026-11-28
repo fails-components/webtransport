@@ -8,6 +8,25 @@ import { FlowController } from './flowcontroller.js'
 import { StreamIdManager } from './streamidmanager.js'
 import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'
 
+import { primordials } from './backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  FunctionPrototypeBind,
+  // @ts-ignore
+  PromiseReject,
+  // @ts-ignore
+  PromiseResolve,
+  // @ts-ignore
+  PromiseWithResolvers,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength
+} = primordials
+
 /**
  * @typedef {import('../types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('../types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
@@ -248,12 +267,12 @@ export class CapsuleWebTransportSession {
   sendDatagram(datagram) {
     const inner = this.#inner
     if (!inner.capsParser) throw new Error('No capsParser in writeDatagrams')
-    if (datagram.byteLength > this.#getMaxDatagramSize())
+    if (TypedArrayPrototypeGetByteLength(datagram) > this.#getMaxDatagramSize())
       throw new Error('Datagramsize exceeds maxDatagramSize')
     const id = inner.datagramsIdNext++
     if (inner.capsParser.blocked) {
       /** @type {PromiseWithResolvers<bigint>} */
-      const promise = Promise.withResolvers()
+      const promise = PromiseWithResolvers()
       inner.datagramsWaiting.push({ datagram, id, promise })
       inner.capsParser.scheduleDrainWrites()
       return promise.promise
@@ -263,7 +282,7 @@ export class CapsuleWebTransportSession {
       headerVints: [],
       payload: [datagram]
     })
-    return Promise.resolve(id)
+    return PromiseResolve(id)
   }
 
   #trySendingUnidirectionalStreams() {
@@ -343,9 +362,9 @@ export class CapsuleWebTransportSession {
         stream
       })
       this.#trySendingUnidirectionalStreams()
-      return Promise.resolve(stream)
+      return PromiseResolve(stream)
     }
-    return Promise.reject()
+    return PromiseReject()
   }
 
   #trySendingBidirectionalStreams() {
@@ -395,7 +414,7 @@ export class CapsuleWebTransportSession {
     budget
   } = {}) {
     const inner = this.#inner
-    if (!inner.streamIdMngrBi) return Promise.reject()
+    if (!inner.streamIdMngrBi) return PromiseReject()
     const canopen = inner.streamIdMngrBi.canOpenNextOutgoingStream()
     const maxset = inner.streamIdMngrBi.isMaxStreamSet() // we block if the maxsetting did not arrive
 
@@ -425,9 +444,9 @@ export class CapsuleWebTransportSession {
         stream
       })
       this.#trySendingBidirectionalStreams()
-      return Promise.resolve(stream)
+      return PromiseResolve(stream)
     }
-    return Promise.reject()
+    return PromiseReject()
   }
 
   #getMaxDatagramSize() {
@@ -748,9 +767,7 @@ export class CapsuleWebTransportSession {
       inner.ondatagram = undefined
     } else {
       // validateFunction(fn, 'ondatagram')
-      // inner.ondatagram = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.ondatagram = fn.bind(this)
+      inner.ondatagram = FunctionPrototypeBind(fn, this)
     }
   }
 
@@ -766,9 +783,7 @@ export class CapsuleWebTransportSession {
       inner.onwtsessionclose = undefined
     } else {
       // validateFunction(fn, 'onwtsessionclose')
-      // inner.onwtsessionclose = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.onwtsessionclose = fn.bind(this)
+      inner.onwtsessionclose = FunctionPrototypeBind(fn, this)
     }
   }
 
@@ -784,9 +799,7 @@ export class CapsuleWebTransportSession {
       inner.onerror = undefined
     } else {
       // validateFunction(fn, 'onerror')
-      // inner.onerror = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.onerror = fn.bind(this)
+      inner.onerror = FunctionPrototypeBind(fn, this)
     }
   }
 
@@ -802,9 +815,7 @@ export class CapsuleWebTransportSession {
       inner.ongoaway = undefined
     } else {
       // validateFunction(fn, 'ongoaway')
-      // inner.ongoaway = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.ongoaway = fn.bind(this)
+      inner.ongoaway = FunctionPrototypeBind(fn, this)
     }
   }
 
@@ -820,9 +831,7 @@ export class CapsuleWebTransportSession {
       inner.onstream = undefined
     } else {
       // validateFunction(fn, 'onstream')
-      // inner.onstream = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.onstream = fn.bind(this)
+      inner.onstream = FunctionPrototypeBind(fn, this)
     }
   }
 

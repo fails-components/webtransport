@@ -5,6 +5,43 @@ import { WebTransportError } from '../error.js'
 // @ts-ignore
 import { getWriter } from './backports/writer.cjs'
 
+import { primordials } from './backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  ArrayPrototypeFilter,
+  // @ts-ignore
+  ArrayPrototypeMap,
+  // @ts-ignore
+  ArrayPrototypePush,
+  // @ts-ignore
+  ArrayPrototypeReduce,
+  // @ts-ignore
+  ArrayPrototypeShift,
+  // @ts-ignore
+  ArrayPrototypeUnshift,
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  FunctionPrototypeBind,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  PromiseWithResolvers,
+  // @ts-ignore
+  Symbol,
+  // @ts-ignore
+  TypedArrayPrototypeGetBuffer,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteOffset,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+  // @ts-ignore
+  TypedArrayPrototypeSet,
+  // @ts-ignore
+  Uint8Array
+} = primordials
+
 export const kSetStreamId = Symbol('setStreamId')
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
@@ -86,7 +123,7 @@ export class CapsuleWebTransportStream {
     /** @type {boolean} */
     readerWaitTimeOut: false,
     /** @type {PromiseWithResolvers<void>} */
-    readyProm: Promise.withResolvers(),
+    readyProm: PromiseWithResolvers(),
     final: false,
     finalmessagesend: false,
     iteratorLocked: false,
@@ -247,10 +284,15 @@ export class CapsuleWebTransportStream {
           data: el,
           fin: fin && ind + 1 === array.length
         }))
-        datasize = data.reduce((acc, curVal) => acc + curVal.byteLength, 0)
-        inner.incomdata.push(...newincomdata)
+        datasize = ArrayPrototypeReduce(
+          data,
+          (/** @type {number} */ acc, /** @type {Uint8Array} */ curVal) =>
+            acc + TypedArrayPrototypeGetByteLength(curVal),
+          0
+        )
+        ArrayPrototypePush(inner.incomdata, ...newincomdata)
       } else if (fin) {
-        inner.incomdata.push({ data: undefined, fin })
+        ArrayPrototypePush(inner.incomdata, { data: undefined, fin })
       }
       if (datasize > 0) {
         const checkstream =
@@ -289,6 +331,9 @@ export class CapsuleWebTransportStream {
       )
         return
 
+      /**
+       * @type {Uint8Array<ArrayBufferLike>[]}
+       */
       const capsuleChunks = []
       let fin = false
       let windowSize
@@ -309,40 +354,44 @@ export class CapsuleWebTransportStream {
           !inner.capsuleParser?.shouldYieldStream(inner.streamid)) &&
         windowSize > 0n
       ) {
-        const cur = inner.outgochunks.shift()
+        const cur = ArrayPrototypeShift(inner.outgochunks)
         if (cur) {
           let payload = cur.buf
-          if (payload) {
-            if (payload.byteLength === 0 && !cur.fin) {
+          if (typeof payload !== 'undefined') {
+            let payl = payload
+            if (TypedArrayPrototypeGetByteLength(payl) === 0 && !cur.fin) {
               throw new WebTransportError(
                 'Trying to send zero length capsule without a fin'
               )
             }
-            if (BigInt(payload?.byteLength) > windowSize) {
+            if (BigInt(TypedArrayPrototypeGetByteLength(payl)) > windowSize) {
               const len = Number(windowSize)
               // ok we have to split
               {
                 const src = new Uint8Array(
-                  payload.buffer,
-                  payload.byteOffset + len,
-                  payload.byteLength - len
+                  TypedArrayPrototypeGetBuffer(payl),
+                  TypedArrayPrototypeGetByteOffset(payl) + len,
+                  TypedArrayPrototypeGetByteLength(payl) - len
                 )
                 const dest = new Uint8Array(payload.byteLength - len)
-                dest.set(src)
-                inner.outgochunks.unshift({ fin: cur.fin, buf: dest })
+                TypedArrayPrototypeSet(dest, src)
+                ArrayPrototypeUnshift(inner.outgochunks, {
+                  fin: cur.fin,
+                  buf: dest
+                })
                 outgoChunkSend = false // remaing part is send later
               }
               cur.fin = false
-              payload = cur.buf = new Uint8Array(
+              cur.buf = payl = new Uint8Array(
                 payload.buffer,
                 payload.byteOffset,
                 len
               )
             }
-            const plength = BigInt(payload.byteLength)
+            const plength = BigInt(payl.byteLength)
             windowSize -= plength
             bytesToSend += plength
-            capsuleChunks.push(payload)
+            ArrayPrototypePush(capsuleChunks, payl)
           }
           fin ||= !!cur?.fin
         }
@@ -721,7 +770,7 @@ export class CapsuleWebTransportStream {
         buf,
         fin: false
       }))
-      inner.outgochunks.push(...outgochunks)
+      ArrayPrototypePush(inner.outgochunks, ...outgochunks)
       if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
       inner.capsuleParser.scheduler.Schedule(inner.streamid)
       inner.capsuleParser.scheduleDrainWrites()
@@ -745,7 +794,7 @@ export class CapsuleWebTransportStream {
     }
     function endWrite() {
       inner.final = true
-      inner.outgochunks.push({ fin: true })
+      ArrayPrototypePush(inner.outgochunks, { fin: true })
       if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
       inner.capsuleParser.scheduleDrainWriteStream(inner.streamid)
       inner.capsuleParser.scheduleDrainWrites()
@@ -801,14 +850,29 @@ export class CapsuleWebTransportStream {
         const deliverData = inner.incomdata
         inner.incomdata = []
         let fin = false
-        const data = deliverData
-          .map((el) => {
-            fin ||= el.fin
-            return el.data
-          })
-          .filter((el) => typeof el !== 'undefined' && el.byteLength > 0)
-        const datalength = data.reduce(
-          (curval, chunk) => curval + (chunk?.byteLength || 0),
+        const data = ArrayPrototypeFilter(
+          ArrayPrototypeMap(
+            deliverData,
+            (
+              /** @type {{ fin: boolean; data: Uint8Array|undefined; }} */ el
+            ) => {
+              fin ||= el.fin
+              return el.data
+            }
+          ),
+          (/** @type {Uint8Array|undefined} */ el) =>
+            typeof el !== 'undefined' && el.byteLength > 0
+        )
+        const datalength = ArrayPrototypeReduce(
+          data,
+          (
+            /** @type {number} */ curval,
+            /** @type {Uint8Array|undefined} */ chunk
+          ) =>
+            curval +
+            ((typeof chunk !== 'undefined' &&
+              TypedArrayPrototypeGetByteLength(chunk)) ??
+              0),
           0
         )
         if (datalength > 0) {
@@ -824,7 +888,7 @@ export class CapsuleWebTransportStream {
       if (inner.drainReads) return // to be verified
 
       if (inner.incomdata.length === 0) {
-        const wait = (inner.readerWait = Promise.withResolvers())
+        const wait = (inner.readerWait = PromiseWithResolvers())
         // wait for promise to fulfill
         await wait.promise
       }
@@ -844,9 +908,7 @@ export class CapsuleWebTransportStream {
       inner.onreset = undefined
     } else {
       // validateFunction(fn, 'onreset')
-      // inner.onreset = FunctionPrototypeBind(fn, this)
-      // @ts-ignore
-      inner.onreset = fn.bind(this)
+      inner.onreset = FunctionPrototypeBind(fn, this)
     }
   }
 
@@ -862,9 +924,7 @@ export class CapsuleWebTransportStream {
       inner.onsessionid = undefined
     } else {
       // validateFunction(fn, 'onsessionid')
-      // inner.onsessionid = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.onsessionid = fn.bind(this)
+      inner.onsessionid = FunctionPrototypeBind(fn, this)
     }
   }
 
@@ -880,9 +940,7 @@ export class CapsuleWebTransportStream {
       inner.onstopsending = undefined
     } else {
       // validateFunction(fn, 'onstopsending')
-      // inner.onstopsending = FunctionPrototypeBind(fn, this);
-      // @ts-ignore
-      inner.onstopsending = fn.bind(this)
+      inner.onstopsending = FunctionPrototypeBind(fn, this)
     }
   }
 

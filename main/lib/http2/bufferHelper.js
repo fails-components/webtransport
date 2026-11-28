@@ -1,3 +1,25 @@
+// @ts-ignore
+import { primordials } from './backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  Array,
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  MathMin,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  TextDecoder,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+  // @ts-ignore
+  TypedArrayPrototypeSet,
+  // @ts-ignore
+  Uint8Array
+} = primordials
+
 /**
  * @param{Number|bigint} int
  * @returns {Number}
@@ -16,7 +38,9 @@ export function lengthVarInt(int) {
  */
 export function advanceBuffer(bs) {
   bs.curBufOffset++
-  if (bs.curBufOffset === bs.buffer[bs.curBuf].byteLength) {
+  if (
+    bs.curBufOffset === TypedArrayPrototypeGetByteLength(bs.buffer[bs.curBuf])
+  ) {
     bs.curBufOffset = 0
     bs.curBuf++
   }
@@ -31,7 +55,8 @@ export function advanceBufferToOffset(bs, offset) {
   if (bs.offset >= offset) return
   let remainConsume = offset - bs.offset
   while (remainConsume > 0) {
-    const curBufferSpace = bs.buffer[bs.curBuf].byteLength - bs.curBufOffset
+    const curBufferSpace =
+      TypedArrayPrototypeGetByteLength(bs.buffer[bs.curBuf]) - bs.curBufOffset
     if (curBufferSpace > remainConsume) {
       bs.curBufOffset += remainConsume
       bs.offset += remainConsume
@@ -56,10 +81,13 @@ export function advanceBufferBy(bs, length) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  */
 export function detachReadBuffers(bs) {
-  while (bs.buffer.length > 1 && bs.buffer[0].byteLength < bs.offset) {
+  while (
+    bs.buffer.length > 1 &&
+    TypedArrayPrototypeGetByteLength(bs.buffer[0]) < bs.offset
+  ) {
     const curBuf = bs.buffer.shift()
     // @ts-ignore
-    const curBufSize = curBuf.byteLength
+    const curBufSize = TypedArrayPrototypeGetByteLength(curBuf)
     bs.size -= curBufSize
     bs.offset -= curBufSize
     bs.curBuf--
@@ -78,7 +106,10 @@ export function getUint8ArraysfromBuffer(bs, length) {
   let curBuf = bs.curBuf
   while (remainLen > 0) {
     const curbuf = bs.buffer[curBuf]
-    const avail = Math.min(curbuf.byteLength - curBufOffset, remainLen)
+    const avail = MathMin(
+      TypedArrayPrototypeGetByteLength(curbuf) - curBufOffset,
+      remainLen
+    )
     if (avail !== 0) {
       retArr.push(
         new Uint8Array(curbuf.buffer, curbuf.byteOffset + curBufOffset, avail)
@@ -105,7 +136,7 @@ export function getUint8ArrayfromBuffer(bs, length) {
 
   let offset = 0
   for (let i = 0; i < chunks.length; i++) {
-    result.set(chunks[i], offset)
+    TypedArrayPrototypeSet(result, chunks[i], offset)
     offset += chunks[i].length
   }
   return result
