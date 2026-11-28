@@ -1,7 +1,14 @@
 import { connect, constants as http2constants } from 'node:http2'
-import { CapsuleWebTransportSession } from '../session.js'
-import { Http2CapsuleParser } from './capsuleparser.js'
 import { logger } from '../../utils.js'
+import {
+  createCapsuleWebtransportSession,
+  SETTINGS_WT_INITIAL_MAX_DATA,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
+  SETTINGS_WT_SET
+} from '../capsulesessionfactory.js'
 
 const log = logger(`webtransport:http2:node:client(${process?.pid})`)
 
@@ -92,14 +99,18 @@ export class Http2WebTransportClient {
       settings: {
         enableConnectProtocol: true,
         customSettings: {
-          0x2b61: this.initialSessionFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_DATA
-          0x2b62: this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI
-          0x2b63: this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI
-          0x2b64: this.initialUnidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
-          0x2b65: this.initialBidirectionalStreams // SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
+          [SETTINGS_WT_INITIAL_MAX_DATA]: this.initialSessionFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_DATA
+          [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI]:
+            this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI
+          [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI]:
+            this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI
+          [SETTINGS_WT_INITIAL_MAX_STREAMS_UNI]:
+            this.initialUnidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
+          [SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI]:
+            this.initialBidirectionalStreams // SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
         }
       },
-      remoteCustomSettings: [0x2b61, 0x2b62, 0x2b63, 0x2b64, 0x2b65],
+      remoteCustomSettings: SETTINGS_WT_SET,
       localPort: this.localPort,
       // TODO: REMOVE BEFORE RELEASE; UNSAFE SETTING
       rejectUnauthorized: !this.serverCertificateHashes
@@ -235,14 +246,7 @@ export class Http2WebTransportClient {
     }
 
     const stream = this.clientInt.request(requestOpts)
-    const {
-      0x2b65: remoteBidirectionalStreams = undefined,
-      0x2b64: remoteUnidirectionalStreams = undefined,
-      0x2b63: remoteBidirectionalStreamFlowControlWindow = undefined,
-      0x2b62: remoteUnidirectionalStreamFlowControlWindow = undefined,
-      0x2b61: remoteSessionFlowControlWindow = undefined
-      // @ts-ignore
-    } = this.clientInt.remoteSettings?.customSettings || {}
+    const remoteSettings = this.clientInt.remoteSettings
     // @ts-ignore
     stream.on('response', (headers) => {
       if (headers[':status'] !== 200) {
@@ -250,42 +254,18 @@ export class Http2WebTransportClient {
         return // this is an error
       }
 
-      const capsuleSession = new CapsuleWebTransportSession({
+      const capsuleSession = createCapsuleWebtransportSession({
         stream,
         isclient: true,
-        createParser: (
-          /** @type {CapsuleWebTransportSession} */ nativesession,
-          /** @type  {CapsParserControlable} */ sessionControlable
-        ) =>
-          new Http2CapsuleParser({
-            stream,
-            nativesession,
-            sessionControlable,
-            isclient: true,
-            initialStreamSendWindowOffsetBidi:
-              remoteBidirectionalStreamFlowControlWindow ||
-              this.initialStreamFlowControlWindow,
-            initialStreamSendWindowOffsetUnidi:
-              remoteUnidirectionalStreamFlowControlWindow ||
-              this.initialStreamFlowControlWindow,
-            initialStreamReceiveWindowOffset:
-              this.initialStreamFlowControlWindow,
-            streamShouldAutoTuneReceiveWindow:
-              this.streamShouldAutoTuneReceiveWindow,
-            streamReceiveWindowSizeLimit: this.streamFlowControlWindowSizeLimit
-          }),
-        initialBidirectionalSendStreams:
-          remoteBidirectionalStreams || this.initialBidirectionalStreams,
-        initialBidirectionalReceiveStreams: this.initialBidirectionalStreams,
-        initialUnidirectionalSendStreams:
-          remoteUnidirectionalStreams || this.initialUnidirectionalStreams,
-        initialUnidirectionalReceiveStreams: this.initialUnidirectionalStreams,
-        sendWindowOffset:
-          remoteSessionFlowControlWindow ||
-          this.sessionFlowControlWindowSizeLimit,
-        receiveWindowOffset: this.initialSessionFlowControlWindow,
-        shouldAutoTuneReceiveWindow: this.sessionShouldAutoTuneReceiveWindow,
-        receiveWindowSizeLimit: this.sessionFlowControlWindowSizeLimit
+        streamFlowControlWindow: this.initialStreamFlowControlWindow,
+        maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+        shouldAutoTuneStreamReceiveWindow:
+          this.streamShouldAutoTuneReceiveWindow,
+        sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+        shouldAutoTuneSessionReceiveWindow:
+          this.sessionShouldAutoTuneReceiveWindow,
+        maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+        remoteSettings
       })
 
       const retObj = {

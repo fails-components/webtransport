@@ -1,8 +1,13 @@
-import { CapsuleWebTransportSession } from '../session.js'
-import { BrowserParser } from './browserparser.js'
 import { supportedVersions } from '../websocketcommon.js'
 import { logger } from '../../utils.js'
 import { kState } from '../../session.js'
+import {
+  createCapsuleWebtransportSession,
+  setupBrowserParser
+} from '../capsulesessionfactory.js'
+import { BrowserParser } from './browserparser.js'
+
+setupBrowserParser({ BrowserParser })
 
 const log = logger(`webtransport:http2:browser`)
 
@@ -19,24 +24,24 @@ export class Http2WebTransportBrowser {
     this.hostname = args?.host || 'localhost'
     this.protocols = args?.protocols || []
     this.initialStreamFlowControlWindow =
-      args?.initialStreamFlowControlWindow || 16 * 1024 // 16 KB
+      args?.initialStreamFlowControlWindow ?? 16 * 1024 // 16 KB
     this.initialSessionFlowControlWindow =
-      args?.initialSessionFlowControlWindow || 16 * 1024 // 16 KB
+      args?.initialSessionFlowControlWindow ?? 16 * 1024 // 16 KB
 
     this.initialBidirectionalStreams =
-      args?.initialBidirectionalSendStreams || 100
+      args?.initialBidirectionalSendStreams ?? 100
     this.initialUnidirectionalStreams =
-      args?.initialUnidirectionalSendStreams || 100
+      args?.initialUnidirectionalSendStreams ?? 100
 
     this.streamShouldAutoTuneReceiveWindow =
-      args.streamShouldAutoTuneReceiveWindow || true
+      args.streamShouldAutoTuneReceiveWindow ?? true
     this.streamFlowControlWindowSizeLimit =
-      args?.streamFlowControlWindowSizeLimit || 6 * 1024 * 1024
+      args?.streamFlowControlWindowSizeLimit ?? 6 * 1024 * 1024
 
     this.sessionShouldAutoTuneReceiveWindow =
-      args.sessionShouldAutoTuneReceiveWindow || true
+      args.sessionShouldAutoTuneReceiveWindow ?? true
     this.sessionFlowControlWindowSizeLimit =
-      args?.sessionFlowControlWindowSizeLimit || 15 * 1024 * 1024
+      args?.sessionFlowControlWindowSizeLimit ?? 15 * 1024 * 1024
     /** @type {import('../../session.js').HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
@@ -135,104 +140,93 @@ export class Http2WebTransportBrowser {
   openWTSession(path) {
     if (!this.clientInt) throw new Error('clientInt not present')
 
-    const capsuleSession = new CapsuleWebTransportSession({
+    let webtransport = this
+
+    const installCloseHandlers = function (
+      /** @type {CapsParserControlable} */ sessionControlable
+    ) {
+      if (webtransport.clientInt)
+        webtransport.clientInt.addEventListener('close', (event) => {
+          let code = event.code
+          let error = 'Session WebSocket closed'
+          if (event.reason) {
+            let tokens = event.reason.split(':')
+            if (tokens.length > 1) {
+              code = parseInt(tokens[0])
+              tokens = tokens.slice(1)
+            }
+            error = tokens.join(':')
+          } else {
+            switch (code) {
+              case 1001:
+                error = 'Going Away'
+                break
+              case 1002:
+                error = 'Protocol error'
+                break
+              case 1003:
+                error = 'Unsupported data'
+                break
+              case 1004:
+                error = 'Reserved'
+                break
+              case 1005:
+                error = 'No Status Rcvd'
+                break
+              case 1006:
+                error = 'Abnormal Closure'
+                break
+              case 1007:
+                error = 'Invalid frame payload data'
+                break
+              case 1008:
+                error = 'Policy Violation'
+                break
+              case 1009:
+                error = 'Message Too Big'
+                break
+              case 1010:
+                error = 'Mandatory Ext.'
+                break
+              case 1011:
+                error = 'Internal error'
+                break
+              case 1012:
+                error = 'Service Restart'
+                break
+              case 1013:
+                error = 'Try Again Later'
+                break
+              case 1014:
+                error = 'Bad Gateway'
+                break
+              case 1015:
+                error = 'TLS handshake'
+                break
+              case 1000:
+              default:
+                error = ''
+                break
+            }
+          }
+          sessionControlable.receiveClose({
+            code,
+            reason: error
+          })
+        })
+    }
+
+    const capsuleSession = createCapsuleWebtransportSession({
       ws: this.clientInt,
       isclient: true,
-      createParser: (
-        /** @type {CapsuleWebTransportSession} */ nativesession,
-        /** @type  {CapsParserControlable} */ sessionControlable
-      ) => {
-        const session = new BrowserParser({
-          ws: this.clientInt,
-          nativesession,
-          sessionControlable,
-          isclient: true,
-          initialStreamSendWindowOffsetBidi: 0,
-          initialStreamSendWindowOffsetUnidi: 0,
-          initialStreamReceiveWindowOffset: this.initialStreamFlowControlWindow,
-          streamShouldAutoTuneReceiveWindow:
-            this.streamShouldAutoTuneReceiveWindow,
-          streamReceiveWindowSizeLimit: this.streamFlowControlWindowSizeLimit
-        })
-        if (this.clientInt)
-          this.clientInt.addEventListener('close', (event) => {
-            let code = event.code
-            let error = 'Session WebSocket closed'
-            if (event.reason) {
-              let tokens = event.reason.split(':')
-              if (tokens.length > 1) {
-                code = parseInt(tokens[0])
-                tokens = tokens.slice(1)
-              }
-              error = tokens.join(':')
-            } else {
-              switch (code) {
-                case 1001:
-                  error = 'Going Away'
-                  break
-                case 1002:
-                  error = 'Protocol error'
-                  break
-                case 1003:
-                  error = 'Unsupported data'
-                  break
-                case 1004:
-                  error = 'Reserved'
-                  break
-                case 1005:
-                  error = 'No Status Rcvd'
-                  break
-                case 1006:
-                  error = 'Abnormal Closure'
-                  break
-                case 1007:
-                  error = 'Invalid frame payload data'
-                  break
-                case 1008:
-                  error = 'Policy Violation'
-                  break
-                case 1009:
-                  error = 'Message Too Big'
-                  break
-                case 1010:
-                  error = 'Mandatory Ext.'
-                  break
-                case 1011:
-                  error = 'Internal error'
-                  break
-                case 1012:
-                  error = 'Service Restart'
-                  break
-                case 1013:
-                  error = 'Try Again Later'
-                  break
-                case 1014:
-                  error = 'Bad Gateway'
-                  break
-                case 1015:
-                  error = 'TLS handshake'
-                  break
-                case 1000:
-                default:
-                  error = ''
-                  break
-              }
-            }
-            sessionControlable.receiveClose({
-              code,
-              reason: error
-            })
-          })
-        return session
-      },
-      sendWindowOffset: 0,
-      receiveWindowOffset: this.initialSessionFlowControlWindow,
-      shouldAutoTuneReceiveWindow: this.sessionShouldAutoTuneReceiveWindow,
-      receiveWindowSizeLimit: this.sessionFlowControlWindowSizeLimit,
-      initialBidirectionalSendStreams: this.initialBidirectionalStreams, // TODO, once supported by node, use initial settings
-      initialBidirectionalReceiveStreams: this.initialBidirectionalStreams,
-      initialUnidirectionalSendStreams: this.initialUnidirectionalStreams, // TODO, once supported by node, use initial settings
-      initialUnidirectionalReceiveStreams: this.initialUnidirectionalStreams
+      streamFlowControlWindow: this.initialStreamFlowControlWindow,
+      maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+      shouldAutoTuneStreamReceiveWindow: this.streamShouldAutoTuneReceiveWindow,
+      sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+      shouldAutoTuneSessionReceiveWindow:
+        this.sessionShouldAutoTuneReceiveWindow,
+      maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+      installCloseHandlers
     })
 
     const responseHeader = {}
