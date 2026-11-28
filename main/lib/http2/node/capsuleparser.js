@@ -11,6 +11,23 @@ import {
   detachReadBuffers
 } from '../bufferHelper.js'
 
+import { primordials } from '../backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  ArrayPrototypePush,
+  // @ts-ignore
+  MathMin,
+  // @ts-ignore
+  MapPrototypeGet,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+  // @ts-ignore
+  Uint8Array
+} = primordials
+
 export class Http2CapsuleParser extends ParserBaseHttp2 {
   /**
    * @param {import('../parserbasehttp2.js').ParserHttp2Init} stream
@@ -60,8 +77,11 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
    */
   parseData(data) {
     const bufferstate = this.bufferstate
-    bufferstate.buffer.push(...data)
-    bufferstate.size += data.reduce((sum, chunk) => sum + chunk.byteLength, 0)
+    ArrayPrototypePush(bufferstate.buffer, ...data)
+    bufferstate.size += data.reduce(
+      (sum, chunk) => sum + TypedArrayPrototypeGetByteLength(chunk),
+      0
+    )
 
     while (bufferstate.size - bufferstate.offset > 0) {
       switch (this.mode) {
@@ -104,7 +124,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
             }
             const length = Number(rlength)
             let checklength = length // we want to read most times the full capsule
-            const offsetend = Math.min(
+            const offsetend = MathMin(
               bufferstate.offset + length,
               bufferstate.size
             )
@@ -115,7 +135,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
               type ===
                 Http2CapsuleParser.WT_STREAM_WFIN /* || type === Http2CapsuleParser.DATAGRAM */
             ) {
-              checklength = Math.min(length, 64) // stream id + some Data
+              checklength = MathMin(length, 64) // stream id + some Data
             }
             if (
               checklength >
@@ -147,7 +167,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
                 {
                   const streamid = readVarInt(bufferstate)
                   if (typeof streamid !== 'undefined') {
-                    const stream = this.wtstreams.get(streamid)
+                    const stream = MapPrototypeGet(this.wtstreams, streamid)
                     const code = readVarInt(bufferstate)
                     if (stream && typeof code !== 'undefined') {
                       stream.onStreamSignal(
@@ -164,7 +184,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
               case Http2CapsuleParser.WT_STREAM_WFIN:
                 streamid = readVarInt(bufferstate)
                 if (typeof streamid !== 'undefined') {
-                  let object = this.wtstreams.get(streamid)
+                  let object = MapPrototypeGet(this.wtstreams, streamid)
                   if (!object) {
                     object = this.newStream(streamid, {
                       sendOrder: 0,
@@ -273,13 +293,13 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
           break
         case 'c':
           {
-            const clength = Math.min(
+            const clength = MathMin(
               bufferstate.size - bufferstate.offset,
               this.remainlength
             )
             if (typeof this.rstreamid !== 'undefined') {
               // TODO submitData
-              const object = this.wtstreams.get(this.rstreamid)
+              const object = MapPrototypeGet(this.wtstreams, this.rstreamid)
               const fin = !!this.rfin && this.remainlength === clength
               // TODO submit data
               if (object) {
@@ -312,7 +332,11 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
     let length = 0
     for (const ind in headerVints) length += lengthVarInt(headerVints[ind])
     let headlength = length
-    if (payload) length += payload.reduce((val, ele) => val + ele.byteLength, 0)
+    if (payload)
+      length += payload.reduce(
+        (val, ele) => val + TypedArrayPrototypeGetByteLength(ele),
+        0
+      )
     headlength += lengthVarInt(length) + lengthVarInt(type)
     const cdata = new Uint8Array(headlength)
     const bufferstate = {

@@ -11,6 +11,23 @@ import {
 } from '../bufferHelper.js'
 import { logger } from '../../utils.js'
 
+import { primordials } from '../backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  ArrayPrototypePush,
+  // @ts-ignore
+  ArrayPrototypeReduce,
+  // @ts-ignore
+  MapPrototypeGet,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+  // @ts-ignore
+  Uint8Array
+} = primordials
+
 const log = logger(`webtransport:http2:browserparser`)
 
 /** @typedef {import('../parserbase.js').ParserInit} ParserInit */
@@ -83,8 +100,13 @@ export class BrowserParser extends ParserBase {
    */
   parseData(data) {
     const bufferstate = this.bufferstate
-    bufferstate.buffer.push(...data)
-    bufferstate.size += data.reduce((sum, chunk) => sum + chunk.byteLength, 0)
+    ArrayPrototypePush(bufferstate.buffer, ...data)
+    bufferstate.size += ArrayPrototypeReduce(
+      data,
+      (/** @type {number} */ sum, /** @type {Uint8Array} */ chunk) =>
+        sum + TypedArrayPrototypeGetByteLength(chunk),
+      0
+    )
 
     const offsetend = bufferstate.size
 
@@ -101,7 +123,7 @@ export class BrowserParser extends ParserBase {
         {
           const streamid = readVarInt(bufferstate)
           if (typeof streamid !== 'undefined') {
-            const stream = this.wtstreams.get(streamid)
+            const stream = MapPrototypeGet(this.wtstreams, streamid)
             const code = readVarInt(bufferstate)
             if (stream && typeof code !== 'undefined') {
               stream.onStreamSignal(
@@ -120,7 +142,7 @@ export class BrowserParser extends ParserBase {
           const streamid = readVarInt(bufferstate)
 
           if (typeof streamid !== 'undefined') {
-            let object = this.wtstreams.get(streamid)
+            let object = MapPrototypeGet(this.wtstreams, streamid)
             if (!object) {
               object = this.newStream(streamid, {
                 sendOrder: 0,
@@ -221,7 +243,10 @@ export class BrowserParser extends ParserBase {
     plength += lengthVarInt(type)
     const hlength = plength
     if (payload)
-      plength += payload.reduce((val, ele) => val + ele.byteLength, 0)
+      plength += payload.reduce(
+        (val, ele) => val + TypedArrayPrototypeGetByteLength(ele),
+        0
+      )
 
     const cdata = new Uint8Array(plength)
     const bufferstate = {

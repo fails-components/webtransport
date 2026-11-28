@@ -2,6 +2,25 @@ import { CapsuleWebTransportStream } from './stream.js'
 import { logger } from '../utils.js'
 import { PriorityScheduler } from './priorityscheduler.js'
 
+import { primordials } from './backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  Map,
+  // @ts-ignore
+  MapPrototypeDelete,
+  // @ts-ignore
+  MapPrototypeGet,
+  // @ts-ignore
+  MapPrototypeSet,
+  // @ts-ignore
+  MapPrototypeForEach,
+  // @ts-ignore
+  PromisePrototypeThen,
+  // @ts-ignore
+  PromisePrototypeCatch
+} = primordials
+
 /**
  *
  * @typedef {import('./stream.js').CapsuleStreamHandler} CapsuleStreamHandler
@@ -168,7 +187,7 @@ export class ParserBase {
   registerNewStream(stream, streamid, priority, incoming) {
     this.scheduler.Register(streamid, priority)
     this.sessionControlable.receiveNewStream(stream)
-    const parsertarget = this.wtstreams.get(streamid)
+    const parsertarget = MapPrototypeGet(this.wtstreams, streamid)
     if (incoming) parsertarget?.receiveSessionId(null)
     return parsertarget
   }
@@ -178,19 +197,20 @@ export class ParserBase {
    * @param {CapsuleStreamHandler} parserTarget
    */
   setParserTarget(streamid, parserTarget) {
-    this.wtstreams.set(streamid, parserTarget)
+    MapPrototypeSet(this.wtstreams, streamid, parserTarget)
   }
 
   scheduleDrainWrites() {
     if (this._scheduledDrainWriteCall) return
     const prom = Promise.resolve()
     this._scheduledDrainWriteCall = prom
-    prom
-      .then(() => {
+    PromisePrototypeCatch(
+      PromisePrototypeThen(prom, () => {
         delete this._scheduledDrainWriteCall
         this.drainWrites()
-      })
-      .catch((error) => log('Error in drainWrites', error))
+      }),
+      (/** @type {Error} */ error) => log('Error in drainWrites', error)
+    )
   }
 
   drainWrites() {
@@ -198,7 +218,7 @@ export class ParserBase {
     while (!this.blocked) {
       const frontId = this.scheduler.PopFront()
       if (typeof frontId === 'undefined') break
-      const stream = this.wtstreams.get(frontId)
+      const stream = MapPrototypeGet(this.wtstreams, frontId)
       if (!stream) break
       stream.drainWrites()
     }
@@ -213,10 +233,16 @@ export class ParserBase {
       this.sessionControlable.flowController.updateSendWindowOffset(val)
     ) {
       let pending = false
-      this.wtstreams.forEach((stream, streamid) => {
-        pending = true
-        this.scheduleDrainWriteStream(streamid)
-      })
+      MapPrototypeForEach(
+        this.wtstreams,
+        (
+          /** @type {CapsuleStreamHandler} */ stream,
+          /** @type {bigint} */ streamid
+        ) => {
+          pending = true
+          this.scheduleDrainWriteStream(streamid)
+        }
+      )
       if (pending) this.drainWrites()
     }
   }
@@ -226,7 +252,7 @@ export class ParserBase {
    * @param {bigint} offset
    */
   onMaxStreamData(streamid, offset) {
-    const object = this.wtstreams.get(streamid)
+    const object = MapPrototypeGet(this.wtstreams, streamid)
     if (object && typeof offset !== 'undefined') {
       if (object.updateSendWindowOffset(offset)) {
         this.scheduleDrainWriteStream(streamid)
@@ -342,7 +368,7 @@ export class ParserBase {
    */
   removeStream(streamid) {
     this.scheduler.Unregister(streamid)
-    this.wtstreams.delete(streamid)
+    MapPrototypeDelete(this.wtstreams, streamid)
   }
 
   /**

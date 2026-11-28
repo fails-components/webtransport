@@ -1,5 +1,22 @@
 import { logger } from '../utils.js'
 
+import { primordials } from './backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  Set,
+  // @ts-ignore
+  SetPrototypeAdd,
+  // @ts-ignore
+  SetPrototypeHas,
+  // @ts-ignore
+  SetPrototypeDelete
+} = primordials
+
 /**
  * @typedef {import('../types').StreamIdClient} StreamIdClient
  */
@@ -237,8 +254,8 @@ export class StreamIdManager {
   maybeIncreaseLargestPeerStreamId(streamId) {
     // |stream_id| must be an incoming stream of the right directionality.
 
-    if (this.availableStreams.has(streamId)) {
-      this.availableStreams.delete(streamId)
+    if (SetPrototypeHas(this.availableStreams, streamId)) {
+      SetPrototypeDelete(this.availableStreams, streamId)
       // stream_id is available.
       return true
     }
@@ -272,7 +289,7 @@ export class StreamIdManager {
     }
 
     for (let id = leastNewStreamId; id < streamId; id += delta) {
-      this.availableStreams.add(id)
+      SetPrototypeAdd(this.availableStreams, id)
     }
     this.incomingStreamCount += streamCountIncrement
     this.largestPeerCreatedStreamId = streamId
@@ -292,7 +309,7 @@ export class StreamIdManager {
     return (
       this.largestPeerCreatedStreamId === BigInt(Number.MAX_SAFE_INTEGER) ||
       id > this.largestPeerCreatedStreamId ||
-      this.availableStreams.has(id)
+      SetPrototypeHas(this.availableStreams, id)
     )
   }
 

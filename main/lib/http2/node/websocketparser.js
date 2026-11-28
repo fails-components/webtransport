@@ -22,6 +22,31 @@ import {
 import { ParserBaseHttp2 } from '../parserbasehttp2.js'
 import { logger } from '../../utils.js'
 
+import { primordials } from '../backports/primordials.cjs'
+
+const {
+  // @ts-ignore
+  ArrayPrototypePush,
+  // @ts-ignore
+  ArrayPrototypeReduce,
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  BigUint64Array,
+  // @ts-ignore
+  MapPrototypeGet,
+  // @ts-ignore
+  MathMin,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteOffset,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+  // @ts-ignore
+  Uint8Array
+} = primordials
+
 const log = logger(`webtransport:http2:node:websocketparser(${process?.pid})`)
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
@@ -104,7 +129,10 @@ function applyMask(ms, data, offset, length) {
   if (length > 24) {
     let run = 0
     // alignment preamble, inspired from ws bufferutil
-    while (run < length && (offset + run + data.byteOffset) % 8) {
+    while (
+      run < length &&
+      (offset + run + TypedArrayPrototypeGetByteOffset(data)) % 8
+    ) {
       data[run + offset] ^= ms.mask[(run + ms.offset) % 4]
       run++
     }
@@ -159,7 +187,10 @@ function applyMaskBuffer(ms, bs, length) {
 
   while (remainLen > 0) {
     let buf = bs.buffer[curBuf]
-    let curbufsize = Math.min(buf.byteLength - curBufOffset, remainLen)
+    let curbufsize = MathMin(
+      TypedArrayPrototypeGetByteLength(buf) - curBufOffset,
+      remainLen
+    )
     applyMask(ms, buf, curBufOffset, curbufsize)
     curBufOffset = 0
     curBuf++
@@ -249,8 +280,13 @@ export class WebSocketParser extends ParserBaseHttp2 {
    */
   parseData(data) {
     const bufferstate = this.bufferstate
-    bufferstate.buffer.push(...data)
-    bufferstate.size += data.reduce((sum, chunk) => sum + chunk.byteLength, 0)
+    ArrayPrototypePush(bufferstate.buffer, ...data)
+    bufferstate.size += ArrayPrototypeReduce(
+      data,
+      (/** @type {number} */ sum, /** @type {Uint8Array} */ chunk) =>
+        sum + TypedArrayPrototypeGetByteLength(chunk),
+      0
+    )
     while (bufferstate.size - bufferstate.offset > 0) {
       switch (this.mode) {
         case 's':
@@ -474,7 +510,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
               const length = plength - typelength
 
               let checklength = length // we want to read most times the full capsule
-              const offsetend = Math.min(
+              const offsetend = MathMin(
                 bufferstate.offset + length,
                 bufferstate.size
               )
@@ -485,7 +521,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                 type ===
                   ParserBase.WT_STREAM_WFIN /* || type === ParserBase.DATAGRAM */
               ) {
-                checklength = Math.min(length, 64) // stream id + some Data
+                checklength = MathMin(length, 64) // stream id + some Data
               }
               if (bufferstate.size < checklength + bufferstate.offset) {
                 bufferstate.offset = framestart
@@ -516,10 +552,15 @@ export class WebSocketParser extends ParserBaseHttp2 {
                       bufferstate,
                       offsetend - bufferstate.offset
                     )
-                    if (newframes) this.contframes.push(...newframes)
+                    if (newframes)
+                      ArrayPrototypePush(this.contframes, ...newframes)
                     // we need to concat all buffers super
-                    const nsize = this.contframes.reduce(
-                      (length, val) => length + val.byteLength,
+                    const nsize = ArrayPrototypeReduce(
+                      this.contframes,
+                      (
+                        /** @type {number} */ length,
+                        /** @type {Uint8Array} */ val
+                      ) => length + TypedArrayPrototypeGetByteLength(val),
                       0
                     )
                     wbufferstate = {
@@ -537,7 +578,8 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     bufferstate,
                     offsetend - bufferstate.offset
                   )
-                  if (newframes) this.contframes.push(...newframes)
+                  if (newframes)
+                    ArrayPrototypePush(this.contframes, ...newframes)
                 }
               }
 
@@ -550,7 +592,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                   if (wbufferstate) {
                     const streamid = readVarInt(wbufferstate)
                     if (typeof streamid !== 'undefined') {
-                      const stream = this.wtstreams.get(streamid)
+                      const stream = MapPrototypeGet(this.wtstreams, streamid)
                       const code = readVarInt(wbufferstate)
                       if (stream && typeof code !== 'undefined') {
                         stream.onStreamSignal(
@@ -572,7 +614,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     streamid = this.cstreamid
                   }
                   if (typeof streamid !== 'undefined') {
-                    let object = this.wtstreams.get(streamid)
+                    let object = MapPrototypeGet(this.wtstreams, streamid)
                     if (!object) {
                       object = this.newStream(streamid, {
                         sendOrder: 0,
@@ -699,14 +741,14 @@ export class WebSocketParser extends ParserBaseHttp2 {
           break
         case 'c':
           {
-            const clength = Math.min(
+            const clength = MathMin(
               bufferstate.size - bufferstate.offset,
               this.remainlength
             )
             if (typeof this.rstreamid !== 'undefined') {
               // not in j mode
               // TODO submitData
-              const object = this.wtstreams.get(this.rstreamid)
+              const object = MapPrototypeGet(this.wtstreams, this.rstreamid)
               const fin = !!this.rfin && this.remainlength === clength
               if (object) {
                 if (this.maskcontext)
@@ -772,7 +814,12 @@ export class WebSocketParser extends ParserBaseHttp2 {
       mask = 1
     }
     if (payload)
-      plength += payload.reduce((val, ele) => val + ele.byteLength, 0)
+      plength += ArrayPrototypeReduce(
+        payload,
+        (/** @type {number} */ val, /** @type {Uint8Array} */ ele) =>
+          val + TypedArrayPrototypeGetByteLength(ele),
+        0
+      )
     if (plength > 0xffff) {
       headlength += 8
     } else if (plength > 125) {
