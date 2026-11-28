@@ -1,11 +1,17 @@
 import { createSecureServer, constants } from 'node:http2'
-import { CapsuleWebTransportSession } from '../session.js'
-import { Http2CapsuleParser } from './capsuleparser.js'
-import { WebSocketParser } from './websocketparser.js'
 import { log } from 'node:console'
 import { webcrypto as crypto } from 'crypto'
 import { supportedVersions } from '../websocketcommon.js'
 import { clearInterval } from 'node:timers'
+import {
+  createCapsuleWebtransportSession,
+  SETTINGS_WT_SET,
+  SETTINGS_WT_INITIAL_MAX_DATA,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
+} from '../capsulesessionfactory.js'
 
 /**
  * @typedef {import('../session.js').CapsParserControlable} CapsParserControlable
@@ -63,15 +69,19 @@ export class Http2WebTransportServer {
         enableConnectProtocol: true,
         // @ts-ignore
         customSettings: {
-          0x2b61: this.initialSessionFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_DATA
-          0x2b62: this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI
-          0x2b63: this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI
-          0x2b64: this.initialUnidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
-          0x2b65: this.initialBidirectionalStreams // SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
+          [SETTINGS_WT_INITIAL_MAX_DATA]: this.initialSessionFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_DATA
+          [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI]:
+            this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI
+          [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI]:
+            this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI
+          [SETTINGS_WT_INITIAL_MAX_STREAMS_UNI]:
+            this.initialUnidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
+          [SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI]:
+            this.initialBidirectionalStreams // SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
         }
       },
       // @ts-ignore
-      remoteCustomSettings: [0x2b61, 0x2b62, 0x2b63, 0x2b64, 0x2b65]
+      remoteCustomSettings: SETTINGS_WT_SET
     })
 
     this.serverInt.on('listening', () => {
@@ -164,41 +174,21 @@ export class Http2WebTransportServer {
         } else if (this.paths[path]) {
           this.sendHttp1Headers({ stream, header, protocol: websocketProt })
             .then(() => {
-              const capsuleSession = new CapsuleWebTransportSession({
+              const capsuleSession = createCapsuleWebtransportSession({
                 stream,
                 isclient: false,
-                createParser: (
-                  /** @type {CapsuleWebTransportSession} */ nativesession,
-                  /** @type  {CapsParserControlable} */ sessionControlable
-                ) => {
-                  const parse = (this.capsParser = new WebSocketParser({
-                    stream,
-                    nativesession,
-                    sessionControlable,
-                    isclient: false,
-                    initialStreamSendWindowOffsetBidi: 0,
-                    initialStreamSendWindowOffsetUnidi: 0,
-                    initialStreamReceiveWindowOffset:
-                      this.initialStreamFlowControlWindow,
-                    streamShouldAutoTuneReceiveWindow:
-                      this.streamShouldAutoTuneReceiveWindow,
-                    streamReceiveWindowSizeLimit:
-                      this.streamFlowControlWindowSizeLimit
-                  }))
-                  if (head.byteLength > 0) parse.parseData(head)
-                  return parse
-                },
-                initialBidirectionalSendStreams: 0,
-                initialBidirectionalReceiveStreams:
-                  this.initialBidirectionalStreams,
-                initialUnidirectionalSendStreams: 0,
-                initialUnidirectionalReceiveStreams:
-                  this.initialUnidirectionalStreams,
-                sendWindowOffset: 0,
-                receiveWindowOffset: this.sessionFlowControlWindowSizeLimit,
-                shouldAutoTuneReceiveWindow:
+                iswebsocket: true,
+                streamFlowControlWindow: this.initialStreamFlowControlWindow,
+                maxStreamFlowControlWindow:
+                  this.streamFlowControlWindowSizeLimit,
+                shouldAutoTuneStreamReceiveWindow:
+                  this.streamShouldAutoTuneReceiveWindow,
+                sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+                shouldAutoTuneSessionReceiveWindow:
                   this.sessionShouldAutoTuneReceiveWindow,
-                receiveWindowSizeLimit: this.sessionFlowControlWindowSizeLimit
+                maxSessionFlowControlWindow:
+                  this.sessionFlowControlWindowSizeLimit,
+                head
               })
               const retObj = {
                 control: capsuleSession,
@@ -314,73 +304,20 @@ export class Http2WebTransportServer {
         this.jsobj.onSessionRequest(retObj)
       } else if (this.paths[path]) {
         const socket = stream.session?.socket
-        const {
-          0x2b65: remoteBidirectionalStreams = undefined,
-          0x2b64: remoteUnidirectionalStreams = undefined,
-          0x2b63: remoteBidirectionalStreamFlowControlWindow = undefined,
-          0x2b62: remoteUnidirectionalStreamFlowControlWindow = undefined,
-          0x2b61: remoteSessionFlowControlWindow = undefined
-          // @ts-ignore
-        } = stream?.session?.remoteSettings?.customSettings || {}
-        const capsuleSession = new CapsuleWebTransportSession({
+        const remoteSettings = stream?.session?.remoteSettings
+        const capsuleSession = createCapsuleWebtransportSession({
           stream,
           isclient: false,
-          createParser: (
-            /** @type {CapsuleWebTransportSession} */ nativesession,
-            /** @type  {CapsParserControlable} */ sessionControlable
-          ) => {
-            if (!websocketProt) {
-              return new Http2CapsuleParser({
-                stream,
-                nativesession,
-                sessionControlable,
-                isclient: false,
-                initialStreamSendWindowOffsetBidi:
-                  remoteBidirectionalStreamFlowControlWindow ||
-                  this.initialStreamFlowControlWindow,
-                initialStreamSendWindowOffsetUnidi:
-                  remoteUnidirectionalStreamFlowControlWindow ||
-                  this.initialStreamFlowControlWindow,
-                initialStreamReceiveWindowOffset:
-                  this.initialStreamFlowControlWindow,
-                streamShouldAutoTuneReceiveWindow:
-                  this.streamShouldAutoTuneReceiveWindow,
-                streamReceiveWindowSizeLimit:
-                  this.streamFlowControlWindowSizeLimit
-              })
-            } else {
-              return (this.capsParser = new WebSocketParser({
-                stream,
-                nativesession,
-                sessionControlable,
-                isclient: false,
-                initialStreamSendWindowOffsetBidi: 0,
-                initialStreamSendWindowOffsetUnidi: 0,
-                initialStreamReceiveWindowOffset:
-                  this.initialStreamFlowControlWindow,
-                streamShouldAutoTuneReceiveWindow:
-                  this.streamShouldAutoTuneReceiveWindow,
-                streamReceiveWindowSizeLimit:
-                  this.streamFlowControlWindowSizeLimit
-              }))
-            }
-          },
-          initialBidirectionalSendStreams: websocketProt
-            ? 0
-            : remoteBidirectionalStreams || this.initialBidirectionalStreams,
-          initialBidirectionalReceiveStreams: this.initialBidirectionalStreams,
-          initialUnidirectionalSendStreams: websocketProt
-            ? 0
-            : remoteUnidirectionalStreams || this.initialUnidirectionalStreams,
-          initialUnidirectionalReceiveStreams:
-            this.initialUnidirectionalStreams,
-          sendWindowOffset: !websocketProt
-            ? remoteSessionFlowControlWindow ||
-              this.sessionFlowControlWindowSizeLimit
-            : 0, // TODO, once supported by node, use initial settings
-          receiveWindowOffset: this.sessionFlowControlWindowSizeLimit,
-          shouldAutoTuneReceiveWindow: this.sessionShouldAutoTuneReceiveWindow,
-          receiveWindowSizeLimit: this.sessionFlowControlWindowSizeLimit
+          iswebsocket: !!websocketProt,
+          streamFlowControlWindow: this.initialStreamFlowControlWindow,
+          maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+          shouldAutoTuneStreamReceiveWindow:
+            this.streamShouldAutoTuneReceiveWindow,
+          sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+          shouldAutoTuneSessionReceiveWindow:
+            this.sessionShouldAutoTuneReceiveWindow,
+          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+          remoteSettings
         })
         const retObj = {
           creator: capsuleSession,
@@ -551,41 +488,20 @@ export class Http2WebTransportServer {
               transportPrivate.websocketProt
         })
           .then(() => {
-            const capsuleSession = new CapsuleWebTransportSession({
+            const capsuleSession = createCapsuleWebtransportSession({
               stream,
               isclient: false,
-              createParser: (
-                /** @type {CapsuleWebTransportSession} */ nativesession,
-                /** @type  {CapsParserControlable} */ sessionControlable
-              ) => {
-                const parse = (this.capsParser = new WebSocketParser({
-                  stream,
-                  nativesession,
-                  sessionControlable,
-                  isclient: false,
-                  initialStreamSendWindowOffsetBidi: 0,
-                  initialStreamSendWindowOffsetUnidi: 0,
-                  initialStreamReceiveWindowOffset:
-                    this.initialStreamFlowControlWindow,
-                  streamShouldAutoTuneReceiveWindow:
-                    this.streamShouldAutoTuneReceiveWindow,
-                  streamReceiveWindowSizeLimit:
-                    this.streamFlowControlWindowSizeLimit
-                }))
-                if (head && head.byteLength > 0) parse.parseData([head])
-                return parse
-              },
-              initialBidirectionalSendStreams: 0,
-              initialBidirectionalReceiveStreams:
-                this.initialBidirectionalStreams,
-              initialUnidirectionalSendStreams: 0,
-              initialUnidirectionalReceiveStreams:
-                this.initialUnidirectionalStreams,
-              sendWindowOffset: 0,
-              receiveWindowOffset: this.initialSessionFlowControlWindow,
-              shouldAutoTuneReceiveWindow:
+              iswebsocket: true,
+              streamFlowControlWindow: this.initialStreamFlowControlWindow,
+              maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+              shouldAutoTuneStreamReceiveWindow:
+                this.streamShouldAutoTuneReceiveWindow,
+              sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+              shouldAutoTuneSessionReceiveWindow:
                 this.sessionShouldAutoTuneReceiveWindow,
-              receiveWindowSizeLimit: this.sessionFlowControlWindowSizeLimit
+              maxSessionFlowControlWindow:
+                this.sessionFlowControlWindowSizeLimit,
+              head
             })
             const retObj = {
               creator: capsuleSession,
@@ -617,76 +533,21 @@ export class Http2WebTransportServer {
           // @ts-ignore
           resp['wt-protocol'] = '"' + selectedProtocol + '"'
         stream.respond(resp)
-        const {
-          0x2b65: remoteBidirectionalStreams = undefined,
-          0x2b64: remoteUnidirectionalStreams = undefined,
-          0x2b63: remoteBidirectionalStreamFlowControlWindow = undefined,
-          0x2b62: remoteUnidirectionalStreamFlowControlWindow = undefined,
-          0x2b61: remoteSessionFlowControlWindow = undefined
-          // @ts-ignore
-        } = stream?.session?.remoteSettings?.customSettings || {}
-        const capsuleSession = new CapsuleWebTransportSession({
+        const remoteSettings = stream?.session?.remoteSettings
+
+        const capsuleSession = createCapsuleWebtransportSession({
           stream,
           isclient: false,
-          createParser: (
-            /** @type {CapsuleWebTransportSession} */ nativesession,
-            /** @type  {CapsParserControlable} */ sessionControlable
-          ) => {
-            if (protocol !== 'websocket') {
-              return new Http2CapsuleParser({
-                stream,
-                nativesession,
-                sessionControlable,
-                isclient: false,
-                initialStreamSendWindowOffsetBidi:
-                  remoteBidirectionalStreamFlowControlWindow ||
-                  this.initialStreamFlowControlWindow,
-                initialStreamSendWindowOffsetUnidi:
-                  remoteUnidirectionalStreamFlowControlWindow ||
-                  this.initialStreamFlowControlWindow,
-                initialStreamReceiveWindowOffset:
-                  this.initialStreamFlowControlWindow,
-                streamShouldAutoTuneReceiveWindow:
-                  this.streamShouldAutoTuneReceiveWindow,
-                streamReceiveWindowSizeLimit:
-                  this.streamFlowControlWindowSizeLimit
-              })
-            } else {
-              return (this.capsParser = new WebSocketParser({
-                stream,
-                nativesession,
-                sessionControlable,
-                isclient: false,
-                initialStreamSendWindowOffsetBidi: 0,
-                initialStreamSendWindowOffsetUnidi: 0,
-                initialStreamReceiveWindowOffset:
-                  this.initialStreamFlowControlWindow,
-                streamShouldAutoTuneReceiveWindow:
-                  this.streamShouldAutoTuneReceiveWindow,
-                streamReceiveWindowSizeLimit:
-                  this.streamFlowControlWindowSizeLimit
-              }))
-            }
-          },
-          initialBidirectionalSendStreams:
-            protocol !== 'websocket'
-              ? remoteBidirectionalStreams || this.initialBidirectionalStreams
-              : 0, // TODO, once supported by node, use initial settings
-          initialBidirectionalReceiveStreams: this.initialBidirectionalStreams,
-          initialUnidirectionalSendStreams:
-            protocol !== 'websocket'
-              ? remoteUnidirectionalStreams || this.initialUnidirectionalStreams
-              : 0, // TODO, once supported by node, use initial settings
-          initialUnidirectionalReceiveStreams:
-            this.initialUnidirectionalStreams,
-          sendWindowOffset:
-            protocol !== 'websocket'
-              ? remoteSessionFlowControlWindow ||
-                this.sessionFlowControlWindowSizeLimit
-              : 0, // TODO, once supported by node, use initial settings
-          receiveWindowOffset: this.initialSessionFlowControlWindow,
-          shouldAutoTuneReceiveWindow: this.sessionShouldAutoTuneReceiveWindow,
-          receiveWindowSizeLimit: this.sessionFlowControlWindowSizeLimit
+          iswebsocket: protocol === 'websocket',
+          streamFlowControlWindow: this.initialStreamFlowControlWindow,
+          maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+          shouldAutoTuneStreamReceiveWindow:
+            this.streamShouldAutoTuneReceiveWindow,
+          sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+          shouldAutoTuneSessionReceiveWindow:
+            this.sessionShouldAutoTuneReceiveWindow,
+          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+          remoteSettings
         })
         const retObj = {
           control: capsuleSession,
