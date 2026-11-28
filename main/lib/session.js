@@ -333,7 +333,7 @@ export class HttpWTSession {
   /**
    * @param {{ code: number, reason: string }} arg
    */
-  closeInt({ code, reason }) {
+  #closeInt({ code, reason }) {
     const inner = this.#inner
     if (!inner.sessionControl || !inner.streamCreator)
       throw new Error('Neither sessionControl nor streamCreator set')
@@ -463,7 +463,7 @@ export class HttpWTSession {
               success: false
             })
           } else {
-            session.closeInt?.({
+            session.#closeInt?.({
               code: 0,
               reason: 'Session stream error'
             })
@@ -709,8 +709,7 @@ export class HttpWTSession {
     const inner = this.#inner
     log('closeinfo', closeInfo)
     if (inner.state === 'closed' || inner.state === 'failed') return
-    // TODO move to inner
-    this.closeInt?.({
+    this.#closeInt?.({
       code: closeInfo?.closeCode ?? 0,
       reason: (closeInfo?.reason ?? '').substring(0, 1023)
     })
