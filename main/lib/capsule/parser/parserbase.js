@@ -1,8 +1,8 @@
-import { CapsuleWebTransportStream } from './stream.js'
-import { logger } from '../utils.js'
-import { PriorityScheduler } from './priorityscheduler.js'
+import { CapsuleWebTransportStream } from '../stream.js'
+import { logger } from '../../utils.js'
+import { PriorityScheduler } from '../quicheport/priorityscheduler.js'
 
-import { primordials } from './backports/primordials.cjs'
+import { primordials } from '../../nodebackports/primordials.cjs'
 
 const {
   // @ts-ignore
@@ -23,9 +23,9 @@ const {
 
 /**
  *
- * @typedef {import('./stream.js').CapsuleStreamHandler} CapsuleStreamHandler
- * @typedef {import('./session.js').CapsParserControlable} CapsParserControlable
- * @typedef {import('./session.js').CapsuleWebTransportSession} CapsuleWebTransportSession
+ * @typedef {import('../stream.js').CapsuleStreamHandler} CapsuleStreamHandler
+ * @typedef {import('../session.js').CapsParserControlable} CapsParserControlable
+ * @typedef {import('../session.js').CapsuleWebTransportSession} CapsuleWebTransportSession
  */
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:parserbase(${pid})`)

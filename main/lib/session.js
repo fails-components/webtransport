@@ -7,7 +7,11 @@ import {
 import { WebTransportError } from './error.js'
 import { logger } from './utils.js'
 import { canByteStream } from './features.js'
-import { readVarInt, writeVarInt, lengthVarInt } from './http2/bufferHelper.js'
+import {
+  readVarInt,
+  writeVarInt,
+  lengthVarInt
+} from './capsule/parser/bufferHelper.js'
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpwtsession(${pid})`)

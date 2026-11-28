@@ -11,7 +11,7 @@ import {
   detachReadBuffers
 } from '../bufferHelper.js'
 
-import { primordials } from '../backports/primordials.cjs'
+import { primordials } from '../../../nodebackports/primordials.cjs'
 
 const {
   // @ts-ignore

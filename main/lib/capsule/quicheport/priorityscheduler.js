@@ -1,7 +1,9 @@
-// Ported from libquiche, PriorityScheduler and  BTreeScheduler so their license applies to the original in C++ and this javascript translation
+// Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
+// and the javascript translation
 // Copyright (c) 2018 The Chromium Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// found in the LICENSE.chromium  file.
+// changes made after the translation are covered by the main license of this package
 
 // A record for a registered stream.
 

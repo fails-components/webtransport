@@ -1,15 +1,17 @@
-import { logger } from '../utils.js'
+import { logger } from '../../utils.js'
 
 /**
- * @typedef {import('../types').FlowControlable} FlowControlable
+ * @typedef {import('../../types.js').FlowControlable} FlowControlable
  */
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:flowcontroller(${pid})`)
-// Ported from libquiche, QuicFlowController so their license applies to the original in C++ and this javascript translation
-// Copyright 2014 The Chromium Authors. All rights reserved.
+// Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
+// and the javascript translation
+// Copyright (c) 2018 The Chromium Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// found in the LICENSE.chromium  file.
+// changes made after the translation are covered by the main license of this package
 
 export class FlowController {
   static kSessionFlowControlMultiplier = 1.5

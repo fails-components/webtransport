@@ -1,7 +1,7 @@
 import { createSecureServer, constants } from 'node:http2'
 import { log } from 'node:console'
 import { webcrypto as crypto } from 'crypto'
-import { supportedVersions } from '../websocketcommon.js'
+import { supportedVersions } from '../capsule/parser/websocketcommon.js'
 import { clearInterval } from 'node:timers'
 import {
   createCapsuleWebtransportSession,
@@ -11,15 +11,15 @@ import {
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
-} from '../capsulesessionfactory.js'
+} from '../capsule/index.js'
 
 /**
- * @typedef {import('../session.js').CapsParserControlable} CapsParserControlable
+ * @typedef {import('../capsule/session.js').CapsParserControlable} CapsParserControlable
  */
 
 export class Http2WebTransportServer {
   /**
-   * @param {import('../../types.js').NativeServerOptions} args
+   * @param {import('../types.js').NativeServerOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -55,7 +55,7 @@ export class Http2WebTransportServer {
     /** @type {Record<string, boolean>} */
     this.paths = {}
     this.hasrequesthandler = false
-    /** @type {import('../../session.js').HttpServer} */
+    /** @type {import('../session.js').HttpServer} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
@@ -451,7 +451,7 @@ export class Http2WebTransportServer {
   }
 
   /**
-   * @param {import('../../types.js').NativeFinishSessionRequest} args
+   * @param {import('../types.js').NativeFinishSessionRequest} args
    */
   finishSessionRequest({
     header,
