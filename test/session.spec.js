@@ -103,7 +103,15 @@ describe('session', function () {
   })
 
   if (browser === 'firefox') this.timeout(31000) // really firefox?
-  it('should error when connecting to a server that does not exist', async () => {
+  it('should error when connecting to a server that does not exist', async function () {
+    if (
+      browser === 'firefox' &&
+      (process.env.USE_POLYFILL === 'true' ||
+        process.env.USE_PONYFILL === 'true')
+    )
+      this.skip(
+        'This tests does work on Firefox but will crashes other tests afterwards'
+      )
     client = new WebTransport(`https://127.0.0.1:39821`, {
       quicConnectTimeout: 100,
       webTransportConnectTimeout: 100,
