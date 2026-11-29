@@ -19,8 +19,6 @@ const {
   // @ts-ignore
   ArrayPrototypeReduce,
   // @ts-ignore
-  MapPrototypeGet,
-  // @ts-ignore
   Number,
   // @ts-ignore
   TypedArrayPrototypeGetByteLength,
@@ -123,7 +121,7 @@ export class BrowserParser extends ParserBase {
         {
           const streamid = readVarInt(bufferstate)
           if (typeof streamid !== 'undefined') {
-            const stream = MapPrototypeGet(this.wtstreams, streamid)
+            const stream = this.wtstreams.get(streamid)
             const code = readVarInt(bufferstate)
             const reliableSize =
               type === ParserBase.WT_RESET_STREAM
@@ -147,7 +145,7 @@ export class BrowserParser extends ParserBase {
           const streamid = readVarInt(bufferstate)
 
           if (typeof streamid !== 'undefined') {
-            let object = MapPrototypeGet(this.wtstreams, streamid)
+            let object = this.wtstreams.get(streamid)
             if (!object) {
               object = this.newStream(streamid, {
                 sendOrder: 0,

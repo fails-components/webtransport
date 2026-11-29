@@ -19,8 +19,6 @@ const {
   // @ts-ignore
   MathMin,
   // @ts-ignore
-  MapPrototypeGet,
-  // @ts-ignore
   Number,
   // @ts-ignore
   TypedArrayPrototypeGetByteLength,
@@ -167,7 +165,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
                 {
                   const streamid = readVarInt(bufferstate)
                   if (typeof streamid !== 'undefined') {
-                    const stream = MapPrototypeGet(this.wtstreams, streamid)
+                    const stream = this.wtstreams.get(streamid)
                     const code = readVarInt(bufferstate)
                     const reliableSize =
                       type === Http2CapsuleParser.WT_RESET_STREAM
@@ -189,7 +187,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
               case Http2CapsuleParser.WT_STREAM_WFIN:
                 streamid = readVarInt(bufferstate)
                 if (typeof streamid !== 'undefined') {
-                  let object = MapPrototypeGet(this.wtstreams, streamid)
+                  let object = this.wtstreams.get(streamid)
                   if (!object) {
                     object = this.newStream(streamid, {
                       sendOrder: 0,
@@ -304,7 +302,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
             )
             if (typeof this.rstreamid !== 'undefined') {
               // TODO submitData
-              const object = MapPrototypeGet(this.wtstreams, this.rstreamid)
+              const object = this.wtstreams.get(this.rstreamid)
               const fin = !!this.rfin && this.remainlength === clength
               // TODO submit data
               if (object) {

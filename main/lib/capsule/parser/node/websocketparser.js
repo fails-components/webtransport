@@ -34,8 +34,6 @@ const {
   // @ts-ignore
   BigUint64Array,
   // @ts-ignore
-  MapPrototypeGet,
-  // @ts-ignore
   MathMin,
   // @ts-ignore
   Number,
@@ -592,7 +590,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                   if (wbufferstate) {
                     const streamid = readVarInt(wbufferstate)
                     if (typeof streamid !== 'undefined') {
-                      const stream = MapPrototypeGet(this.wtstreams, streamid)
+                      const stream = this.wtstreams.get(streamid)
                       const code = readVarInt(wbufferstate)
                       const reliableSize =
                         type === ParserBase.WT_RESET_STREAM
@@ -619,7 +617,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     streamid = this.cstreamid
                   }
                   if (typeof streamid !== 'undefined') {
-                    let object = MapPrototypeGet(this.wtstreams, streamid)
+                    let object = this.wtstreams.get(streamid)
                     if (!object) {
                       object = this.newStream(streamid, {
                         sendOrder: 0,
@@ -753,7 +751,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
             if (typeof this.rstreamid !== 'undefined') {
               // not in j mode
               // TODO submitData
-              const object = MapPrototypeGet(this.wtstreams, this.rstreamid)
+              const object = this.wtstreams.get(this.rstreamid)
               const fin = !!this.rfin && this.remainlength === clength
               if (object) {
                 if (this.maskcontext)
