@@ -4,7 +4,7 @@ import { WebTransportError } from './error.js'
 import { Http2WebTransportServer } from './http2node/index.js'
 import { isIPv4 } from 'net'
 import { defer, logger } from './utils.js'
-import { Http3QuicheSession } from './http3quiche/session.js'
+import { Http3QuicheSession } from './http3quiche/index.js'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
 

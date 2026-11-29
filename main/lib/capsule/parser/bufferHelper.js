@@ -1,5 +1,5 @@
 // @ts-ignore
-import { primordials } from '../../nodebackports/primordials.cjs'
+import { primordials } from '../../nodebackports/index.js'
 
 const {
   // @ts-ignore

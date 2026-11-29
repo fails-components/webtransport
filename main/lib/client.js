@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { WebTransportError } from './error.js'
-import { Http3QuicheSession } from './http3quiche/session.js'
+import { Http3QuicheSession } from './http3quiche/index.js'
 import { konClose, kSetCloseHook } from './session.js'
 import { logger } from './utils.js'
 
@@ -70,10 +70,7 @@ export class HttpClient {
       if (this.quicconnectedProm) {
         log.error('quic connection timeout for path:', path)
         this.quicconnectedProm.reject(
-          new WebTransportError(
-            'Opening handshake failed.' +
-              ((path !== '/' && path !== '/non_existant') ? path : '')
-          )
+          new WebTransportError('Opening handshake failed.')
         )
         delete this.quicconnectedProm
       }

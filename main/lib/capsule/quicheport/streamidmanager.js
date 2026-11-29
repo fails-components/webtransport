@@ -1,6 +1,6 @@
 import { logger } from '../../utils.js'
 
-import { primordials } from '../../nodebackports/primordials.cjs'
+import { primordials } from '../../nodebackports/index.js'
 
 const {
   // @ts-ignore

@@ -3,9 +3,7 @@ import { ParserBase } from './parser/parserbase.js'
 import { logger } from '../utils.js'
 import { WebTransportError } from '../error.js'
 // @ts-ignore
-import { getWriter } from './backports/writer.cjs'
-
-import { primordials } from '../nodebackports/primordials.cjs'
+import { primordials, getWriter } from '../nodebackports/index.js'
 
 const {
   // @ts-ignore

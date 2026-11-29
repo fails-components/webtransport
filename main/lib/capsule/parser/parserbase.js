@@ -2,7 +2,7 @@ import { CapsuleWebTransportStream } from '../stream.js'
 import { logger } from '../../utils.js'
 import { PriorityScheduler } from '../quicheport/priorityscheduler.js'
 
-import { primordials } from '../../nodebackports/primordials.cjs'
+import { primordials } from '../../nodebackports/index.js'
 
 const {
   // @ts-ignore
