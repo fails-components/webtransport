@@ -71,42 +71,6 @@ class StreamEntry {
  * @property {number} sequenceNumber
  */
 
-/*struct StreamEntry {
-    // The current priority of the stream.
-    ABSL_ATTRIBUTE_NO_UNIQUE_ADDRESS Priority priority;
-    // If present, the sequence number with which the stream is currently
-    // scheduled.  If absent, indicates that the stream is not scheduled.
-    std::optional<int> currentSequenceNumber = std::nullopt;
-
-    bool scheduled() const { return currentSequenceNumber.has_value(); }
-  };
-  // The full entry for the stream (includes the ID that's used as a hashmap
-  // key).
-  using FullStreamEntry = std::pair<const Id, StreamEntry>;
-
-  // A key that is used to order entities within the schedule.
-  struct ScheduleKey {
-    // The main order key: the priority of the stream.
-    ABSL_ATTRIBUTE_NO_UNIQUE_ADDRESS Priority priority;
-    // The secondary order key: the sequence number.
-    int sequenceNumber;
-
-    // Orders schedule keys in order of decreasing priority.
-    bool operator<(const ScheduleKey& other) const {
-      return std::make_tuple(priority, sequenceNumber) >
-             std::make_tuple(other.priority, other.sequenceNumber);
-    }
-
-    // In order to find all entities with priority `p`, one can iterate between
-    // `lower_bound(MinForPriority(p))` and `upper_bound(MaxForPriority(p))`.
-    static ScheduleKey MinForPriority(Priority priority) {
-      return ScheduleKey{priority, std::numeric_limits<int>::max()};
-    }
-    static ScheduleKey MaxForPriority(Priority priority) {
-      return ScheduleKey{priority, std::numeric_limits<int>::min()};
-    }
-  };
-*/
 // BTreeScheduler is a data structure that allows streams (and potentially other
 // entities) to be scheduled according to the arbitrary priorities.  The API for
 // using the scheduler can be used as follows:
@@ -626,22 +590,6 @@ export class PriorityScheduler {
     }
     return scheduler.IsScheduled(streamId)
   }
-
-  /*
-// All groups currently have the equal priority; this type represents the said
-// single priority.
-class SinglePriority {
-    public:
-        bool operator== (const SinglePriority&) const { return true; }
-       bool operator != (const SinglePriority&) const { return false; }
-   
-       bool operator < (const SinglePriority&) const { return false; }
-       bool operator > (const SinglePriority&) const { return false; }
-       bool operator <= (const SinglePriority&) const { return true; }
-       bool operator >= (const SinglePriority&) const { return true; }
-     };
-
-     */
 
   /**
    * @param {StreamId} streamId
