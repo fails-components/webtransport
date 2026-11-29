@@ -1,7 +1,5 @@
 /**
  * @typedef {import('http2').Http2Stream} Http2Stream
- * @typedef {import('../dom.js').WebTransportSendGroup} WebTransportSendGroup
- * @typedef {import('../dom.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  */
 import { ParserBase } from './parser/parserbase.js'
 import { FlowController } from './quicheport/flowcontroller.js'
@@ -28,9 +26,35 @@ const {
 } = primordials
 
 /**
- * @typedef {import('../types.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('../types.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('../types.js').NativeWebTransportStream} NativeWebTransportStream
+ * This interfaces matches a subset of QuicStream properties
+ * related to the WebTransport control stream
+ * @typedef {Object} NativeWebTransportSessionControl
+ * @property {(this: NativeWebTransportSessionControl, error: *) => void} onerror
+ * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
+ * @property {(this: NativeWebTransportSessionControl, code: number, reason: string | undefined) => void} onwtsessionclose
+ * @property {bigint | null} id
+ * @property {Promise<void>} closed
+ * @property {(code: number, reason: string | undefined) => void} closeWebtransportSessionStream
+ * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
+ */
+
+/**
+ * This interfaces matches a subset of QuicSession properties
+ * @typedef {Object} NativeWebTransportSessionStreamCreator
+ * @property {{ bytesReceived: bigint, bytesSent: bigint, minRtt: bigint, rttVar: bigint, smoothedRtt: bigint, datagramsLost: bigint }} stats
+ * @property {{ maxDatagramFrameSize: bigint }} remoteTransportParams
+ * @property {(this: NativeWebTransportSessionStreamCreator, error: *) => void} onerror
+ * @property {(this: NativeWebTransportSessionStreamCreator) => void} ongoaway
+ * @property {(this: NativeWebTransportSessionStreamCreator, stream: NativeWebTransportStream) => void} onstream
+ * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
+ * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => Promise<NativeWebTransportStream>} createBidirectionalStream
+ * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => Promise<NativeWebTransportStream>} createUnidirectionalStream
+ * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
+ * @property {(option?: { code?: bigint | number, type?: 'transport' | 'application', reason?: string }) => void} close
+ */
+
+/**
+ * @typedef {import('./stream.js').NativeWebTransportStream} NativeWebTransportStream
  * @typedef {import('./quicheport/flowcontroller.js').FlowControlable} FlowControlable
  */
 

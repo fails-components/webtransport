@@ -226,14 +226,6 @@ export interface NativeClientOptions {
   protocols?: string[]
 }
 
-export interface FlowControlable {
-  sendWindowUpdate: (windowOffset: bigint) => void
-  sendBlocked: (windowOffSet: bigint) => void
-  connected: () => boolean
-  closeConnection: (arg: { code: number; reason: string }) => void
-  smoothedRtt: () => number
-}
-
 export interface StreamIdClient {
   canSendMaxStreams: () => boolean
   sendMaxStreams: (maxStreams: bigint, unidirectional: boolean) => void
