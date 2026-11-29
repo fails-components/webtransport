@@ -8,7 +8,7 @@ import { FlowController } from './quicheport/flowcontroller.js'
 import { StreamIdManager } from './quicheport/streamidmanager.js'
 import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'
 
-import { primordials } from '../nodebackports/primordials.cjs'
+import { primordials } from '../nodebackports/index.js'
 
 const {
   // @ts-ignore

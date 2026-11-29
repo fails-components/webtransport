@@ -27,4 +27,4 @@ export {
   WebTransportPonyfill,
   WebTransportPolyfill
 } from './webtransport.browser.js'
-export { drainableProtocol } from './nodebackports/types.cjs'
+export { drainableProtocol } from './nodebackports/index.js'
