@@ -9,7 +9,7 @@ import {
   advanceBufferToOffset,
   detachReadBuffers
 } from '../bufferHelper.js'
-import { logger } from '../../../utils.js'
+import { debug } from '../../debug.js'
 
 import { primordials } from '../../../nodebackports/index.js'
 
@@ -25,8 +25,6 @@ const {
   // @ts-ignore
   Uint8Array
 } = primordials
-
-const log = logger(`webtransport:http2:browserparser`)
 
 /** @typedef {import('../parserbase.js').ParserInit} ParserInit */
 /**
@@ -88,7 +86,7 @@ export class BrowserParser extends ParserBase {
         this.parseData([new Uint8Array(event.data, 0, event.data.byteLength)])
       } else {
         // text frame
-        log('Illegal text frame', event.data)
+        debug('Illegal text frame', event.data)
       }
     })
   }

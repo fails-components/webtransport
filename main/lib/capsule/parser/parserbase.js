@@ -1,5 +1,5 @@
 import { CapsuleWebTransportStream } from '../stream.js'
-import { logger } from '../../utils.js'
+import { debug } from '../debug.js'
 import { PriorityScheduler } from '../quicheport/priorityscheduler.js'
 
 import { primordials } from '../../nodebackports/index.js'
@@ -19,8 +19,6 @@ const {
  * @typedef {import('../session.js').CapsParserControlable} CapsParserControlable
  * @typedef {import('../session.js').CapsuleWebTransportSession} CapsuleWebTransportSession
  */
-const pid = typeof process !== 'undefined' ? process.pid : 0
-const log = logger(`webtransport:parserbase(${pid})`)
 
 /**
  * @typedef {Object} ParserInit
@@ -201,7 +199,7 @@ export class ParserBase {
         delete this._scheduledDrainWriteCall
         this.drainWrites()
       }),
-      (/** @type {Error} */ error) => log('Error in drainWrites', error)
+      (/** @type {Error} */ error) => debug('Error in drainWrites', error)
     )
   }
 
@@ -278,7 +276,7 @@ export class ParserBase {
    * @param {bigint|undefined} val
    */
   onDataBlocked(val) {
-    log('Session received blocked frame ' + val)
+    debug('Session received blocked frame ' + val)
     // this.session.flowController.reportBlocked(val)
   }
 
@@ -287,7 +285,7 @@ export class ParserBase {
    * @param {bigint} offset
    */
   onStreamDataBlocked(streamid, offset) {
-    log('Stream ' + streamid + ' received blocked frame ' + offset)
+    debug('Stream ' + streamid + ' received blocked frame ' + offset)
     // const object = this.wtstreams.get(streamid)
     // if (object && offset) object.flowController.reportBlocked(offset)
   }

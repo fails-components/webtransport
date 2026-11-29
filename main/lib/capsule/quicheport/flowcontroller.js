@@ -1,4 +1,4 @@
-import { logger } from '../../utils.js'
+import { debug } from '../debug.js'
 
 /**
  * @typedef {Object} FlowControlable
@@ -9,8 +9,6 @@ import { logger } from '../../utils.js'
  * @property {() => number} smoothedRtt
  */
 
-const pid = typeof process !== 'undefined' ? process.pid : 0
-const log = logger(`webtransport:flowcontroller(${pid})`)
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
 // and the javascript translation
 // Copyright (c) 2018 The Chromium Authors. All rights reserved.
@@ -51,7 +49,7 @@ export class FlowController {
     this.lastBlockedSendWindowOffset = 0n
     this.prevWindowUpdateTime = undefined
 
-    log(
+    debug(
       'Created flow controller ' +
         ', setting initial receive window offset to: ' +
         this.receiveWindowOffset +
@@ -69,7 +67,7 @@ export class FlowController {
    */
   addBytesConsumed(bytesConsumed) {
     this.bytesConsumed += BigInt(bytesConsumed)
-    log(' consumed ' + bytesConsumed + ' bytes.')
+    debug(' consumed ' + bytesConsumed + ' bytes.')
 
     this.maybeSendWindowUpdate()
   }
@@ -83,7 +81,7 @@ export class FlowController {
       return false
     } */
 
-    log(
+    debug(
       ' highest byte offset increased from ' + this.highestReceivedByteOffset,
       ' to ' + (this.highestReceivedByteOffset + BigInt(increaseOffset))
     )
@@ -97,7 +95,7 @@ export class FlowController {
   addBytesSent(nbytesSent) {
     const bytesSent = nbytesSent
     if (this.bytesSent + bytesSent > this.sendWindowOffset) {
-      log(
+      debug(
         ' Trying to send an extra ' +
           bytesSent +
           ' bytes, when bytes_sent = ' +
@@ -118,12 +116,12 @@ export class FlowController {
       return
     }
     this.bytesSent += bytesSent
-    log(' sent ' + bytesSent + ' bytes.')
+    debug(' sent ' + bytesSent + ' bytes.')
   }
 
   flowControlViolation() {
     if (this.highestReceivedByteOffset > this.receiveWindowOffset) {
-      log(
+      debug(
         'Flow control violation on ' +
           ', receive window offset: ' +
           this.receiveWindowOffset +
@@ -149,7 +147,7 @@ export class FlowController {
     const prev = this.prevWindowUpdateTime
     this.prevWindowUpdateTime = now
     if (!prev) {
-      log('first window update for ')
+      debug('first window update for ')
       return
     }
 
@@ -161,7 +159,7 @@ export class FlowController {
     // Get outbound RTT.
     const rtt = this.tocontrol.smoothedRtt()
     if (rtt === 0) {
-      log('rtt zero for ')
+      debug('rtt zero for ')
       return
     }
 
@@ -178,7 +176,7 @@ export class FlowController {
     this.increaseWindowSize()
 
     if (this.receiveWindowSize > oldWindow) {
-      log(
+      debug(
         'New max window increase for ' +
           +' after ' +
           sinceLast +
@@ -197,7 +195,7 @@ export class FlowController {
       }
     } else {
       // TODO(ckrasic) - add a varz to track this (?).
-      log(
+      debug(
         'Max window at limit for ' +
           ' after ' +
           sinceLast +
@@ -239,7 +237,7 @@ export class FlowController {
     }
 
     if (availableWindow >= threshold) {
-      log(
+      debug(
         'Not sending WindowUpdate for ' +
           ', available window: ' +
           availableWindow +
@@ -260,7 +258,7 @@ export class FlowController {
     // Update our receive window.
     this.receiveWindowOffset += this.receiveWindowSize - availableWindow
 
-    log(
+    debug(
       'Sending WindowUpdate frame for ' +
         ', consumed bytes: ' +
         this.bytesConsumed +
@@ -284,7 +282,7 @@ export class FlowController {
     ) {
       return
     }
-    log(
+    debug(
       ' is flow control blocked. ' +
         'Send window: ' +
         this.sendWindowSize() +
@@ -311,7 +309,7 @@ export class FlowController {
       return false
     }
 
-    log(
+    debug(
       'UpdateSendWindowOffset ' +
         ' with new offset ' +
         newSendWindowOffset +
@@ -357,9 +355,9 @@ export class FlowController {
    * @param {bigint} size
    */
   updateReceiveWindowSize(size) {
-    log('UpdateReceiveWindowSize for ' + ': ' + size)
+    debug('UpdateReceiveWindowSize for ' + ': ' + size)
     if (this.receiveWindowSize !== this.receiveWindowOffset) {
-      log(
+      debug(
         'receive_window_size_:' +
           this.receiveWindowSize +
           ' != receive_window_offset:' +
