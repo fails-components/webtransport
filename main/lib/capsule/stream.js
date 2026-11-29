@@ -278,10 +278,17 @@ export class CapsuleWebTransportStream {
     const recvData = function ({ data, fin }) {
       let datasize = 0
       if (data) {
-        const newincomdata = data.map((el, ind, array) => ({
-          data: el,
-          fin: fin && ind + 1 === array.length
-        }))
+        const newincomdata = ArrayPrototypeMap(
+          data,
+          (
+            /** @type {Uint8Array|undefined} */ el,
+            /** @type {number} */ ind,
+            /** @type {Uint8Array[]} */ array
+          ) => ({
+            data: el,
+            fin: fin && ind + 1 === array.length
+          })
+        )
         datasize = ArrayPrototypeReduce(
           data,
           (/** @type {number} */ acc, /** @type {Uint8Array} */ curVal) =>
@@ -768,10 +775,13 @@ export class CapsuleWebTransportStream {
      * @param {Uint8Array<ArrayBufferLike>[]} chunks
      */
     function writeChunks(chunks) {
-      const outgochunks = chunks.map((/** @type {Uint8Array} */ buf) => ({
-        buf,
-        fin: false
-      }))
+      const outgochunks = ArrayPrototypeMap(
+        chunks,
+        (/** @type {Uint8Array} */ buf) => ({
+          buf,
+          fin: false
+        })
+      )
       ArrayPrototypePush(inner.outgochunks, ...outgochunks)
       if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
       inner.capsuleParser.scheduler.Schedule(inner.streamid)
