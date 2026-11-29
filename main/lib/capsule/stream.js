@@ -46,15 +46,62 @@ const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:capsulewebtransportstream(${pid})`)
 /**
  * WebTransport stream events
- * @typedef {import('../types').StreamWriter} StreamWriter
- * @typedef {import('../types').OnStreamErrorCallback} OnStreamErrorCallback
  * @typedef {import('./session').CapsuleWebTransportSession} CapsuleWebTransportSession
  * @typedef {import('./session.js').StreamControlable} StreamControlable
  *
- * @typedef {import('../types').ReadDataInt} ReadDataInt
- * @typedef {import('../types').FlowControlable} FlowControlable
- * @typedef {import('../types').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('./quicheport/flowcontroller.js').FlowControlable} FlowControlable
  * @typedef {import('./quicheport/streamidmanager.js').StreamIdManager} StreamIdManager
+ */
+
+/**
+ * @typedef {Object} MinimalStreamWriter
+ * @property {(chunk: *) => boolean} writeSync
+ * @property {(arg0: { errorcode: number }) => *} fail
+ * @property {() => number} endSync
+ * @property {() => number} end - to have it compatible, endSync never fails
+ */
+
+/**
+ * Native NativeWebTransportStream
+ * matches node.js QuicStream in properties
+ * @typedef {Object} NativeWebTransportStream
+ * @property {StreamWriter | MinimalStreamWriter} writer
+ * @property {'bidi' | 'uni'} direction
+ * @property {boolean} pending
+ * @property {Promise<void>} ready
+ * @property {bigint=} sendGroupId
+ * @property {number=} sendOrder
+ * @property {bigint=} id
+ * @property {(args: { sendOrder: number, sendGroupId: bigint }) => void} updateSendOrderAndGroup
+ * @property {(code: number) => void} stopSending
+ * @property {(code: number) => void} resetStream
+ * @property {OnStreamErrorCallback} onreset
+ * @property {OnStreamErrorCallback} onstopsending
+ * @property {((this: NativeWebTransportStream, sessionid: bigint | null) => void)=} onsessionid
+ * @property {((this: NativeWebTransportStream, headers: Object) => void)=} onheaders
+ * @property {(option?: { reason?: string, code?: number }) => void} destroy
+ */
+
+/**
+ * @typedef {Object} ReadDataInt
+ * @property {Uint8Array=} data
+ * @property {boolean} fin
+ */
+
+/**
+ * @callback OnStreamErrorCallback
+ * @this {NativeWebTransportStream}
+ * @param {*} error
+ * @returns {void}
+ */
+
+/**
+ * @typedef {Object} StreamWriter
+ * @property {(chunk: *) => boolean} writeSync
+ * @property {(arg0: { errorcode: number }) => *} fail
+ * @property {(chunk: Uint8Array[] | Uint8Array | string, options?: { signal?: AbortSignal }) => Promise<void>} write
+ * @property {(options?: { signal?: AbortSignal }) => Promise<number>} end
+ * @property {() => number} endSync
  */
 
 /**

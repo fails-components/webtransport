@@ -1,7 +1,12 @@
 import { logger } from '../../utils.js'
 
 /**
- * @typedef {import('../../types.js').FlowControlable} FlowControlable
+ * @typedef {Object} FlowControlable
+ * @property {(windowOffset: bigint) => void} sendWindowUpdate
+ * @property {(windowOffSet: bigint) => void} sendBlocked
+ * @property {() => boolean} connected
+ * @property {(arg: { code: number, reason: string }) => void} closeConnection
+ * @property {() => number} smoothedRtt
  */
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
