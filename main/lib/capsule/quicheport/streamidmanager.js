@@ -1,4 +1,4 @@
-import { logger } from '../../utils.js'
+import { debug } from '../debug.js'
 
 import { primordials } from '../../nodebackports/index.js'
 
@@ -25,8 +25,6 @@ function GetMaxStreamCount() {
   return (0xffffffffn >> 2n) + 1n
 }
 
-const pid = typeof process !== 'undefined' ? process.pid : 0
-const log = logger(`webtransport:streamidmanager(${pid})`)
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
 // and the javascript translation
 // Copyright (c) 2018 The Chromium Authors. All rights reserved.
@@ -149,7 +147,7 @@ export class StreamIdManager {
           maxOpenStreams
       )
     if (this.incomingInitialMaxOpenStreams !== maxOpenStreams)
-      log(
+      debug(
         this.unidirectional ? 'unidirectional ' : 'bidirectional: ',
         'incoming stream limit changed from ',
         this.incomingInitialMaxOpenStreams,
@@ -274,7 +272,7 @@ export class StreamIdManager {
       this.incomingStreamCount + streamCountIncrement >
       this.incomingAdvertisedMaxStreams
     ) {
-      log(
+      debug(
         'Failed to create a new incoming stream with id:' +
           streamId +
           ', reaching MAX_STREAMS limit: ' +

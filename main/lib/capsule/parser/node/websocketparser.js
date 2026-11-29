@@ -20,7 +20,7 @@ import {
   detachReadBuffers
 } from '../bufferHelper.js'
 import { ParserBaseHttp2 } from '../parserbasehttp2.js'
-import { logger } from '../../../utils.js'
+import { debug } from '../../debug.js'
 
 import { primordials } from '../../../nodebackports/index.js'
 
@@ -45,7 +45,6 @@ const {
   Uint8Array
 } = primordials
 
-const log = logger(`webtransport:http2:node:websocketparser(${process?.pid})`)
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
  */
@@ -306,7 +305,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
             const wsfin = !!((curbyte & 0x80) >>> 7)
             const rsv = (curbyte & 0x30) >>> 4
             if (rsv !== 0) {
-              log('Rsv bits set, should not happen!')
+              debug('Rsv bits set, should not happen!')
             }
             const opcode = curbyte & 0x0f
             curbyte = readByte(bufferstate)
@@ -463,7 +462,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
               let continuep
 
               if (plength === 0) {
-                log('warning empty data frame')
+                debug('warning empty data frame')
                 // empty frame ?
                 advanceBufferBy(bufferstate, plength)
                 continue

@@ -1,6 +1,6 @@
 import { FlowController } from './quicheport/flowcontroller.js'
 import { ParserBase } from './parser/parserbase.js'
-import { logger } from '../utils.js'
+import { debug } from './debug.js'
 import { WebTransportError } from '../error.js'
 // @ts-ignore
 import { primordials, getWriter } from '../nodebackports/index.js'
@@ -42,8 +42,6 @@ const {
 
 export const kSetStreamId = Symbol('setStreamId')
 
-const pid = typeof process !== 'undefined' ? process.pid : 0
-const log = logger(`webtransport:capsulewebtransportstream(${pid})`)
 /**
  * WebTransport stream events
  * @typedef {import('./session').CapsuleWebTransportSession} CapsuleWebTransportSession
@@ -728,7 +726,7 @@ export class CapsuleWebTransportStream {
      */
     function sendWindowUpdate(windowOffset) {
       if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
-      log('sendwindow offset stream:', windowOffset)
+      debug('sendwindow offset stream:', windowOffset)
       inner.capsuleParser.writeCapsule({
         type: ParserBase.WT_MAX_STREAM_DATA,
         headerVints: [inner.streamid, windowOffset],
