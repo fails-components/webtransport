@@ -26,24 +26,24 @@ namespace quic
             stream_->chunks_.pop_front();
         }
 
-        if (!stream_->stop_sending_received_)
-        {
-            stream_->getJS()->processStreamStopSending(0);
-        }
-        if (!stream_->stream_was_reset_)
-        {
-            stream_->getJS()->processStreamResetStream(0);
-        }
         Http3WTStreamJS *strobj = stream_->getJS();
         if (strobj)
         {
+            if (!stream_->stop_sending_received_)
+            {
+                strobj->processStreamStopSending(0);
+            }
+            if (!stream_->stream_was_reset_)
+            {
+                strobj->processStreamResetStream(0);
+            }
             stream_->stream_ = nullptr;
             strobj->Unref();
         }
         else
         {
-            delete stream_;
             stream_->stream_ = nullptr;
+            delete stream_;
         }
     }
 
