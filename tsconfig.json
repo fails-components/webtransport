@@ -6,6 +6,6 @@
     ],
     "exclude": [
       "main/test/testinone.js",
-      "main/lib/http2/backports/**"
+      "main/lib/nodebackports/**"
     ]
 }
