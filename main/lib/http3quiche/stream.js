@@ -45,7 +45,8 @@ function handleWriterWake(inner) {
   wait?.resolve()
 }
 
-export const kOnSessionId = Symbol('OnkSessionId')
+export const kOnSessionId = Symbol('kOnSessionId')
+export const kSetQuicheStream = Symbol('kSetQuicheStream')
 
 export class Http3QuicheStream {
   #inner = {
@@ -54,6 +55,9 @@ export class Http3QuicheStream {
     messageReceiver: undefined,
     /** @type {NativeHttpWTStream | undefined} */
     quicheStream: undefined,
+    /** @type {PromiseWithResolvers<void>} */
+    opened: Promise.withResolvers(),
+    pending: true,
     iteratorLocked: false,
     canread: false,
     unidirectional: false,
@@ -78,7 +82,7 @@ export class Http3QuicheStream {
 
   /**
    * @param {Object} options
-   * @param {NativeHttpWTStream} options.quicheStream
+   * @param {NativeHttpWTStream} [options.quicheStream]
    * @param {boolean} options.unidirectional
    */
 
@@ -87,7 +91,21 @@ export class Http3QuicheStream {
 
     inner.quicheStream = quicheStream
     inner.unidirectional = unidirectional
+    if (quicheStream) {
+      quicheStream.jsobj = this.messageReceiver // FIXME the jsobj mechanism, may not be the fastest
+      inner.pending = false
+      inner.opened.resolve()
+    }
+  }
+
+  /**
+   * @param {NativeHttpWTStream} quicheStream
+   */
+  [kSetQuicheStream](quicheStream) {
+    const inner = this.#inner
+    inner.quicheStream = quicheStream
     quicheStream.jsobj = this.messageReceiver // FIXME the jsobj mechanism, may not be the fastest
+    inner.opened.resolve()
   }
 
   /**
@@ -313,11 +331,11 @@ export class Http3QuicheStream {
   }
 
   get pending() {
-    return false // we are never pending, by construction
+    return this.#inner.pending // we are never pending, by construction
   }
 
-  get ready() {
-    return Promise.resolve() // we are always ready
+  get opened() {
+    return this.#inner.opened.promise
   }
 
   /**

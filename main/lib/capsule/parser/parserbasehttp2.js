@@ -2,11 +2,12 @@ import { ParserBase } from './parserbase.js'
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
+ * @typedef {import('node:net').Socket} Socket
  */
 
 /** @typedef {import('./parserbase.js').ParserInit} ParserInit */
 /**
- * @typedef {ParserInit & { stream: Http2Stream }} ParserHttp2Init
+ * @typedef {ParserInit & { stream: Http2Stream|Socket }} ParserHttp2Init
  */
 
 export class ParserBaseHttp2 extends ParserBase {
@@ -56,7 +57,8 @@ export class ParserBaseHttp2 extends ParserBase {
        */ (error) => {
         // readable error
         this.sessionControlable.receiveClose({
-          code: this.stream.rstCode,
+          // @ts-ignore
+          code: this.stream.rstCode ?? 0,
           reason: error.toString()
         })
       }
@@ -71,7 +73,8 @@ export class ParserBaseHttp2 extends ParserBase {
     this.stream.on('close', () => {
       // writable close
       this.sessionControlable.receiveClose({
-        code: this.stream.rstCode || 0,
+        // @ts-ignore
+        code: this.stream.rstCode ?? 0,
         reason: ''
       })
     })

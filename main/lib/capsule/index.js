@@ -1,17 +1,41 @@
 import { CapsuleWebTransportSession } from './session.js'
+import {
+  codes as ErrorCodes,
+  isUint8Array,
+  validateBoolean,
+  validateFunction,
+  validateObject
+} from '../nodebackports/index.js'
 
+import { primordials } from '../nodebackports/index.js'
+
+const {
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  NumberIsInteger
+} = primordials
+
+export const SETTINGS_WT_ENABLED = 0x2b67
 export const SETTINGS_WT_INITIAL_MAX_DATA = 0x2b61
 export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI = 0x2b62
-export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI = 0x2b63
+export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_LOCAL = 0x2b63
+export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE = 0x2b66
 export const SETTINGS_WT_INITIAL_MAX_STREAMS_UNI = 0x2b64
 export const SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI = 0x2b65
 export const SETTINGS_WT_SET = [
+  SETTINGS_WT_ENABLED,
   SETTINGS_WT_INITIAL_MAX_DATA,
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
-  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_LOCAL,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE,
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
 ]
+
+// @ts-ignore
+const { ERR_INVALID_ARG_TYPE, ERR_OUT_OF_RANGE, ERR_INVALID_ARG_VALUE } =
+  ErrorCodes
 
 /**
  * @type {typeof import("./parser/node/capsuleparser.js").Http2CapsuleParser}}
@@ -23,9 +47,9 @@ let Http2CapsuleParser
 let WebSocketParser
 
 /**
- * @param {object} args
- * @param {typeof import("./parser/node/capsuleparser.js").Http2CapsuleParser} args.Http2CapsuleParser
- * @param {typeof import("./parser/node/websocketparser.js").WebSocketParser} args.WebSocketParser
+ * @param {object} options
+ * @param {typeof import("./parser/node/capsuleparser.js").Http2CapsuleParser} options.Http2CapsuleParser
+ * @param {typeof import("./parser/node/websocketparser.js").WebSocketParser} options.WebSocketParser
  */
 
 export function setupNodejsParser({
@@ -42,12 +66,29 @@ export function setupNodejsParser({
 let BrowserParser
 
 /**
- * @param {object} args
- * @param {typeof import("./parser/browser/browserparser.js").BrowserParser} args.BrowserParser
+ * @param {object} options
+ * @param {typeof import("./parser/browser/browserparser.js").BrowserParser} options.BrowserParser
  */
 
 export function setupBrowserParser({ BrowserParser: BrowserParserImport }) {
   BrowserParser = BrowserParserImport
+}
+/**
+ *
+ * @param {bigint|number|undefined} value
+ * @param {string} name
+ */
+function validateNumberOrBigIntOrUndefined(value, name) {
+  if (
+    typeof value !== 'bigint' &&
+    typeof value !== 'number' &&
+    typeof value !== 'undefined'
+  ) {
+    throw new ERR_INVALID_ARG_TYPE(name, ['bigint', 'number'], value)
+  }
+  if (typeof value === 'number' && !NumberIsInteger(value)) {
+    throw new ERR_OUT_OF_RANGE(name, 'an integer', value)
+  }
 }
 
 /**
@@ -55,111 +96,241 @@ export function setupBrowserParser({ BrowserParser: BrowserParserImport }) {
  */
 
 /**
- * @param {object} args
- * @param {WebSocket} [args.ws]
- * @param {import('node:http2').Http2Stream} [args.stream]
- * @param {boolean} args.isclient
- * @param {boolean} [args.iswebsocket]
- * @param {number} args.streamFlowControlWindow
- * @param {number} args.maxStreamFlowControlWindow
- * @param {boolean} [args.shouldAutoTuneStreamReceiveWindow]
- * @param {number} [args.maxBidirectionalIncomingStream]
- * @param {number} [args.maxUnidirectionIncomingStreams]
- * @param {number} args.sessionFlowControlWindow
- * @param {boolean} [args.shouldAutoTuneSessionReceiveWindow]
- * @param {number} args.maxSessionFlowControlWindow
- * @param {(controller: CapsParserControlable) => void } [args.installCloseHandlers]
- * @param {ReturnType<typeof import('node:http2').getDefaultSettings>} [args.remoteSettings]
- * @param {Uint8Array} [args.head]
+ * Create a CapsuleWebtransport session from a WebSocket ws (i.e. compatible to the
+ * Browser client), a Http2Stream (stream).
+ * @param {object} options
+ * @param {WebSocket} [options.ws] WebSocket object compatible to the Browser
+ * WebSocket interface
+ * @param {import('node:http2').Http2Stream|import('node:net').Socket} [options.stream] Http2Stream for
+ *  the capsule stream.
+ * @param {boolean} options.isclient indicates, if we are a client stream
+ * @param {boolean} [options.iswebsocket] if true [default false], instead of the
+ *  capsule syntax [draft-ietf-webtrans-http2-16], a syntax compatible to Websocket
+ *  framing is used [draft-richter-webtransport-websocket-04], so that WebTransport
+ *  can be polyfilled.
+ * @param {bigint|number} [options.streamFlowControlWindow] size of the stream flow control
+ *  window signaled to the remote [default 16kB]
+ * @param {bigint|number} [options.maxStreamFlowControlWindow] maximum size of the
+ * stream flow control window signaled to the remote [default 6MB]
+ * @param {boolean} [options.shouldAutoTuneStreamReceiveWindow] indicates if the
+ * flowcontroller of the stream should autotune the window [default true]
+ * @param {bigint|number} [options.maxBidirectionalIncomingStreams] maximum number
+ *  of allowed incoming bidirectional streams signalled by flowcontrol [default 100]
+ * @param {bigint|number} [options.maxUnidirectionalIncomingStreams] maximum number
+ *  of allowed incoming unidirectional streams signalled by flowcontrol [default 100]
+ * @param {bigint|number} [options.sessionFlowControlWindow] size of the session flow control
+ *  window signaled to the remote [default 16kB]
+ * @param {boolean} [options.shouldAutoTuneSessionReceiveWindow] indicates if the
+ * flowcontroller of the session should autotune the window [default true]
+ * @param {bigint|number} [options.maxSessionFlowControlWindow] maximum size of the
+ * session flow control window signaled to the remote [default 15MB]
+ * @param {(controller: CapsParserControlable) => void } [options.installCloseHandlers] callback
+ * where closehandler can be installed that close the capsule stream externally
+ * @param {ReturnType<typeof import('node:http2').getDefaultSettings>} [options.remoteSettings]
+ * remote settings object used to set initial flow control values. If the protocol allows it, it
+ * should always be provided
+ * @param {Uint8Array} [options.head] some initial bytes, that arrived before flow control.
  * @returns  {CapsuleWebTransportSession}
  */
-export function createCapsuleWebtransportSession({
-  ws,
-  stream,
-  isclient,
-  iswebsocket,
-  streamFlowControlWindow,
-  maxStreamFlowControlWindow,
-  shouldAutoTuneStreamReceiveWindow,
-  maxBidirectionalIncomingStream,
-  maxUnidirectionIncomingStreams,
-  sessionFlowControlWindow,
-  shouldAutoTuneSessionReceiveWindow,
-  maxSessionFlowControlWindow,
-  installCloseHandlers,
-  remoteSettings,
-  head
-}) {
-  /**@type {number} */
+export function createCapsuleWebtransportSession(options) {
+  validateObject(options, 'options')
+  const {
+    ws,
+    stream,
+    isclient,
+    iswebsocket,
+    streamFlowControlWindow,
+    maxStreamFlowControlWindow,
+    shouldAutoTuneStreamReceiveWindow,
+    maxBidirectionalIncomingStreams,
+    maxUnidirectionalIncomingStreams,
+    sessionFlowControlWindow,
+    shouldAutoTuneSessionReceiveWindow,
+    maxSessionFlowControlWindow,
+    installCloseHandlers,
+    remoteSettings,
+    head
+  } = options
+
+  if (typeof ws === 'undefined' && typeof stream === 'undefined')
+    throw new ERR_INVALID_ARG_VALUE(
+      'options.ws|options.stream you must provide at least one of the arguments'
+    )
+
+  if (typeof ws !== 'undefined' && typeof stream !== 'undefined')
+    throw new ERR_INVALID_ARG_VALUE(
+      'options.ws|options.stream you must provide only one of the arguments',
+      ws,
+      stream
+    )
+  if (typeof ws !== 'undefined') {
+    if (
+      !(ws instanceof globalThis.WebSocket) ||
+      typeof ws.readyState !== 'number'
+    ) {
+      throw new ERR_INVALID_ARG_VALUE(
+        'options.ws is not an instance of WebSocket',
+        ws
+      )
+    }
+  }
+  if (typeof stream !== 'undefined') {
+    if (
+      typeof stream !== 'object' ||
+      typeof stream.write !== 'function' ||
+      typeof stream.end !== 'function'
+    ) {
+      console.log('inspect stream', process.pid, stream)
+      throw new ERR_INVALID_ARG_VALUE('options.stream', stream)
+    }
+  }
+
+  /* validators */
+  validateBoolean(isclient, 'options.isclient')
+  if (typeof iswebsocket !== 'undefined')
+    validateBoolean(iswebsocket, 'options.iswebsocket')
+  validateNumberOrBigIntOrUndefined(
+    streamFlowControlWindow,
+    'options.streamFlowControlWindow'
+  )
+  validateNumberOrBigIntOrUndefined(
+    maxStreamFlowControlWindow,
+    'options.maxStreamFlowControlWindow'
+  )
+  if (typeof shouldAutoTuneStreamReceiveWindow !== 'undefined')
+    validateBoolean(
+      shouldAutoTuneStreamReceiveWindow,
+      'options.shouldAutoTuneStreamReceiveWindow'
+    )
+  validateNumberOrBigIntOrUndefined(
+    maxBidirectionalIncomingStreams,
+    'options.maxBidirectionalIncomingStreams'
+  )
+  validateNumberOrBigIntOrUndefined(
+    maxUnidirectionalIncomingStreams,
+    'options.maxUnidirectionalIncomingStreams'
+  )
+  validateNumberOrBigIntOrUndefined(
+    sessionFlowControlWindow,
+    'options.sessionFlowControlWindow'
+  )
+  validateNumberOrBigIntOrUndefined(
+    maxSessionFlowControlWindow,
+    'options.maxSessionFlowControlWindow'
+  )
+  if (typeof shouldAutoTuneSessionReceiveWindow !== 'undefined')
+    validateBoolean(
+      shouldAutoTuneSessionReceiveWindow,
+      'options.shouldAutoTuneSessionReceiveWindow'
+    )
+
+  if (typeof remoteSettings !== 'undefined') {
+    validateObject(remoteSettings, 'options.remoteSettings')
+    // @ts-ignore
+    if (typeof remoteSettings.customSettings !== 'undefined') {
+      validateObject(
+        // @ts-ignore
+        remoteSettings.customSettings,
+        'options.remoteSettings.customSettings'
+      )
+    }
+  }
+  if (typeof installCloseHandlers !== 'undefined')
+    validateFunction(installCloseHandlers, 'installCloseHandler')
+
+  if (typeof head !== 'undefined' && !isUint8Array(head)) {
+    throw new ERR_INVALID_ARG_TYPE('head', ['Uint8Array'], head)
+  }
+
+  /**@type {bigint} */
   let initialStreamSendWindowOffsetBidi
-  /**@type {number} */
+  /**@type {bigint} */
   let initialStreamSendWindowOffsetUnidi
-  /**@type {number} */
+  /**@type {bigint} */
   let initialStreamReceiveWindowOffset
   /**@type {boolean} */
   let streamShouldAutoTuneReceiveWindow
-  /**@type {number} */
+  /**@type {bigint} */
   let streamReceiveWindowSizeLimit
 
-  /**@type {number} */
+  /**@type {bigint} */
   let sendWindowOffset
-  /**@type {number} */
+  /**@type {bigint} */
   let receiveWindowOffset
   /**@type {boolean} */
   let shouldAutoTuneReceiveWindow
-  /**@type {number} */
+  /**@type {bigint} */
   let receiveWindowSizeLimit
-  /**@type {number} */
+  /**@type {bigint} */
   let initialBidirectionalSendStreams // TODO, once supported by node, use initial settings
-  /**@type {number} */
-  let initialBidirectionalReceiveStreams = maxBidirectionalIncomingStream ?? 100
-  /**@type {number} */
+  /**@type {bigint} */
+  let initialBidirectionalReceiveStreams = BigInt(
+    maxBidirectionalIncomingStreams ?? 100
+  )
+  /**@type {bigint} */
   let initialUnidirectionalSendStreams // TODO, once supported by node, use initial settings
-  /**@type {number} */
-  let initialUnidirectionalReceiveStreams =
-    maxUnidirectionIncomingStreams ?? 100
+  /**@type {bigint} */
+  let initialUnidirectionalReceiveStreams = BigInt(
+    maxUnidirectionalIncomingStreams ?? 100
+  )
 
   if (typeof ws !== 'undefined') {
-    initialStreamSendWindowOffsetBidi = 0
-    initialStreamSendWindowOffsetUnidi = 0
-    initialStreamReceiveWindowOffset = streamFlowControlWindow ?? 16 * 1024 // 16 KB
+    initialStreamSendWindowOffsetBidi = 0n
+    initialStreamSendWindowOffsetUnidi = 0n
+    initialStreamReceiveWindowOffset = BigInt(
+      streamFlowControlWindow ?? 16 * 1024
+    ) // 16 KB
     streamShouldAutoTuneReceiveWindow =
       shouldAutoTuneStreamReceiveWindow ?? true
-    streamReceiveWindowSizeLimit = maxStreamFlowControlWindow ?? 6 * 1024 * 1024
-    sendWindowOffset = 0
-    receiveWindowOffset = sessionFlowControlWindow ?? 16 * 1024 // 16 KB
+    streamReceiveWindowSizeLimit = BigInt(
+      maxStreamFlowControlWindow ?? 6 * 1024 * 1024
+    )
+    sendWindowOffset = 0n
+    receiveWindowOffset = BigInt(sessionFlowControlWindow ?? 16 * 1024) // 16 KB
     shouldAutoTuneReceiveWindow = shouldAutoTuneSessionReceiveWindow ?? true
-    receiveWindowSizeLimit = maxSessionFlowControlWindow ?? 15 * 1024 * 1024
-    initialBidirectionalSendStreams = 0
-    initialUnidirectionalSendStreams = 0
+    receiveWindowSizeLimit = BigInt(
+      maxSessionFlowControlWindow ?? 15 * 1024 * 1024
+    )
+    initialBidirectionalSendStreams = 0n
+    initialUnidirectionalSendStreams = 0n
   } else if (typeof stream !== 'undefined') {
     const {
       [SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI]:
         remoteBidirectionalStreams = undefined,
       [SETTINGS_WT_INITIAL_MAX_STREAMS_UNI]:
         remoteUnidirectionalStreams = undefined,
-      [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI]:
+      [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE]:
         remoteBidirectionalStreamFlowControlWindow = undefined,
+      [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_LOCAL]:
+        localBidirectionalStreamFlowControlWindow = undefined,
       [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI]:
         remoteUnidirectionalStreamFlowControlWindow = undefined,
       [SETTINGS_WT_INITIAL_MAX_DATA]: remoteSessionFlowControlWindow = undefined
       // @ts-ignore
     } = remoteSettings?.customSettings ?? {}
     // http2 case
-    initialStreamSendWindowOffsetBidi =
+    initialStreamSendWindowOffsetBidi = BigInt(
       remoteBidirectionalStreamFlowControlWindow ?? 0
-    initialStreamSendWindowOffsetUnidi =
+    )
+    initialStreamSendWindowOffsetUnidi = BigInt(
       remoteUnidirectionalStreamFlowControlWindow ?? 0
-    initialStreamReceiveWindowOffset = streamFlowControlWindow ?? 16 * 1024 // 16 KB
+    )
+    initialStreamReceiveWindowOffset = BigInt(
+      localBidirectionalStreamFlowControlWindow ?? streamFlowControlWindow ?? 0
+    )
     streamShouldAutoTuneReceiveWindow =
       shouldAutoTuneStreamReceiveWindow ?? true
-    streamReceiveWindowSizeLimit = maxStreamFlowControlWindow ?? 6 * 1024 * 1024
+    streamReceiveWindowSizeLimit = BigInt(
+      maxStreamFlowControlWindow ?? 6 * 1024 * 1024
+    )
     sendWindowOffset = remoteSessionFlowControlWindow ?? 0
-    receiveWindowOffset = sessionFlowControlWindow ?? 16 * 1024 // 16 KB
+    receiveWindowOffset = BigInt(sessionFlowControlWindow ?? 16 * 1024) // 16 KB
     shouldAutoTuneReceiveWindow = shouldAutoTuneSessionReceiveWindow ?? true
-    receiveWindowSizeLimit = maxSessionFlowControlWindow ?? 15 * 1024 * 1024
-    initialBidirectionalSendStreams = remoteBidirectionalStreams ?? 0
-    initialUnidirectionalSendStreams = remoteUnidirectionalStreams ?? 0
+    receiveWindowSizeLimit = BigInt(
+      maxSessionFlowControlWindow ?? 15 * 1024 * 1024
+    )
+    initialBidirectionalSendStreams = BigInt(remoteBidirectionalStreams ?? 0)
+    initialUnidirectionalSendStreams = BigInt(remoteUnidirectionalStreams ?? 0)
   } else throw new Error('neighter a Http2Stream or a ws object supplied')
   const capsuleSession = new CapsuleWebTransportSession({
     ws,

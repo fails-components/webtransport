@@ -37,8 +37,8 @@ export class StreamIdManager {
    * @param {{delegate: StreamIdClient
    * unidirectional: boolean,
    * isclient: boolean,
-   * maxAllowedOutgoingStreams: number,
-   * maxAllowedIncomingStreams: number}} arg
+   * maxAllowedOutgoingStreams: bigint,
+   * maxAllowedIncomingStreams: bigint}} arg
    */
   constructor({
     delegate,

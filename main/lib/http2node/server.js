@@ -6,8 +6,9 @@ import { clearInterval } from 'node:timers'
 import {
   createCapsuleWebtransportSession,
   SETTINGS_WT_SET,
+  SETTINGS_WT_ENABLED,
   SETTINGS_WT_INITIAL_MAX_DATA,
-  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE,
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
@@ -69,10 +70,11 @@ export class Http2WebTransportServer {
         enableConnectProtocol: true,
         // @ts-ignore
         customSettings: {
+          [SETTINGS_WT_ENABLED]: 1,
           [SETTINGS_WT_INITIAL_MAX_DATA]: this.initialSessionFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_DATA
           [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI]:
             this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI
-          [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI]:
+          [SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE]:
             this.initialStreamFlowControlWindow, // SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI
           [SETTINGS_WT_INITIAL_MAX_STREAMS_UNI]:
             this.initialUnidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_UNI

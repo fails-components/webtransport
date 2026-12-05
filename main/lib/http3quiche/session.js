@@ -1,4 +1,4 @@
-import { Http3QuicheStream, kOnSessionId } from './stream.js'
+import { Http3QuicheStream, kOnSessionId, kSetQuicheStream } from './stream.js'
 /**
  * @typedef {import('../types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('../types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
@@ -78,10 +78,10 @@ export class Http3QuicheSession {
 
     closed: false,
 
-    /** @type {PromiseWithResolvers<Http3QuicheStream>[]} */
-    bidiProm: [],
-    /** @type {PromiseWithResolvers<Http3QuicheStream>[]} */
-    unidiProm: [],
+    /** @type {Http3QuicheStream[]} */
+    bidiPend: [],
+    /** @type {Http3QuicheStream[]} */
+    unidiPend: [],
 
     /* callbacks */
     /** @type {OnDatagramCallback | undefined} */
@@ -142,35 +142,34 @@ export class Http3QuicheSession {
       /** @type {bigint|undefined} */ sendGroupId,
       /** @type {number} */ sendOrder
     ) {
-      const jsstream = new Http3QuicheStream({
-        quicheStream: stream,
-        unidirectional: !bidirectional
-      })
-      jsstream.updateSendOrderAndGroup({
-        sendOrder,
-        sendGroupId: sendGroupId ?? 0n
-      })
-
       if (incoming) {
+        const jsstream = new Http3QuicheStream({
+          quicheStream: stream,
+          unidirectional: !bidirectional
+        })
+        jsstream.updateSendOrderAndGroup({
+          sendOrder,
+          sendGroupId: sendGroupId ?? 0n
+        })
         process.nextTick(() => {
           inner.onstream?.call(session, jsstream)
           jsstream[kOnSessionId](null)
         })
       } else {
         if (bidirectional) {
-          if (inner.bidiProm.length === 0)
+          if (inner.bidiPend.length === 0)
             throw new Error('Got bidirectional stream without asking for it')
-          const curprom = inner.bidiProm.shift()
+          const curpend = inner.bidiPend.shift()
 
-          if (curprom != null) {
-            curprom.resolve(jsstream)
+          if (curpend != null) {
+            curpend[kSetQuicheStream](stream)
           }
         } else {
-          if (inner.unidiProm.length === 0)
+          if (inner.unidiPend.length === 0)
             throw new Error('Got unidirectional stream without asking for it')
-          const curprom = inner.unidiProm.shift()
-          if (curprom != null) {
-            curprom.resolve(jsstream)
+          const curpend = inner.unidiPend.shift()
+          if (curpend != null) {
+            curpend[kSetQuicheStream](stream)
           }
         }
       }
@@ -273,30 +272,31 @@ export class Http3QuicheSession {
   } = {}) {
     const inner = this.#inner
     if (!inner.quicheSession || !inner.quicheSession.orderBidiStream)
-      return Promise.reject(
-        new Error('quicheSession not set in orderBidiStrean')
-      )
+      throw new Error('quicheSession not set in orderBidiStrean')
 
     if (webtransportSession !== this)
       throw new Error(
         'It is unsupported to create a stream for another session'
       )
-
-    /** @type {PromiseWithResolvers<Http3QuicheStream>} */
-    const prom = Promise.withResolvers()
-    inner.bidiProm.push(prom)
+    const pend = new Http3QuicheStream({
+      unidirectional: false
+    })
+    pend.updateSendOrderAndGroup({
+      sendOrder: sendOrder ?? 0,
+      sendGroupId: sendGroupId ?? 0n
+    })
+    inner.bidiPend.push(pend)
     const notblocked = inner.quicheSession.orderBidiStream({
       sendGroupId: sendGroupId ?? undefined,
       sendOrder: sendOrder ?? 0,
       waitUntilAvailable: waitUntilAvailable ?? true
     })
     if (!notblocked) {
-      inner.bidiProm.pop()
-      prom.reject(
-        new DOMException('No streams available', 'QuotaExceededError')
-      )
+      inner.bidiPend.pop()
+      throw new Error('Opening stream failed')
     }
-    return prom.promise
+
+    return pend
   }
 
   /**
@@ -320,30 +320,31 @@ export class Http3QuicheSession {
   } = {}) {
     const inner = this.#inner
     if (!inner.quicheSession || !inner.quicheSession.orderUnidiStream)
-      return Promise.reject(
-        new Error('quicheSession not set in orderUnidiStrean')
-      )
+      throw new Error('quicheSession not set in orderUnidiStrean')
 
     if (webtransportSession !== this)
       throw new Error(
         'It is unsupported to create a stream for another session'
       )
-
-    /** @type {PromiseWithResolvers<Http3QuicheStream>} */
-    const prom = Promise.withResolvers()
-    inner.unidiProm.push(prom)
+    const pend = new Http3QuicheStream({
+      unidirectional: true
+    })
+    pend.updateSendOrderAndGroup({
+      sendOrder: sendOrder ?? 0,
+      sendGroupId: sendGroupId ?? 0n
+    })
+    inner.unidiPend.push(pend)
     const notblocked = inner.quicheSession.orderUnidiStream({
       sendGroupId: sendGroupId ?? undefined,
       sendOrder: sendOrder ?? 0,
       waitUntilAvailable: waitUntilAvailable ?? true
     })
     if (!notblocked) {
-      inner.unidiProm.pop()
-      prom.reject(
-        new DOMException('No streams available', 'QuotaExceededError')
-      )
+      inner.unidiPend.pop()
+      throw new Error('Opening stream failed')
     }
-    return prom.promise
+
+    return pend
   }
 
   /**  @type {NativeWebTransportSessionStreamCreator["remoteTransportParams"]} */

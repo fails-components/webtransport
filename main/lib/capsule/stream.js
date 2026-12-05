@@ -2,8 +2,31 @@ import { FlowController } from './quicheport/flowcontroller.js'
 import { ParserBase } from './parser/parserbase.js'
 import { debug } from './debug.js'
 import { WebTransportError } from '../error.js'
+
 // @ts-ignore
-import { primordials, getWriter } from '../nodebackports/index.js'
+import {
+  // @ts-ignore
+  primordials,
+  // @ts-ignore
+  codes as ErrorCodes,
+  // @ts-ignore
+  getWriter,
+  // @ts-ignore
+  validateFunction,
+  // @ts-ignore
+  validateObject,
+  // @ts-ignore
+  validateInteger,
+  // @ts-ignore
+  validateString
+  // @ts-ignore
+} from '../nodebackports/index.js'
+
+// @ts-ignore
+const {
+  // @ts-ignore
+  ERR_INVALID_ARG_TYPE
+} = ErrorCodes
 
 const {
   // @ts-ignore
@@ -66,7 +89,7 @@ export const kSetStreamId = Symbol('setStreamId')
  * @property {StreamWriter | MinimalStreamWriter} writer
  * @property {'bidi' | 'uni'} direction
  * @property {boolean} pending
- * @property {Promise<void>} ready
+ * @property {Promise<void>} opened
  * @property {bigint=} sendGroupId
  * @property {number=} sendOrder
  * @property {bigint=} id
@@ -166,7 +189,7 @@ export class CapsuleWebTransportStream {
     /** @type {boolean} */
     readerWaitTimeOut: false,
     /** @type {PromiseWithResolvers<void>} */
-    readyProm: PromiseWithResolvers(),
+    openedProm: PromiseWithResolvers(),
     final: false,
     finalmessagesend: false,
     iteratorLocked: false,
@@ -260,7 +283,7 @@ export class CapsuleWebTransportStream {
 
     if (typeof streamid !== 'undefined') {
       this.#maySendInitialParameters()
-      inner.readyProm.resolve()
+      inner.openedProm.resolve()
     }
   }
   /**
@@ -274,7 +297,7 @@ export class CapsuleWebTransportStream {
     inner.streamid = streamid
     inner.capsuleParser?.setParserTarget(streamid, this.#parserTarget)
     this.#maySendInitialParameters()
-    inner.readyProm.resolve()
+    inner.openedProm.resolve()
   }
 
   #maySendInitialParameters() {
@@ -580,36 +603,58 @@ export class CapsuleWebTransportStream {
 
   /**
    *
-   * @param {object} [args]
-   * @param {number} [args.code]
-   * @param {string} [args.reason]
+   * @param {object} [options]
+   * @param {number} [options.code]
+   * @param {string} [options.reason]
    */
-  // eslint-disable-next-line no-unused-vars
-  destroy({ reason, code } = {}) {
+  destroy(options) {
+    if (this.#inner.closed) return
+    validateObject(options, 'options')
+    const { reason, code } = options ?? {}
+    if (reason !== undefined) {
+      validateString(reason, 'options.reason')
+    }
+    if (code !== undefined) {
+      validateInteger(code, 'options.code')
+    }
     this.#closeIncoming(code)
     this.#closeOutgoing(code)
   }
 
   /**
+   * Tells the peer to stop sending data for this stream. The optional error
+   * code will be sent to the peer as part of the request. If the stream is
+   * already destroyed, this is a no-op. No acknowledgement of this action
+   * will be provided.
    * @param {number|bigint} code
    */
-  stopSending(code) {
+  stopSending(code = 0n) {
     const inner = this.#inner
+    if (inner.closed) return
     inner.stopReading = true
+    const abortCode = Number(code)
+    validateInteger(abortCode, 'code')
     if (typeof inner.streamid !== 'undefined')
       inner.capsuleParser?.writeCapsule({
         type: ParserBase.WT_STOP_SENDING,
-        headerVints: [inner.streamid, Number(code)],
+        headerVints: [inner.streamid, abortCode],
         payload: undefined
       })
   }
 
   /**
+   * Tells the peer that this end will not send any more data on this stream.
+   * The optional error code will be sent to the peer as part of the
+   * request. If the stream is already destroyed, this is a no-op. No
+   * acknowledgement of this action will be provided.
    * @param {number|bigint} code
    */
-  resetStream(code) {
+  resetStream(code = 0n) {
     const inner = this.#inner
+    if (inner.closed) return
     this.#closeOutgoing()
+    const resetCode = Number(code)
+    validateInteger(resetCode, 'code')
     const reliableSize = inner.flowController?.bytesSent
     if (typeof inner.streamid !== 'undefined')
       inner.capsuleParser?.writeCapsule({
@@ -620,10 +665,16 @@ export class CapsuleWebTransportStream {
   }
 
   /**
-   *
-   * @param {{sendOrder: number, sendGroupId: bigint}} args
+   * Updates the sendOrder and sendGroupId, this is a property
+   * currently specific to the capsule parser.
+   * @param {{sendOrder: number, sendGroupId: bigint}} options
    */
-  updateSendOrderAndGroup({ sendOrder, sendGroupId }) {
+  updateSendOrderAndGroup(options) {
+    const { sendOrder, sendGroupId } = options
+    validateInteger(sendOrder, 'options.sendOrder')
+    if (typeof sendGroupId !== 'bigint')
+      throw new ERR_INVALID_ARG_TYPE('sendGroupId', ['bigint'], sendGroupId)
+
     const inner = this.#inner
     if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
     inner.capsuleParser.streamUpdateSendOrderAndGroup(inner.streamid, {
@@ -879,7 +930,7 @@ export class CapsuleWebTransportStream {
     if (fn === undefined) {
       inner.onreset = undefined
     } else {
-      // validateFunction(fn, 'onreset')
+      validateFunction(fn, 'onreset')
       inner.onreset = FunctionPrototypeBind(fn, this)
     }
   }
@@ -895,7 +946,7 @@ export class CapsuleWebTransportStream {
     if (fn === undefined) {
       inner.onsessionid = undefined
     } else {
-      // validateFunction(fn, 'onsessionid')
+      validateFunction(fn, 'onsessionid')
       inner.onsessionid = FunctionPrototypeBind(fn, this)
     }
   }
@@ -911,7 +962,7 @@ export class CapsuleWebTransportStream {
     if (fn === undefined) {
       inner.onstopsending = undefined
     } else {
-      // validateFunction(fn, 'onstopsending')
+      validateFunction(fn, 'onstopsending')
       inner.onstopsending = FunctionPrototypeBind(fn, this)
     }
   }
@@ -928,8 +979,8 @@ export class CapsuleWebTransportStream {
     return this.#inner.streamid
   }
 
-  get ready() {
-    return this.#inner.readyProm.promise
+  get opened() {
+    return this.#inner.openedProm.promise
   }
 
   get sendGroupId() {
