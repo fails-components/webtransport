@@ -628,7 +628,7 @@ export class HttpWTSession {
     if (!inner.sessionControl || !inner.streamCreator)
       throw new Error('Neither control or creator is set')
     if (!inner.parentobj) throw new Error('Parentobject is not set')
-    const stream = await inner.streamCreator.createBidirectionalStream({
+    const stream = inner.streamCreator.createBidirectionalStream({
       incremental: true,
       waitUntilAvailable: opts?.waitUntilAvailable || false,
       budget: inner.sendBudget || 0,
@@ -638,7 +638,7 @@ export class HttpWTSession {
       webtransportSession: inner.sessionControl /* that is the session stream */
     })
     if (stream.pending) {
-      await stream.ready
+      await stream.opened
     }
 
     /** @type {NativeWebTransportStream} */
@@ -674,7 +674,7 @@ export class HttpWTSession {
       throw new Error('Neither control or creator is set')
     if (!inner.parentobj) throw new Error('Parentobject is not set')
 
-    const stream = await inner.streamCreator.createUnidirectionalStream({
+    const stream = inner.streamCreator.createUnidirectionalStream({
       incremental: true,
       waitUntilAvailable: opts?.waitUntilAvailable || false,
       budget: inner.sendBudget || 0,
@@ -684,7 +684,7 @@ export class HttpWTSession {
       webtransportSession: inner.sessionControl /* that is the session stream */
     })
     if (stream.pending) {
-      await stream.ready
+      await stream.opened
     }
 
     /** @type {NativeWebTransportStream} */

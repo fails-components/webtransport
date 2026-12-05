@@ -90,7 +90,7 @@ export interface NativeWebTransportStream {
   readonly writer: StreamWriter | MinimalStreamWriter
   readonly direction: 'bidi' | 'uni'
   readonly pending: boolean
-  readonly ready: Promise<void>
+  readonly opened: Promise<void>
   readonly sendGroupId?: bigint
   readonly sendOrder?: number
   readonly id?: bigint | undefined
@@ -152,14 +152,14 @@ export interface NativeWebTransportSessionStreamCreator {
     sendGroupId: bigint,
     sendOrder: number
     webtransportSession: NativeWebTransportSessionControl
-  }) : Promise<NativeWebTransportStream>
+  }) : NativeWebTransportStream
   createUnidirectionalStream(option: {incremental: boolean,
     waitUntilAvailable: boolean,
     budget: number,
     sendGroupId: bigint,
     sendOrder: number
     webtransportSession: NativeWebTransportSessionControl
-  }) : Promise<NativeWebTransportStream>
+  }) : NativeWebTransportStream
   sendDatagram(datagram: Uint8Array) : Promise<bigint>
   close(option?: {
     code?: bigint | number

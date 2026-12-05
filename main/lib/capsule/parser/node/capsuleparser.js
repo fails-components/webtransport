@@ -383,7 +383,8 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
    * @param {number} code
    */
   closeHttp2Stream(code) {
-    this.stream.close(code)
+    // @ts-ignore
+    if (this.stream.close) this.stream.close(code)
     this.stream.destroy()
   }
 

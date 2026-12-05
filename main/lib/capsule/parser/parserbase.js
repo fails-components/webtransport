@@ -25,11 +25,11 @@ const {
  * @property {boolean} isclient
  * @property {CapsuleWebTransportSession} nativesession
  * @property {CapsParserControlable} sessionControlable
- * @property {number} initialStreamSendWindowOffsetBidi
- * @property {number} initialStreamSendWindowOffsetUnidi
- * @property {number} initialStreamReceiveWindowOffset
+ * @property {bigint} initialStreamSendWindowOffsetBidi
+ * @property {bigint} initialStreamSendWindowOffsetUnidi
+ * @property {bigint} initialStreamReceiveWindowOffset
  * @property {boolean} streamShouldAutoTuneReceiveWindow
- * @property {number} streamReceiveWindowSizeLimit
+ * @property {bigint} streamReceiveWindowSizeLimit
  */
 
 export class ParserBase {
@@ -69,10 +69,15 @@ export class ParserBase {
     /** @type {boolean} */
     this.blocked = false
 
+    /** @type {bigint} */
     this.initialStreamSendWindowOffsetUnidi = initialStreamSendWindowOffsetUnidi
+    /** @type {bigint} */
     this.initialStreamSendWindowOffsetBidi = initialStreamSendWindowOffsetBidi
+    /** @type {bigint} */
     this.initialStreamReceiveWindowOffset = initialStreamReceiveWindowOffset
+    /** @type {boolean} */
     this.streamShouldAutoTuneReceiveWindow = streamShouldAutoTuneReceiveWindow
+    /** @type {bigint} */
     this.streamReceiveWindowSizeLimit = streamReceiveWindowSizeLimit
 
     /** @type {Map<bigint,CapsuleStreamHandler>} */
@@ -157,9 +162,11 @@ export class ParserBase {
       incoming,
       sessionControl: this.sessionControlable.streamSessionControl,
       capsuleParser: this,
-      budget: unidirectional
-        ? this.initialStreamSendWindowOffsetUnidi
-        : this.initialStreamSendWindowOffsetBidi,
+      budget: Number(
+        unidirectional
+          ? this.initialStreamSendWindowOffsetUnidi
+          : this.initialStreamSendWindowOffsetBidi
+      ),
       sessionFlowController: this.sessionControlable.flowController,
       streamIdManager,
       sendGroupId: priority.sendGroupId,

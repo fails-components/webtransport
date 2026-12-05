@@ -1,12 +1,23 @@
 /**
  * @typedef {import('http2').Http2Stream} Http2Stream
+ * @typedef {import('net').Socket} Socket
  */
 import { ParserBase } from './parser/parserbase.js'
 import { FlowController } from './quicheport/flowcontroller.js'
 import { StreamIdManager } from './quicheport/streamidmanager.js'
 import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'
 
-import { primordials } from '../nodebackports/index.js'
+import {
+  primordials,
+  codes as ErrorCodes,
+  validateBoolean,
+  validateFunction,
+  validateObject,
+  validateOneOf,
+  validateInteger,
+  validateString
+} from '../nodebackports/index.js'
+import { debug } from './debug.js'
 
 const {
   // @ts-ignore
@@ -16,14 +27,28 @@ const {
   // @ts-ignore
   FunctionPrototypeBind,
   // @ts-ignore
-  PromiseReject,
-  // @ts-ignore
   PromiseResolve,
   // @ts-ignore
   PromiseWithResolvers,
   // @ts-ignore
   TypedArrayPrototypeGetByteLength
 } = primordials
+
+// @ts-ignore
+const {
+  // @ts-ignore
+  ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED, // TODO backport
+  // @ts-ignore
+  ERR_INVALID_ARG_TYPE,
+  // @ts-ignore
+  ERR_INVALID_ARG_VALUE,
+  // @ts-ignore
+  ERR_INVALID_STATE
+} = ErrorCodes
+
+// copied from node.js
+const kEmptyObject = { __proto__: null }
+const kNilDatagramId = 0n
 
 /**
  * This interfaces matches a subset of QuicStream properties
@@ -47,8 +72,8 @@ const {
  * @property {(this: NativeWebTransportSessionStreamCreator) => void} ongoaway
  * @property {(this: NativeWebTransportSessionStreamCreator, stream: NativeWebTransportStream) => void} onstream
  * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
- * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => Promise<NativeWebTransportStream>} createBidirectionalStream
- * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => Promise<NativeWebTransportStream>} createUnidirectionalStream
+ * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => NativeWebTransportStream} createBidirectionalStream
+ * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => NativeWebTransportStream} createUnidirectionalStream
  * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
  * @property {(option?: { code?: bigint | number, type?: 'transport' | 'application', reason?: string }) => void} close
  */
@@ -59,7 +84,7 @@ const {
  */
 
 // next partially copied from node.js, c.f. the applicable license in backports LICENSE.nodejs
-
+// There are throughout the file other portions ported from quic.js
 /**
  * Called when the peer sends a GOAWAY frame.
  * @callback OnGoawayCallback
@@ -139,7 +164,7 @@ const {
 export class CapsuleWebTransportSession {
   #inner = {
     __proto__: null,
-    /** @type {Http2Stream| undefined} */
+    /** @type {Http2Stream|Socket| undefined} */
     stream: undefined,
     /** @type {WebSocket| undefined} */
     ws: undefined,
@@ -193,16 +218,16 @@ export class CapsuleWebTransportSession {
     onstream: undefined
   }
   /**
-   * @param {{stream?: Http2Stream, ws?: WebSocket, isclient:boolean,
+   * @param {{stream?: Http2Stream|Socket, ws?: WebSocket, isclient:boolean,
    * createParser: CreateParserFunction
-   * sendWindowOffset: Number,
-   * receiveWindowOffset: Number,
+   * sendWindowOffset: bigint,
+   * receiveWindowOffset: bigint,
    * shouldAutoTuneReceiveWindow: boolean
-   * receiveWindowSizeLimit: Number,
-   * initialBidirectionalSendStreams: Number,
-   * initialBidirectionalReceiveStreams: Number,
-   * initialUnidirectionalSendStreams: Number,
-   * initialUnidirectionalReceiveStreams: Number}} args
+   * receiveWindowSizeLimit: bigint,
+   * initialBidirectionalSendStreams: bigint,
+   * initialBidirectionalReceiveStreams: bigint,
+   * initialUnidirectionalSendStreams: bigint,
+   * initialUnidirectionalReceiveStreams: bigint}} args
    * */
   constructor({
     stream,
@@ -285,14 +310,19 @@ export class CapsuleWebTransportSession {
   }
 
   /**
+   * Send a datagram. The id of the sent datagram will be returned.
+   *
    * @param {Uint8Array} datagram
    * @returns {Promise<bigint>}
    */
   sendDatagram(datagram) {
     const inner = this.#inner
-    if (!inner.capsParser) throw new Error('No capsParser in writeDatagrams')
-    if (TypedArrayPrototypeGetByteLength(datagram) > this.#getMaxDatagramSize())
-      throw new Error('Datagramsize exceeds maxDatagramSize')
+    if (inner.closed) throw new ERR_INVALID_STATE('Session is closed')
+    if (!inner.capsParser)
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
+    const length = TypedArrayPrototypeGetByteLength(datagram)
+    if (length > this.#getMaxDatagramSize())
+      return PromiseResolve(kNilDatagramId)
     const id = inner.datagramsIdNext++
     if (inner.capsParser.blocked) {
       /** @type {PromiseWithResolvers<bigint>} */
@@ -306,6 +336,7 @@ export class CapsuleWebTransportSession {
       headerVints: [],
       payload: [datagram]
     })
+    debug(`datagram ${id} sent with ${length} bytes`)
     return PromiseResolve(id)
   }
 
@@ -338,36 +369,62 @@ export class CapsuleWebTransportSession {
   }
 
   /**
-   * @param {object} opts
-   * @param {bigint} [opts.sendGroupId]
-   * @param {number} [opts.sendOrder]
-   * @param {boolean} [opts.incremental]
-   * @param {boolean} [opts.waitUntilAvailable]
-   * @param {NativeWebTransportSessionControl} [opts.webtransportSession]
-   * @param {number} [opts.budget]
+   * Creates a new unidirectional stream on this session. If the session
+   * does not allow new streams to be opened, an error will be thrown.
+   * If the stream cannot be opened on the wire yet, it is returned in a
+   * pending state.
+   * @param {object} options
+   * @param {bigint} [options.sendGroupId]
+   * @param {number} [options.sendOrder]
+   * @param {boolean} [options.incremental]
+   * @param {boolean} [options.waitUntilAvailable]
+   * @param {NativeWebTransportSessionControl} [options.webtransportSession]
+   * @param {number} [options.budget]
    */
-  createUnidirectionalStream({
-    sendGroupId,
-    sendOrder,
-    waitUntilAvailable,
-    // eslint-disable-next-line no-unused-vars
-    incremental,
-    webtransportSession,
-    budget
-  } = {}) {
+  // @ts-ignore
+  createUnidirectionalStream(options = kEmptyObject) {
     const inner = this.#inner
-    if (!inner.streamIdMngrUni) return Promise.reject()
+
+    validateObject(options, 'options')
+    const {
+      sendGroupId = 0n,
+      sendOrder = 0,
+      waitUntilAvailable = true,
+      // @ts-ignore
+      incremental = false,
+      webtransportSession,
+      budget
+    } = options
+
+    validateBoolean(incremental, 'options.incremental')
+    validateBoolean(waitUntilAvailable, 'options.waitUntilAvailable')
+    if (typeof sendGroupId !== 'bigint')
+      throw new ERR_INVALID_ARG_TYPE(
+        'options.sendGroupId',
+        'bigint',
+        sendGroupId
+      )
+    validateInteger(sendOrder, 'options.sendOrder')
+
+    if (webtransportSession !== this)
+      throw new ERR_INVALID_ARG_VALUE(
+        'It is unsupported to create a stream for another session'
+      )
+    if (!inner.streamIdMngrUni)
+      throw new ERR_INVALID_STATE(
+        'streamIdMngrUni not inited, when creating stream'
+      )
+    if (!inner.flowController)
+      throw new ERR_INVALID_STATE(
+        'flowController not inited, when creating stream'
+      )
+    if (!inner.capsParser)
+      throw new ERR_INVALID_STATE(
+        'CapsuleParser not inited, when creating stream'
+      )
     const canopen = inner.streamIdMngrUni.canOpenNextOutgoingStream()
     const maxset = inner.streamIdMngrUni.isMaxStreamSet() // we block if the maxsetting did not arrive
 
-    if (webtransportSession !== this)
-      throw new Error(
-        'It is unsupported to create a stream for another session'
-      )
-    if (!inner.flowController)
-      throw new Error('flowController not inited, when creating stream')
-    if (!inner.capsParser)
-      throw new Error('CapsuleParser not inited, when creating stream')
     if (canopen || waitUntilAvailable || !maxset) {
       const stream = new CapsuleWebTransportStream({
         unidirectional: true,
@@ -377,18 +434,18 @@ export class CapsuleWebTransportSession {
         capsuleParser: inner.capsParser,
         sessionFlowController: inner.flowController,
         streamIdManager: inner.streamIdMngrUni,
-        sendGroupId: sendGroupId ?? 0n,
-        sendOrder: sendOrder ?? 0
+        sendGroupId: sendGroupId,
+        sendOrder: sendOrder
       })
 
       inner.orderUniStreams.push({
-        priority: { sendGroupId: sendGroupId ?? 0n, sendOrder: sendOrder ?? 0 },
+        priority: { sendGroupId: sendGroupId, sendOrder: sendOrder },
         stream
       })
       this.#trySendingUnidirectionalStreams()
-      return PromiseResolve(stream)
+      return stream
     }
-    return PromiseReject()
+    throw new ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED()
   }
 
   #trySendingBidirectionalStreams() {
@@ -420,36 +477,66 @@ export class CapsuleWebTransportSession {
   }
 
   /**
-   * @param {object} opts
-   * @param {bigint} [opts.sendGroupId]
-   * @param {number} [opts.sendOrder]
-   * @param {boolean} [opts.incremental]
-   * @param {boolean} [opts.waitUntilAvailable]
-   * @param {NativeWebTransportSessionControl} [opts.webtransportSession]
-   * @param {number} [opts.budget]
+   * Creates a new bidirectional stream on this session. If the session
+   * does not allow new streams to be opened, an error will be thrown.
+   * If the stream cannot be opened on the wire yet, it is returned in a
+   * pending state.
+   * @param {object} options
+   * @param {bigint} [options.sendGroupId]
+   * @param {number} [options.sendOrder]
+   * @param {boolean} [options.incremental]
+   * @param {boolean} [options.waitUntilAvailable]
+   * @param {NativeWebTransportSessionControl} [options.webtransportSession]
+   * @param {number} [options.budget]
    */
-  createBidirectionalStream({
-    sendGroupId,
-    sendOrder,
-    waitUntilAvailable,
-    // eslint-disable-next-line no-unused-vars
-    incremental,
-    webtransportSession,
-    budget
-  } = {}) {
+  // @ts-ignore
+  createBidirectionalStream(options = kEmptyObject) {
     const inner = this.#inner
-    if (!inner.streamIdMngrBi) return PromiseReject()
+
+    validateObject(options, 'options')
+    const {
+      sendGroupId = 0n,
+      sendOrder = 0,
+      waitUntilAvailable = true,
+      // @ts-ignore
+      incremental = false,
+      webtransportSession,
+      budget
+    } = options
+
+    validateBoolean(incremental, 'options.incremental')
+    validateBoolean(waitUntilAvailable, 'options.waitUntilAvailable')
+    if (typeof sendGroupId !== 'bigint')
+      throw new ERR_INVALID_ARG_TYPE(
+        'options.sendGroupId',
+        'bigint',
+        sendGroupId
+      )
+    validateInteger(sendOrder, 'options.sendOrder')
+
+    if (webtransportSession !== this)
+      throw new ERR_INVALID_ARG_VALUE(
+        'It is unsupported to create a stream for another session'
+      )
+    if (!inner.streamIdMngrBi)
+      throw new ERR_INVALID_STATE(
+        'streamIdMngrBi not inited, when creating stream'
+      )
+    if (!inner.flowController)
+      throw new ERR_INVALID_STATE(
+        'flowController not inited, when creating stream'
+      )
+    if (!inner.capsParser)
+      throw new ERR_INVALID_STATE(
+        'CapsuleParser not inited, when creating stream'
+      )
     const canopen = inner.streamIdMngrBi.canOpenNextOutgoingStream()
     const maxset = inner.streamIdMngrBi.isMaxStreamSet() // we block if the maxsetting did not arrive
 
     if (webtransportSession !== this)
-      throw new Error(
+      throw new ERR_INVALID_ARG_VALUE(
         'It is unsupported to create a stream for another session'
       )
-    if (!inner.flowController)
-      throw new Error('flowController not inited, when creating stream')
-    if (!inner.capsParser)
-      throw new Error('CapsuleParser not inited, when creating stream')
     if (canopen || waitUntilAvailable || !maxset) {
       const stream = new CapsuleWebTransportStream({
         unidirectional: false,
@@ -468,19 +555,15 @@ export class CapsuleWebTransportSession {
         stream
       })
       this.#trySendingBidirectionalStreams()
-      return PromiseResolve(stream)
+      return stream
     }
-    return PromiseReject()
+    throw new ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED()
   }
 
   #getMaxDatagramSize() {
     return 16384 // this completly arbitry, we do not have a real restriction, but we choose more than quiche, to make things interesting
   }
 
-  /*
-   * @returns {void}
-   */
-  notifySessionDraining() {}
   /**
    * Only for webtransport session streams
    * Closes the webtransport session stream, and also closes
@@ -491,6 +574,12 @@ export class CapsuleWebTransportSession {
   closeWebtransportSessionStream(code, msg) {
     const inner = this.#inner
     if (!inner.capsParser) return
+    if (msg !== undefined) {
+      validateString(msg, 'msg')
+    }
+    if (code !== undefined) {
+      validateInteger(code, 'code')
+    }
     inner.capsParser.sendClose({ code: code ?? 0, reason: msg ?? '' }) // this includes for ws closing the session!
     // should also close the stream
     inner.datagramsWaiting.forEach((el) =>
@@ -502,16 +591,23 @@ export class CapsuleWebTransportSession {
 
   // this comes from quic session, may be we should also close the underlying stream ?
   /**
-   * @param {object} [option]
-   * @param {bigint|number} [option.code]
-   * @param {'transport'|'application'} [option.type]
-   * @param {string} [option.reason]
+   * @param {object} [options]
+   * @param {bigint|number} [options.code]
+   * @param {'transport'|'application'} [options.type]
+   * @param {string} [options.reason]
    */
-  // eslint-disable-next-line no-unused-vars
-  close({ code, type, reason } = {}) {
+  // @ts-ignore
+  close(options = kEmptyObject) {
+    const { code = 0, type = 'transport', reason } = options
+    validateInteger(code, 'options.code')
+    // @ts-ignore
+    validateOneOf(type, 'options.type', ['transport', 'application'])
+    if (reason !== undefined) {
+      validateString(reason, 'options.reason')
+    }
     const inner = this.#inner
     if (inner.closed) return
-    this.closeWebtransportSessionStream(Number(code ?? 0), reason)
+    this.closeWebtransportSessionStream(Number(code), reason)
     inner.closed = true
   }
 
@@ -790,7 +886,7 @@ export class CapsuleWebTransportSession {
     if (fn === undefined) {
       inner.ondatagram = undefined
     } else {
-      // validateFunction(fn, 'ondatagram')
+      validateFunction(fn, 'ondatagram')
       inner.ondatagram = FunctionPrototypeBind(fn, this)
     }
   }
@@ -806,7 +902,7 @@ export class CapsuleWebTransportSession {
     if (fn === undefined) {
       inner.onwtsessionclose = undefined
     } else {
-      // validateFunction(fn, 'onwtsessionclose')
+      validateFunction(fn, 'onwtsessionclose')
       inner.onwtsessionclose = FunctionPrototypeBind(fn, this)
     }
   }
@@ -822,7 +918,7 @@ export class CapsuleWebTransportSession {
     if (fn === undefined) {
       inner.onerror = undefined
     } else {
-      // validateFunction(fn, 'onerror')
+      validateFunction(fn, 'onerror')
       inner.onerror = FunctionPrototypeBind(fn, this)
     }
   }
@@ -838,7 +934,7 @@ export class CapsuleWebTransportSession {
     if (fn === undefined) {
       inner.ongoaway = undefined
     } else {
-      // validateFunction(fn, 'ongoaway')
+      validateFunction(fn, 'ongoaway')
       inner.ongoaway = FunctionPrototypeBind(fn, this)
     }
   }
@@ -854,7 +950,7 @@ export class CapsuleWebTransportSession {
     if (fn === undefined) {
       inner.onstream = undefined
     } else {
-      // validateFunction(fn, 'onstream')
+      validateFunction(fn, 'onstream')
       inner.onstream = FunctionPrototypeBind(fn, this)
     }
   }

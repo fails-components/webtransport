@@ -21,10 +21,10 @@ export class FlowController {
 
   /**
    * @param {{tocontrol: FlowControlable
-   * sendWindowOffset: number,
-   * receiveWindowOffset: number,
+   * sendWindowOffset: bigint,
+   * receiveWindowOffset: bigint,
    * shouldAutoTuneReceiveWindow: boolean
-   * receiveWindowSizeLimit: number,
+   * receiveWindowSizeLimit: bigint,
    * sessionFlowController?: FlowController}} arg
    */
 
