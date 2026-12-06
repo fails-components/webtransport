@@ -1,10 +1,20 @@
 import { CapsuleWebTransportStream } from '../stream.js'
 import { debug } from '../debug.js'
 import { PriorityScheduler } from '../quicheport/priorityscheduler.js'
+import {
+  readVarInt,
+  readUint32,
+  getUint8ArrayfromBuffer,
+  getUint8ArraysfromBuffer
+} from './bufferHelper.js'
 
 import { primordials } from '../../nodebackports/index.js'
 
 const {
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+  // @ts-ignore
+  ArrayPrototypeReduce,
   // @ts-ignore
   PromisePrototypeThen,
   // @ts-ignore
@@ -383,5 +393,230 @@ export class ParserBase {
   // eslint-disable-next-line no-unused-vars
   closeHttp2Stream(code) {
     throw new Error('Implement closeHttp2Stream in derived Class')
+  }
+
+  // Webtransport specific code
+  /**
+   * @param {number} type
+   * @param {Uint8Array[]|undefined} buffer Part of the buffer accessible to the capsule
+   * @param {boolean} startcapsule the start of wbufferstate is the start of the capsule
+   * @param {boolean} endcapsule if not true, more calls will complete the capsule
+   */
+  parseCapsule(type, buffer, startcapsule, endcapsule) {
+    let streamid
+    const nsize =
+      typeof buffer !== 'undefined'
+        ? ArrayPrototypeReduce(
+            buffer,
+            (/** @type {number} */ length, /** @type {Uint8Array} */ val) =>
+              length + TypedArrayPrototypeGetByteLength(val),
+            0
+          )
+        : 0
+    const wbufferstate =
+      typeof buffer !== 'undefined'
+        ? {
+            buffer,
+            size: nsize,
+            offset: 0,
+            curBuf: 0,
+            curBufOffset: 0
+          }
+        : undefined
+    switch (type) {
+      case ParserBase.PADDING:
+        // only padding do nothing
+        break
+      case ParserBase.WT_RESET_STREAM:
+      case ParserBase.WT_STOP_SENDING:
+        {
+          if (
+            !endcapsule ||
+            !startcapsule ||
+            typeof wbufferstate === 'undefined'
+          )
+            return
+          const streamid = readVarInt(wbufferstate)
+          if (typeof streamid !== 'undefined') {
+            const stream = this.wtstreams.get(streamid)
+            const code = readVarInt(wbufferstate)
+            const reliableSize =
+              type === ParserBase.WT_RESET_STREAM
+                ? readVarInt(wbufferstate)
+                : undefined
+            if (stream && typeof code !== 'undefined') {
+              stream.onStreamSignal(
+                type === ParserBase.WT_RESET_STREAM
+                  ? 'resetStream'
+                  : 'stopSending',
+                Number(code),
+                reliableSize
+              )
+            }
+          }
+        }
+        break
+      case ParserBase.WT_STREAM_WOFIN:
+      case ParserBase.WT_STREAM_WFIN:
+        if (typeof wbufferstate === 'undefined') return
+        if (startcapsule) {
+          streamid = readVarInt(wbufferstate)
+          this.cstreamid = streamid
+        } else {
+          streamid = this.cstreamid
+        }
+        if (typeof streamid !== 'undefined') {
+          let object = this.wtstreams.get(streamid)
+          if (!object) {
+            object = this.newStream(streamid, {
+              sendOrder: 0,
+              sendGroupId: 0n
+            })
+            if (!object) return // stream broken
+          }
+          // TODO submit data
+          if (wbufferstate.size - wbufferstate.offset >= 0) {
+            const fin =
+              endcapsule /* The WS packet might be broken into pieces */ &&
+              type === ParserBase.WT_STREAM_WFIN
+            /*  would mean: wbufferstate.size >= length + offsetbegin */
+            if (fin || wbufferstate.size - wbufferstate.offset > 0)
+              object.recvData({
+                data:
+                  wbufferstate.size - wbufferstate.offset > 0
+                    ? getUint8ArraysfromBuffer(
+                        wbufferstate,
+                        wbufferstate.size - wbufferstate.offset
+                      )
+                    : undefined,
+                fin
+              })
+            if (fin) object.onFin()
+          }
+          if (endcapsule) {
+            this.cstreamid = undefined
+          }
+        }
+        break
+      case ParserBase.WT_MAX_DATA:
+        if (!endcapsule || !startcapsule || typeof wbufferstate === 'undefined')
+          return
+        this.onMaxData(readVarInt(wbufferstate))
+        break
+      case ParserBase.WT_MAX_STREAM_DATA:
+        {
+          if (
+            !endcapsule ||
+            !startcapsule ||
+            typeof wbufferstate === 'undefined'
+          )
+            return
+          const streamid = readVarInt(wbufferstate)
+          const offset = readVarInt(wbufferstate)
+          if (typeof streamid !== 'undefined' && typeof offset !== 'undefined')
+            this.onMaxStreamData(streamid, offset)
+        }
+        break
+      case ParserBase.WT_MAX_STREAMS_BIDI:
+        if (!endcapsule || !startcapsule || typeof wbufferstate === 'undefined')
+          return
+        this.onMaxStreamBiDi(readVarInt(wbufferstate))
+        break
+      case ParserBase.WT_MAX_STREAMS_UNIDI:
+        if (!endcapsule || !startcapsule || typeof wbufferstate === 'undefined')
+          return
+        this.onMaxStreamUniDi(readVarInt(wbufferstate))
+        break
+      case ParserBase.WT_DATA_BLOCKED:
+        if (!endcapsule || !startcapsule || typeof wbufferstate === 'undefined')
+          return
+        this.onDataBlocked(readVarInt(wbufferstate))
+        break
+      case ParserBase.WT_STREAM_DATA_BLOCKED:
+        {
+          if (
+            !endcapsule ||
+            !startcapsule ||
+            typeof wbufferstate === 'undefined'
+          )
+            return
+          const streamid = readVarInt(wbufferstate)
+          const offset = readVarInt(wbufferstate)
+          if (typeof streamid !== 'undefined' && typeof offset !== 'undefined')
+            this.onStreamDataBlocked(streamid, offset)
+        }
+        break
+      case ParserBase.WT_STREAMS_BLOCKED_UNIDI:
+        if (!endcapsule || !startcapsule || typeof wbufferstate === 'undefined')
+          return
+        this.onStreamsBlockedUnidi(readVarInt(wbufferstate))
+        break
+      case ParserBase.WT_STREAMS_BLOCKED_BIDI:
+        if (!endcapsule || !startcapsule || typeof wbufferstate === 'undefined')
+          return
+        this.onStreamsBlockedBidi(readVarInt(wbufferstate))
+        break
+      case ParserBase.WT_CLOSE_SESSION:
+        {
+          if (
+            !endcapsule ||
+            !startcapsule ||
+            typeof wbufferstate === 'undefined'
+          )
+            return
+          const code = readUint32(wbufferstate) || 0
+          const decoder = new TextDecoder()
+          const reason =
+            wbufferstate.size - wbufferstate.offset > 0
+              ? decoder.decode(
+                  getUint8ArrayfromBuffer(
+                    wbufferstate,
+                    wbufferstate.size - wbufferstate.offset
+                  )
+                )
+              : ''
+          this.onCloseWebTransportSession({ code, reason })
+        }
+        break
+      case ParserBase.WT_DRAIN_SESSION:
+        if (!endcapsule || !startcapsule) return
+        this.onDrain()
+        break
+      case ParserBase.DATAGRAM:
+        if (!endcapsule || !startcapsule) return
+        this.sessionControlable.receiveDatagram(
+          (typeof wbufferstate !== 'undefined' &&
+            getUint8ArrayfromBuffer(
+              wbufferstate,
+              wbufferstate.size - wbufferstate.offset
+            )) ||
+            new Uint8Array(0)
+        )
+
+        break
+      default:
+      // do nothing
+    }
+  }
+
+  /**
+   * @param {number} type
+   */
+  nonfragmentedType(type) {
+    return (
+      type === ParserBase.DATAGRAM ||
+      type === ParserBase.WT_MAX_STREAM_DATA ||
+      type === ParserBase.WT_MAX_DATA ||
+      type === ParserBase.WT_RESET_STREAM ||
+      type === ParserBase.WT_STOP_SENDING ||
+      type === ParserBase.WT_MAX_STREAMS_BIDI ||
+      type === ParserBase.WT_MAX_STREAMS_UNIDI ||
+      type === ParserBase.WT_STREAM_DATA_BLOCKED ||
+      type === ParserBase.WT_DATA_BLOCKED ||
+      type === ParserBase.WT_STREAMS_BLOCKED_BIDI ||
+      type === ParserBase.WT_STREAMS_BLOCKED_UNIDI ||
+      type === ParserBase.WT_DRAIN_SESSION ||
+      type === ParserBase.WT_CLOSE_SESSION
+    )
   }
 }

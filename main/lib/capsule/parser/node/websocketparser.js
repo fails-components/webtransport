@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto'
-import { ParserBase } from '../parserbase.js'
 import {
   advanceBufferToOffset,
   lengthVarInt,
@@ -10,7 +9,6 @@ import {
   writeUint32BE,
   writeBigInt64BE,
   readUInt8,
-  readUint32,
   advanceBuffer,
   getUint8ArrayfromBuffer,
   getUint8ArraysfromBuffer,
@@ -512,12 +510,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                 bufferstate.size
               )
               const offsetbegin = bufferstate.offset
-              if (
-                type === ParserBase.PADDING ||
-                type === ParserBase.WT_STREAM_WOFIN ||
-                type ===
-                  ParserBase.WT_STREAM_WFIN /* || type === ParserBase.DATAGRAM */
-              ) {
+              if (!this.nonfragmentedType(type)) {
                 checklength = MathMin(length, 64) // stream id + some Data
               }
               if (bufferstate.size < checklength + bufferstate.offset) {
@@ -536,14 +529,11 @@ export class WebSocketParser extends ParserBaseHttp2 {
                   bufferstate,
                   offsetend - bufferstate.offset
                 )
-              let streamid
-              let wbufferstate
-              if (
-                type !== ParserBase.WT_STREAM_WOFIN ||
-                type !== ParserBase.WT_STREAM_WFIN
-              ) {
+              let wbufferstate = { ...bufferstate }
+
+              wbufferstate.size = offsetend // restrict to capsule area
+              if (this.nonfragmentedType(type)) {
                 if (wsfin) {
-                  wbufferstate = { ...bufferstate }
                   if (this.contframes) {
                     const newframes = getUint8ArraysfromBuffer(
                       bufferstate,
@@ -562,7 +552,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     )
                     wbufferstate = {
                       offset: 0,
-                      size: nsize,
+                      size: Math.min(nsize, length),
                       buffer: this.contframes, // Fix me
                       curBuf: 0,
                       curBufOffset: 0
@@ -579,159 +569,26 @@ export class WebSocketParser extends ParserBaseHttp2 {
                     ArrayPrototypePush(this.contframes, ...newframes)
                 }
               }
+              const capsuleEnd =
+                bufferstate.size >= length + offsetbegin && wsfin
+              const buffer = getUint8ArraysfromBuffer(
+                wbufferstate,
+                Math.min(wbufferstate.size - wbufferstate.offset, length)
+              )
 
-              switch (type) {
-                case ParserBase.PADDING:
-                  // only padding do nothing
-                  break
-                case ParserBase.WT_RESET_STREAM:
-                case ParserBase.WT_STOP_SENDING:
-                  if (wbufferstate) {
-                    const streamid = readVarInt(wbufferstate)
-                    if (typeof streamid !== 'undefined') {
-                      const stream = this.wtstreams.get(streamid)
-                      const code = readVarInt(wbufferstate)
-                      const reliableSize =
-                        type === ParserBase.WT_RESET_STREAM
-                          ? readVarInt(bufferstate)
-                          : undefined
-                      if (stream && typeof code !== 'undefined') {
-                        stream.onStreamSignal(
-                          type === ParserBase.WT_RESET_STREAM
-                            ? 'resetStream'
-                            : 'stopSending',
-                          Number(code),
-                          reliableSize
-                        )
-                      }
-                    }
-                  }
-                  break
-                case ParserBase.WT_STREAM_WOFIN:
-                case ParserBase.WT_STREAM_WFIN:
-                  if (!continuep) {
-                    streamid = readVarInt(bufferstate)
-                    this.cstreamid = streamid
-                  } else {
-                    streamid = this.cstreamid
-                  }
-                  if (typeof streamid !== 'undefined') {
-                    let object = this.wtstreams.get(streamid)
-                    if (!object) {
-                      object = this.newStream(streamid, {
-                        sendOrder: 0,
-                        sendGroupId: 0n
-                      })
-                      if (!object) return // stream broken
-                    }
-                    // TODO submit data
-                    if (offsetend - bufferstate.offset >= 0) {
-                      const fin =
-                        wsfin /* The WS packet might be broken into pieces */ &&
-                        type === ParserBase.WT_STREAM_WFIN &&
-                        bufferstate.size >= length + offsetbegin
-                      if (fin || offsetend - bufferstate.offset > 0)
-                        object.recvData({
-                          data:
-                            offsetend - bufferstate.offset > 0
-                              ? getUint8ArraysfromBuffer(
-                                  bufferstate,
-                                  offsetend - bufferstate.offset
-                                )
-                              : undefined,
-                          fin
-                        })
-                      if (fin) object.onFin()
-                    }
-                  }
-                  break
-                case ParserBase.WT_MAX_DATA:
-                  this.onMaxData(readVarInt(bufferstate))
-                  break
-                case ParserBase.WT_MAX_STREAM_DATA:
-                  {
-                    const streamid = readVarInt(bufferstate)
-                    const offset = readVarInt(bufferstate)
-                    if (
-                      typeof streamid !== 'undefined' &&
-                      typeof offset !== 'undefined'
-                    )
-                      this.onMaxStreamData(streamid, offset)
-                  }
-                  break
-                case ParserBase.WT_MAX_STREAMS_BIDI:
-                  this.onMaxStreamBiDi(readVarInt(bufferstate))
-                  break
-                case ParserBase.WT_MAX_STREAMS_UNIDI:
-                  this.onMaxStreamUniDi(readVarInt(bufferstate))
-                  break
-                case ParserBase.WT_DATA_BLOCKED:
-                  this.onDataBlocked(readVarInt(bufferstate))
-                  break
-                case ParserBase.WT_STREAM_DATA_BLOCKED:
-                  {
-                    const streamid = readVarInt(bufferstate)
-                    const offset = readVarInt(bufferstate)
-                    if (
-                      typeof streamid !== 'undefined' &&
-                      typeof offset !== 'undefined'
-                    )
-                      this.onStreamDataBlocked(streamid, offset)
-                  }
-                  break
-                case ParserBase.WT_STREAMS_BLOCKED_UNIDI:
-                  this.onStreamsBlockedUnidi(readVarInt(bufferstate))
-                  break
-                case ParserBase.WT_STREAMS_BLOCKED_BIDI:
-                  this.onStreamsBlockedBidi(readVarInt(bufferstate))
-                  break
-                case ParserBase.WT_CLOSE_SESSION:
-                  {
-                    const code = readUint32(bufferstate) || 0
-                    const decoder = new TextDecoder()
-                    const reason =
-                      offsetend - bufferstate.offset > 0
-                        ? decoder.decode(
-                            getUint8ArrayfromBuffer(
-                              bufferstate,
-                              offsetend - bufferstate.offset
-                            )
-                          )
-                        : ''
-                    this.onCloseWebTransportSession({ code, reason })
-                  }
-                  break
-                case ParserBase.WT_DRAIN_SESSION:
-                  this.onDrain()
-                  break
-                case ParserBase.DATAGRAM:
-                  if (wbufferstate) {
-                    this.sessionControlable.receiveDatagram(
-                      getUint8ArrayfromBuffer(
-                        wbufferstate,
-                        offsetend - wbufferstate.offset
-                      ) || new Uint8Array(0)
-                    )
-                  }
-                  break
-                default:
-                // do nothing
-              }
+              this.parseCapsule(type, buffer, !continuep, capsuleEnd)
 
               if (bufferstate.size < length + offsetbegin) {
                 this.remainlength = length + offsetbegin - bufferstate.size
                 this.mode = 'c'
-                if (typeof streamid !== 'undefined') {
-                  this.rstreamid = streamid
-                  this.rfin = type === ParserBase.WT_STREAM_WFIN && wsfin
-                }
+
+                this.rfin = wsfin
               }
               advanceBufferToOffset(bufferstate, offsetend)
             } else {
               const length = plength
               if (bufferstate.offset + length > bufferstate.size) {
                 this.mode = 'c'
-                this.rstreamid = undefined
                 this.remainlength =
                   bufferstate.offset + length - bufferstate.size
                 advanceBufferToOffset(bufferstate, bufferstate.size)
@@ -747,22 +604,17 @@ export class WebSocketParser extends ParserBaseHttp2 {
               bufferstate.size - bufferstate.offset,
               this.remainlength
             )
-            if (typeof this.rstreamid !== 'undefined') {
-              // not in j mode
-              // TODO submitData
-              const object = this.wtstreams.get(this.rstreamid)
-              const fin = !!this.rfin && this.remainlength === clength
-              if (object) {
-                if (this.maskcontext)
-                  applyMaskBuffer(this.maskcontext, bufferstate, clength)
-                // TODO submit data
-                object.recvData({
-                  data: getUint8ArraysfromBuffer(bufferstate, clength),
-                  fin
-                })
-                if (fin) object.onFin()
-              }
-            }
+
+            if (this.maskcontext)
+              applyMaskBuffer(this.maskcontext, bufferstate, clength)
+            const buffer = getUint8ArraysfromBuffer(bufferstate, clength)
+
+            this.parseCapsule(
+              this.curtype,
+              buffer,
+              false,
+              !!this.rfin && this.remainlength === clength
+            )
 
             this.remainlength = this.remainlength - clength
             advanceBufferBy(bufferstate, clength)
@@ -770,7 +622,6 @@ export class WebSocketParser extends ParserBaseHttp2 {
               this.maskcontext = undefined
               this.mode = 's'
               delete this.rfin
-              delete this.rstreamid
             }
           }
           break
