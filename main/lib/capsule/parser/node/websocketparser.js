@@ -793,8 +793,10 @@ export class WebSocketParser extends ParserBaseHttp2 {
   // eslint-disable-next-line no-unused-vars
   closeHttp2Stream(code) {
     const stream = this.stream
+    // @ts-ignore
     if (stream.close) {
       stream.setTimeout(1000, () =>
+        // @ts-ignore
         stream.close(0x00 /* aka NGHTTP2_NO_ERROR */)
       )
     } else if (stream.end) stream.end()
