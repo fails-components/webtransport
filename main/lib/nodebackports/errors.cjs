@@ -13,7 +13,6 @@ const { primordials } = require('./primordials.cjs')
 // message may change, the code should not.
 
 const {
-  AggregateError,
   ArrayIsArray,
   ArrayPrototypeFilter,
   ArrayPrototypeIncludes,
@@ -28,35 +27,25 @@ const {
   ErrorCaptureStackTrace,
   ErrorPrototypeToString,
   JSONStringify,
-  MapPrototypeGet,
   MathAbs,
-  MathMax,
   Number,
   NumberIsInteger,
   ObjectAssign,
   ObjectDefineProperties,
   ObjectDefineProperty,
-  ObjectGetOwnPropertyDescriptor,
-  ObjectIsExtensible,
-  ObjectKeys,
-  ObjectPrototypeHasOwnProperty,
   RangeError,
   ReflectApply,
   RegExpPrototypeExec,
-  SafeArrayIterator,
   SafeMap,
   SafeWeakMap,
   String,
   StringPrototypeEndsWith,
   StringPrototypeIncludes,
   StringPrototypeIndexOf,
-  StringPrototypeRepeat,
   StringPrototypeSlice,
-  StringPrototypeSplit,
   StringPrototypeStartsWith,
   StringPrototypeToLowerCase,
   Symbol,
-  SymbolFor,
   SyntaxError,
   TypeError,
   URIError
@@ -113,55 +102,8 @@ function defaultPrepareStackTrace(error, trace) {
   return `${errorString}\n    at ${ArrayPrototypeJoin(trace, '\n    at ')}`
 }
 
-function setInternalPrepareStackTrace(callback) {
-  internalPrepareStackTrace = callback
-}
 
-function isPermissionModelError(err) {
-  return typeof err !== 'number' && err.code && err.code === 'ERR_ACCESS_DENIED'
-}
 
-/**
- * Every realm has its own prepareStackTraceCallback. When `error.stack` is
- * accessed, if the error is created in a shadow realm, the shadow realm's
- * prepareStackTraceCallback is invoked. Otherwise, the principal realm's
- * prepareStackTraceCallback is invoked. Note that accessing `error.stack`
- * of error objects created in a VM Context will always invoke the
- * prepareStackTraceCallback of the principal realm.
- * @param {object} globalThis The global object of the realm that the error was
- *   created in. When the error object is created in a VM Context, this is the
- *   global object of that VM Context.
- * @param {object} error The error object.
- * @param {CallSite[]} trace An array of CallSite objects, read more at https://v8.dev/docs/stack-trace-api#customizing-stack-traces.
- * @returns {string}
- */
-function prepareStackTraceCallback(globalThis, error, trace) {
-  // API for node internals to override error stack formatting
-  // without interfering with userland code.
-  if (overrideStackTrace.has(error)) {
-    const f = overrideStackTrace.get(error)
-    overrideStackTrace.delete(error)
-    return f(error, trace)
-  }
-
-  // Polyfill of V8's Error.prepareStackTrace API.
-  // https://crbug.com/v8/7848
-  // `globalThis` is the global that contains the constructor which
-  // created `error`.
-  if (typeof globalThis.Error?.prepareStackTrace === 'function') {
-    return globalThis.Error.prepareStackTrace(error, trace)
-  }
-  // We still have legacy usage that depends on the main context's `Error`
-  // being used, even when the error is from a different context.
-  // TODO(devsnek): evaluate if this can be eventually deprecated/removed.
-  if (typeof MainContextError.prepareStackTrace === 'function') {
-    return MainContextError.prepareStackTrace(error, trace)
-  }
-
-  // If the Error.prepareStackTrace was not a function, fallback to the
-  // internal implementation.
-  return internalPrepareStackTrace(error, trace)
-}
 
 
 const assert = function browserAssert(
@@ -197,17 +139,6 @@ function isErrorStackTraceLimitWritable() {
     : desc.set !== undefined */
 }
 
-function safeStringify(value) {
-  const seen = new WeakSet();
-  return JSON.stringify(value, (_key, val) => {
-    if (typeof val === 'object' && val !== null) {
-      if (seen.has(val)) return '[Circular]';
-      seen.add(val);
-    }
-    if (typeof val === 'bigint') return `${val.toString()}n`;
-    return val;
-  });
-}
 
 // made by Gemni
 function inspect(value, options = {}) {
@@ -710,32 +641,6 @@ function getMessage(key, args, self) {
 let maxStack_ErrorName
 let maxStack_ErrorMessage
 
-/**
- * Returns true if `err.name` and `err.message` are equal to engine-specific
- * values indicating max call stack size has been exceeded.
- * "Maximum call stack size exceeded" in V8.
- * @param {Error} err
- * @returns {boolean}
- */
-function isStackOverflowError(err) {
-  if (maxStack_ErrorMessage === undefined) {
-    try {
-      function overflowStack() {
-        overflowStack()
-      }
-      overflowStack()
-    } catch (err) {
-      maxStack_ErrorMessage = err.message
-      maxStack_ErrorName = err.name
-    }
-  }
-
-  return (
-    err &&
-    err.name === maxStack_ErrorName &&
-    err.message === maxStack_ErrorMessage
-  )
-}
 
 // Only use this for integers! Decimal numbers do not work with this function.
 function addNumericalSeparator(val) {
