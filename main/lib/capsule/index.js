@@ -6,7 +6,7 @@ import {
   validateFunction,
   validateObject
 } from '../nodebackports/index.js'
-import { WebTransportCapsules } from './parser/parserbase.js'
+import { WebTransportCapsules } from './parser/webtransportcapsules.js'
 
 import { primordials } from '../nodebackports/index.js'
 

@@ -3,7 +3,7 @@
  * @typedef {import('net').Socket} Socket
  * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
  */
-import { WebTransportCapsules } from './parser/parserbase.js'
+import { WebTransportCapsules } from './parser/webtransportcapsules.js'
 import { FlowController } from './quicheport/flowcontroller.js'
 import { StreamIdManager } from './quicheport/streamidmanager.js'
 import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'

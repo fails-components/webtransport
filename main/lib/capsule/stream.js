@@ -1,5 +1,5 @@
 import { FlowController } from './quicheport/flowcontroller.js'
-import { WebTransportCapsules } from './parser/parserbase.js'
+import { WebTransportCapsules } from './parser/webtransportcapsules.js'
 import { debug } from './debug.js'
 import { WebTransportError } from '../error.js'
 
