@@ -62,7 +62,7 @@
     "execa": "^6.1.0",
     "express": "^5.2.1",
     "mocha": "^11.3.0",
-    "node-forge": "^1.4.1",
+    "node-forge": "^1.4.4",
     "playwright-core": "1.65.1",
     "playwright-test": "^15.0.1",
     "uint8arrays": "^4.0.2"
