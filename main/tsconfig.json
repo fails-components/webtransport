@@ -6,6 +6,6 @@
   "include": [ "lib" ],
   "exclude": [
     "test/testinone.js",
-    "lib/node/backports/**"
+    "lib/nodebackports/**"
   ]
 }

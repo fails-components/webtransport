@@ -9,7 +9,12 @@ import {
 } from '../bufferHelper.js'
 import { debug } from '../../debug.js'
 
-import { primordials } from '../../../nodebackports/index.js'
+import {
+  // @ts-ignore
+  primordials,
+  // @ts-ignore
+  codes as ErrorCodes
+} from '../../../nodebackports/index.js'
 
 const {
   // @ts-ignore
@@ -24,9 +29,14 @@ const {
   Uint8Array
 } = primordials
 
-/** @typedef {import('../parserbase.js').ParserInit} ParserInit */
+const {
+  // @ts-ignore
+  ERR_INVALID_STATE
+} = ErrorCodes
+
 /**
- * @typedef {ParserInit & { ws: WebSocket }} ParserWebsocketInit
+ * @typedef {import('../parserbase.js').ParserBaseInit} ParserBaseInit
+ * @typedef {ParserBaseInit & { ws: WebSocket }} ParserWebsocketInit
  */
 
 export class BrowserParser extends ParserBase {
@@ -39,27 +49,8 @@ export class BrowserParser extends ParserBase {
   /**
    * @param {ParserWebsocketInit} opts
    */
-  constructor({
-    ws,
-    nativesession,
-    sessionControlable,
-    isclient,
-    initialStreamSendWindowOffsetUnidi,
-    initialStreamSendWindowOffsetBidi,
-    initialStreamReceiveWindowOffset,
-    streamShouldAutoTuneReceiveWindow,
-    streamReceiveWindowSizeLimit
-  }) {
-    super({
-      nativesession,
-      sessionControlable,
-      isclient,
-      initialStreamSendWindowOffsetUnidi,
-      initialStreamSendWindowOffsetBidi,
-      initialStreamReceiveWindowOffset,
-      streamShouldAutoTuneReceiveWindow,
-      streamReceiveWindowSizeLimit
-    })
+  constructor({ ws }) {
+    super()
     this.ws = ws
     this.bufferstate = {
       /** @type {number} */
@@ -78,6 +69,7 @@ export class BrowserParser extends ParserBase {
 
     this.closesend = false
 
+    // @ts-ignore
     this.ws.addEventListener('message', (event) => {
       if (event.data instanceof ArrayBuffer) {
         // binary frame
@@ -93,6 +85,8 @@ export class BrowserParser extends ParserBase {
    * @param {Uint8Array[]} data
    */
   parseData(data) {
+    if (typeof this.capsSink === 'undefined')
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
     const bufferstate = this.bufferstate
     ArrayPrototypePush(bufferstate.buffer, ...data)
     bufferstate.size += ArrayPrototypeReduce(
@@ -112,7 +106,7 @@ export class BrowserParser extends ParserBase {
       bufferstate,
       bufferstate.size - bufferstate.offset
     )
-    this.parseCapsule(type, buffer, true, true)
+    this.capsSink.parseCapsule(type, buffer, true, true)
 
     advanceBufferToOffset(bufferstate, offsetend)
     detachReadBuffers(bufferstate)
@@ -167,7 +161,7 @@ export class BrowserParser extends ParserBase {
    * @param {number} code
    */
   // eslint-disable-next-line no-unused-vars
-  closeHttp2Stream(code) {
+  closeStream(code) {
     this.ws.close(1000)
   }
 

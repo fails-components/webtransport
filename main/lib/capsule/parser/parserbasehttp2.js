@@ -3,41 +3,19 @@ import { ParserBase } from './parserbase.js'
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
  * @typedef {import('node:net').Socket} Socket
+ * @typedef {import('./parserbase.js').ParserBaseInit} ParserBaseInit
  */
-
-/** @typedef {import('./parserbase.js').ParserInit} ParserInit */
 /**
- * @typedef {ParserInit & { stream: Http2Stream|Socket }} ParserHttp2Init
+ * @typedef {ParserBaseInit & { stream: Http2Stream|Socket }} ParserHttp2Init
  */
 
 export class ParserBaseHttp2 extends ParserBase {
   /**
    * @param {ParserHttp2Init} stream
    */
-  constructor({
-    stream,
-    nativesession,
-    sessionControlable,
-    isclient,
-    initialStreamSendWindowOffsetBidi,
-    initialStreamSendWindowOffsetUnidi,
-    initialStreamReceiveWindowOffset,
-    streamShouldAutoTuneReceiveWindow,
-    streamReceiveWindowSizeLimit
-  }) {
-    super({
-      nativesession,
-      sessionControlable,
-      isclient,
-      initialStreamSendWindowOffsetBidi,
-      initialStreamSendWindowOffsetUnidi,
-      initialStreamReceiveWindowOffset,
-      streamShouldAutoTuneReceiveWindow,
-      streamReceiveWindowSizeLimit
-    })
+  constructor({ stream }) {
+    super()
     this.stream = stream
-    this.session = nativesession
-    this.isclient = isclient
 
     this.stream.on('readable', () => {
       let data
@@ -56,27 +34,24 @@ export class ParserBaseHttp2 extends ParserBase {
        * @param {Error} error
        */ (error) => {
         // readable error
-        this.sessionControlable.receiveClose({
+        this.capsSink?.receiveClose(
           // @ts-ignore
-          code: this.stream.rstCode ?? 0,
-          reason: error.toString()
-        })
+          this.stream.rstCode ?? 0,
+          error.toString()
+        )
       }
     )
 
     this.stream.on('drain', () => {
       // writable, can write more data
       this.blocked = false
-      this.drainWrites()
+      this.capsSink?.drainWrites()
     })
 
     this.stream.on('close', () => {
       // writable close
-      this.sessionControlable.receiveClose({
-        // @ts-ignore
-        code: this.stream.rstCode ?? 0,
-        reason: ''
-      })
+      // @ts-ignore
+      this.capsSink?.receiveClose(this.stream.rstCode ?? 0, '')
     })
   }
 }
