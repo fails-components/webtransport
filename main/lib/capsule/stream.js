@@ -1,5 +1,5 @@
 import { FlowController } from './quicheport/flowcontroller.js'
-import { ParserBase } from './parser/parserbase.js'
+import { WebTransportCapsules } from './parser/parserbase.js'
 import { debug } from './debug.js'
 import { WebTransportError } from '../error.js'
 
@@ -69,6 +69,8 @@ export const kSetStreamId = Symbol('setStreamId')
  * WebTransport stream events
  * @typedef {import('./session').CapsuleWebTransportSession} CapsuleWebTransportSession
  * @typedef {import('./session.js').StreamControlable} StreamControlable
+ *
+ * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
  *
  * @typedef {import('./quicheport/flowcontroller.js').FlowControlable} FlowControlable
  * @typedef {import('./quicheport/streamidmanager.js').StreamIdManager} StreamIdManager
@@ -166,6 +168,8 @@ export class CapsuleWebTransportStream {
     streamid: undefined,
     /** @type {ParserBase | undefined} */
     capsuleParser: undefined,
+    /** @type {WebTransportCapsules | undefined} */
+    wtCapsules: undefined,
     /**  @type {FlowController | undefined} */
     flowController: undefined,
     /**  @type {StreamIdManager | undefined} */
@@ -223,6 +227,7 @@ export class CapsuleWebTransportStream {
    * incoming: boolean,
    * budget: number | undefined,
    * capsuleParser: ParserBase
+   * wtCapsules: WebTransportCapsules
    * sessionControl: StreamControlable
    * sessionFlowController: FlowController,
    * streamIdManager: StreamIdManager,
@@ -237,6 +242,7 @@ export class CapsuleWebTransportStream {
     budget,
     incoming,
     capsuleParser,
+    wtCapsules,
     sessionControl,
     sessionFlowController,
     streamIdManager,
@@ -246,8 +252,9 @@ export class CapsuleWebTransportStream {
     const inner = this.#inner
     inner.streamid = streamid
     inner.capsuleParser = capsuleParser
+    inner.wtCapsules = wtCapsules
     if (typeof streamid !== 'undefined') {
-      capsuleParser.setParserTarget(streamid, this.#parserTarget)
+      wtCapsules.setParserTarget(streamid, this.#parserTarget)
     }
     inner.sessionControl = sessionControl
     if (typeof sessionControl === 'undefined') {
@@ -259,12 +266,11 @@ export class CapsuleWebTransportStream {
     inner.flowController = new FlowController({
       tocontrol: this.#flowControlable,
       sendWindowOffset: unidirectional
-        ? capsuleParser.initialStreamSendWindowOffsetUnidi
-        : capsuleParser.initialStreamSendWindowOffsetBidi,
-      receiveWindowOffset: capsuleParser.initialStreamReceiveWindowOffset,
-      shouldAutoTuneReceiveWindow:
-        capsuleParser.streamShouldAutoTuneReceiveWindow,
-      receiveWindowSizeLimit: capsuleParser.streamReceiveWindowSizeLimit,
+        ? wtCapsules.initialStreamSendWindowOffsetUnidi
+        : wtCapsules.initialStreamSendWindowOffsetBidi,
+      receiveWindowOffset: wtCapsules.initialStreamReceiveWindowOffset,
+      shouldAutoTuneReceiveWindow: wtCapsules.streamShouldAutoTuneReceiveWindow,
+      receiveWindowSizeLimit: wtCapsules.streamReceiveWindowSizeLimit,
       sessionFlowController
     })
     // inner.budget = budget
@@ -295,7 +301,7 @@ export class CapsuleWebTransportStream {
     if (typeof inner.streamid !== 'undefined')
       throw new Error('Streamid is already set')
     inner.streamid = streamid
-    inner.capsuleParser?.setParserTarget(streamid, this.#parserTarget)
+    inner.wtCapsules?.setParserTarget(streamid, this.#parserTarget)
     this.#maySendInitialParameters()
     inner.openedProm.resolve()
   }
@@ -424,7 +430,7 @@ export class CapsuleWebTransportStream {
         inner.outgochunks.length > 0 &&
         (!inner.capsuleParser?.blocked ||
           inner.final ||
-          !inner.capsuleParser?.shouldYieldStream(inner.streamid)) &&
+          !inner.wtCapsules?.shouldYieldStream(inner.streamid)) &&
         windowSize > 0n
       ) {
         const cur = ArrayPrototypeShift(inner.outgochunks)
@@ -472,7 +478,9 @@ export class CapsuleWebTransportStream {
 
       if (fin || bytesToSend > 0n) {
         inner.capsuleParser.writeCapsule({
-          type: fin ? ParserBase.WT_STREAM_WFIN : ParserBase.WT_STREAM_WOFIN,
+          type: fin
+            ? WebTransportCapsules.WT_STREAM_WFIN
+            : WebTransportCapsules.WT_STREAM_WOFIN,
           headerVints: [inner.streamid],
           payload: bytesToSend > 0n ? capsuleChunks : undefined
         })
@@ -495,10 +503,10 @@ export class CapsuleWebTransportStream {
       if (
         inner.capsuleParser.blocked &&
         !inner.final &&
-        inner.capsuleParser.shouldYieldStream(inner.streamid) &&
+        inner.wtCapsules?.shouldYieldStream(inner.streamid) &&
         inner.outgochunks.length > 0
       ) {
-        inner.capsuleParser.scheduleDrainWriteStream(inner.streamid)
+        inner.wtCapsules.scheduleDrainWriteStream(inner.streamid)
       }
       /*
     if (
@@ -596,7 +604,7 @@ export class CapsuleWebTransportStream {
     if (typeof inner.streamid !== 'undefined') {
       inner.streamIdManager?.onStreamClosed(inner.streamid)
       // also remove from capsule parser
-      inner.capsuleParser?.removeStream(inner.streamid)
+      inner.wtCapsules?.removeStream(inner.streamid)
     }
     inner.closed = true
   }
@@ -636,7 +644,7 @@ export class CapsuleWebTransportStream {
     validateInteger(abortCode, 'code')
     if (typeof inner.streamid !== 'undefined')
       inner.capsuleParser?.writeCapsule({
-        type: ParserBase.WT_STOP_SENDING,
+        type: WebTransportCapsules.WT_STOP_SENDING,
         headerVints: [inner.streamid, abortCode],
         payload: undefined
       })
@@ -658,7 +666,7 @@ export class CapsuleWebTransportStream {
     const reliableSize = inner.flowController?.bytesSent
     if (typeof inner.streamid !== 'undefined')
       inner.capsuleParser?.writeCapsule({
-        type: ParserBase.WT_RESET_STREAM,
+        type: WebTransportCapsules.WT_RESET_STREAM,
         headerVints: [inner.streamid, Number(code), reliableSize ?? 0n],
         payload: undefined
       })
@@ -676,8 +684,8 @@ export class CapsuleWebTransportStream {
       throw new ERR_INVALID_ARG_TYPE('sendGroupId', ['bigint'], sendGroupId)
 
     const inner = this.#inner
-    if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
-    inner.capsuleParser.streamUpdateSendOrderAndGroup(inner.streamid, {
+    if (!inner.wtCapsules || typeof inner.streamid === 'undefined') return
+    inner.wtCapsules.streamUpdateSendOrderAndGroup(inner.streamid, {
       sendOrder,
       sendGroupId
     })
@@ -694,7 +702,7 @@ export class CapsuleWebTransportStream {
       if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
       debug('sendwindow offset stream:', windowOffset)
       inner.capsuleParser.writeCapsule({
-        type: ParserBase.WT_MAX_STREAM_DATA,
+        type: WebTransportCapsules.WT_MAX_STREAM_DATA,
         headerVints: [inner.streamid, windowOffset],
         payload: undefined
       })
@@ -706,7 +714,7 @@ export class CapsuleWebTransportStream {
     function sendBlocked(windowOffset) {
       if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
       inner.capsuleParser.writeCapsule({
-        type: ParserBase.WT_STREAM_DATA_BLOCKED,
+        type: WebTransportCapsules.WT_STREAM_DATA_BLOCKED,
         headerVints: [inner.streamid, windowOffset],
         payload: undefined
       })
@@ -794,9 +802,9 @@ export class CapsuleWebTransportStream {
         })
       )
       ArrayPrototypePush(inner.outgochunks, ...outgochunks)
-      if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
-      inner.capsuleParser.scheduler.Schedule(inner.streamid)
-      inner.capsuleParser.scheduleDrainWrites()
+      if (!inner.wtCapsules || typeof inner.streamid === 'undefined') return
+      inner.wtCapsules.scheduler.Schedule(inner.streamid)
+      inner.wtCapsules.scheduleDrainWrites()
       return true
     }
 
@@ -809,7 +817,7 @@ export class CapsuleWebTransportStream {
       stream.#closeOutgoing()
       if (inner.streamid)
         inner.capsuleParser?.writeCapsule({
-          type: ParserBase.WT_RESET_STREAM,
+          type: WebTransportCapsules.WT_RESET_STREAM,
           headerVints: [inner.streamid, code],
           payload: undefined
         })
@@ -818,9 +826,9 @@ export class CapsuleWebTransportStream {
     function endWrite() {
       inner.final = true
       ArrayPrototypePush(inner.outgochunks, { fin: true })
-      if (!inner.capsuleParser || typeof inner.streamid === 'undefined') return
-      inner.capsuleParser.scheduleDrainWriteStream(inner.streamid)
-      inner.capsuleParser.scheduleDrainWrites()
+      if (!inner.wtCapsules || typeof inner.streamid === 'undefined') return
+      inner.wtCapsules.scheduleDrainWriteStream(inner.streamid)
+      inner.wtCapsules.scheduleDrainWrites()
     }
 
     function nonWritableStream() {

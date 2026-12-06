@@ -6,6 +6,7 @@ import {
   validateFunction,
   validateObject
 } from '../nodebackports/index.js'
+import { WebTransportCapsules } from './parser/parserbase.js'
 
 import { primordials } from '../nodebackports/index.js'
 
@@ -343,45 +344,33 @@ export function createCapsuleWebtransportSession(options) {
       let session
       if (typeof ws !== 'undefined') {
         session = new BrowserParser({
-          ws,
-          nativesession,
-          sessionControlable,
-          isclient,
-          initialStreamSendWindowOffsetBidi,
-          initialStreamSendWindowOffsetUnidi,
-          initialStreamReceiveWindowOffset,
-          streamShouldAutoTuneReceiveWindow,
-          streamReceiveWindowSizeLimit
+          ws
         })
       } else if (typeof stream !== 'undefined') {
         if (isclient || (!isclient && !iswebsocket)) {
           session = new Http2CapsuleParser({
-            stream,
-            nativesession,
-            sessionControlable,
-            isclient,
-            initialStreamSendWindowOffsetBidi,
-            initialStreamSendWindowOffsetUnidi,
-            initialStreamReceiveWindowOffset,
-            streamShouldAutoTuneReceiveWindow,
-            streamReceiveWindowSizeLimit
+            stream
           })
         } else {
           // websocket case
           session = new WebSocketParser({
-            stream,
-            nativesession,
-            sessionControlable,
-            isclient,
-            initialStreamSendWindowOffsetBidi,
-            initialStreamSendWindowOffsetUnidi,
-            initialStreamReceiveWindowOffset,
-            streamShouldAutoTuneReceiveWindow,
-            streamReceiveWindowSizeLimit
+            stream
           })
         }
         if (head && head.byteLength > 0) session.parseData([head])
       } else throw new Error('neighter a Http2Stream or a ws object supplied')
+      const capsules = new WebTransportCapsules({
+        capsuleParser: session,
+        nativesession,
+        sessionControlable,
+        isclient,
+        initialStreamSendWindowOffsetBidi,
+        initialStreamSendWindowOffsetUnidi,
+        initialStreamReceiveWindowOffset,
+        streamShouldAutoTuneReceiveWindow,
+        streamReceiveWindowSizeLimit
+      })
+      session.setCapsuleSink(capsules.capsuleSink)
       if (installCloseHandlers) {
         installCloseHandlers(sessionControlable)
       }

@@ -9,7 +9,12 @@ import {
   detachReadBuffers
 } from '../bufferHelper.js'
 
-import { primordials } from '../../../nodebackports/index.js'
+import {
+  // @ts-ignore
+  primordials,
+  // @ts-ignore
+  codes as ErrorCodes
+} from '../../../nodebackports/index.js'
 
 const {
   // @ts-ignore
@@ -24,31 +29,18 @@ const {
   Uint8Array
 } = primordials
 
+const {
+  // @ts-ignore
+  ERR_INVALID_STATE
+} = ErrorCodes
+
 export class Http2CapsuleParser extends ParserBaseHttp2 {
   /**
    * @param {import('../parserbasehttp2.js').ParserHttp2Init} stream
    */
-  constructor({
-    stream,
-    nativesession,
-    sessionControlable,
-    isclient,
-    initialStreamSendWindowOffsetBidi,
-    initialStreamSendWindowOffsetUnidi,
-    initialStreamReceiveWindowOffset,
-    streamShouldAutoTuneReceiveWindow,
-    streamReceiveWindowSizeLimit
-  }) {
+  constructor({ stream }) {
     super({
-      stream,
-      nativesession,
-      sessionControlable,
-      isclient,
-      initialStreamSendWindowOffsetBidi,
-      initialStreamSendWindowOffsetUnidi,
-      initialStreamReceiveWindowOffset,
-      streamShouldAutoTuneReceiveWindow,
-      streamReceiveWindowSizeLimit
+      stream
     })
     this.mode = 's' // capsule start
     this.bufferstate = {
@@ -72,6 +64,8 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
    * @param {Uint8Array[]} data
    */
   parseData(data) {
+    if (typeof this.capsSink === 'undefined')
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
     const bufferstate = this.bufferstate
     ArrayPrototypePush(bufferstate.buffer, ...data)
     bufferstate.size += data.reduce(
@@ -125,21 +119,12 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
               bufferstate.size
             )
             const offsetbegin = bufferstate.offset
-            if (!this.nonfragmentedType(type)) {
+            if (!this.capsSink.nonfragmentedType(type)) {
               checklength = MathMin(length, 64) // stream id + some Data
             }
-            if (
-              checklength >
-                4 * Number(this.sessionControlable.receiveWindowSize) ||
-              length > 8 * Number(this.sessionControlable.receiveWindowSize)
-            ) {
-              // too long abort, could be an attack vector
-              this.sessionControlable.closeConnection({
-                code: 63, // QUIC_FLOW_CONTROL_SENT_TOO_MUCH_DATA, // probably the right one...
-                reason: 'Frame length too big :' + length
-              })
-              return
-            }
+            if (!this.capsSink.checkLengthSanity('Capsule', checklength)) return
+            if (!this.capsSink.checkLengthSanity('Capsule', length)) return
+
             if (bufferstate.size < checklength + bufferstate.offset) {
               bufferstate.offset = capsulestart
               bufferstate.curBuf = capsuleCurBuf
@@ -154,7 +139,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
               Math.min(bufferstate.size - bufferstate.offset, length)
             )
 
-            this.parseCapsule(type, buffer, true, capsuleEnd)
+            this.capsSink.parseCapsule(type, buffer, true, capsuleEnd)
             this.curtype = type
 
             if (bufferstate.size < length + offsetbegin) {
@@ -172,7 +157,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
             )
             const buffer = getUint8ArraysfromBuffer(bufferstate, clength)
 
-            this.parseCapsule(
+            this.capsSink.parseCapsule(
               this.curtype,
               buffer,
               false,
@@ -246,7 +231,7 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
   /**
    * @param {number} code
    */
-  closeHttp2Stream(code) {
+  closeStream(code) {
     // @ts-ignore
     if (this.stream.close) this.stream.close(code)
     this.stream.destroy()

@@ -1,8 +1,9 @@
 /**
  * @typedef {import('http2').Http2Stream} Http2Stream
  * @typedef {import('net').Socket} Socket
+ * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
  */
-import { ParserBase } from './parser/parserbase.js'
+import { WebTransportCapsules } from './parser/parserbase.js'
 import { FlowController } from './quicheport/flowcontroller.js'
 import { StreamIdManager } from './quicheport/streamidmanager.js'
 import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'
@@ -49,6 +50,8 @@ const {
 // copied from node.js
 const kEmptyObject = { __proto__: null }
 const kNilDatagramId = 0n
+
+export const kSetCapsules = Symbol('kSetCapsules')
 
 /**
  * This interfaces matches a subset of QuicStream properties
@@ -139,6 +142,7 @@ const kNilDatagramId = 0n
  * @property {StreamControlable} streamSessionControl
  * @property {() => void} trySendingUnidirectionalStreams
  * @property {() => void} trySendingBidirectionalStreams
+ * @property {boolean} blocked
  */
 
 /**
@@ -170,6 +174,8 @@ export class CapsuleWebTransportSession {
     ws: undefined,
     /** @type {ParserBase| undefined} */
     capsParser: undefined,
+    /** @type {WebTransportCapsules | undefined} */
+    wtCapsules: undefined,
     /** @type {CapsParserControlable| undefined} */
     capsParserControlable: undefined,
     /** @type {boolean} */
@@ -284,6 +290,11 @@ export class CapsuleWebTransportSession {
       */
   }
 
+  /** @param {WebTransportCapsules} wtCapsules*/
+  [kSetCapsules](wtCapsules) {
+    this.#inner.wtCapsules = wtCapsules
+  }
+
   #maySendInitialParameters() {
     const inner = this.#inner
     let skip = false //skips the initial parameters at environment with settings
@@ -320,6 +331,8 @@ export class CapsuleWebTransportSession {
     if (inner.closed) throw new ERR_INVALID_STATE('Session is closed')
     if (!inner.capsParser)
       throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
+    if (!inner.wtCapsules)
+      throw new ERR_INVALID_STATE('No wtCapsule in writeDatagrams')
     const length = TypedArrayPrototypeGetByteLength(datagram)
     if (length > this.#getMaxDatagramSize())
       return PromiseResolve(kNilDatagramId)
@@ -328,11 +341,11 @@ export class CapsuleWebTransportSession {
       /** @type {PromiseWithResolvers<bigint>} */
       const promise = PromiseWithResolvers()
       inner.datagramsWaiting.push({ datagram, id, promise })
-      inner.capsParser.scheduleDrainWrites()
+      inner.wtCapsules.scheduleDrainWrites()
       return promise.promise
     }
     inner.capsParser.writeCapsule({
-      type: ParserBase.DATAGRAM,
+      type: WebTransportCapsules.DATAGRAM,
       headerVints: [],
       payload: [datagram]
     })
@@ -342,7 +355,7 @@ export class CapsuleWebTransportSession {
 
   #trySendingUnidirectionalStreams() {
     const inner = this.#inner
-    if (!inner.streamIdMngrUni || !inner.capsParser) return
+    if (!inner.streamIdMngrUni || !inner.capsParser || !inner.wtCapsules) return
     while (
       inner.orderUniStreams.length > 0 &&
       inner.streamIdMngrUni.canOpenNextOutgoingStream()
@@ -355,11 +368,11 @@ export class CapsuleWebTransportSession {
       const { priority, stream } = item
       stream[kSetStreamId](streamid)
       inner.capsParser.writeCapsule({
-        type: ParserBase.WT_STREAM_WOFIN,
+        type: WebTransportCapsules.WT_STREAM_WOFIN,
         headerVints: [streamid],
         payload: undefined
       })
-      inner.capsParser.registerNewStream(
+      inner.wtCapsules.registerNewStream(
         stream,
         streamid,
         priority || { sendGroupId: 0n, sendOrder: 0 },
@@ -422,6 +435,10 @@ export class CapsuleWebTransportSession {
       throw new ERR_INVALID_STATE(
         'CapsuleParser not inited, when creating stream'
       )
+    if (!inner.wtCapsules)
+      throw new ERR_INVALID_STATE(
+        'WebtransportCapsules not inited, when creating stream'
+      )
     const canopen = inner.streamIdMngrUni.canOpenNextOutgoingStream()
     const maxset = inner.streamIdMngrUni.isMaxStreamSet() // we block if the maxsetting did not arrive
 
@@ -432,6 +449,7 @@ export class CapsuleWebTransportSession {
         sessionControl: this.#streamControlable,
         budget,
         capsuleParser: inner.capsParser,
+        wtCapsules: inner.wtCapsules,
         sessionFlowController: inner.flowController,
         streamIdManager: inner.streamIdMngrUni,
         sendGroupId: sendGroupId,
@@ -450,7 +468,7 @@ export class CapsuleWebTransportSession {
 
   #trySendingBidirectionalStreams() {
     const inner = this.#inner
-    if (!inner.streamIdMngrBi || !inner.capsParser) return
+    if (!inner.streamIdMngrBi || !inner.capsParser || !inner.wtCapsules) return
     while (
       inner.orderBiStreams.length > 0 &&
       inner.streamIdMngrBi.canOpenNextOutgoingStream()
@@ -462,12 +480,12 @@ export class CapsuleWebTransportSession {
       }
       const { priority, stream } = item
       inner.capsParser.writeCapsule({
-        type: ParserBase.WT_STREAM_WOFIN,
+        type: WebTransportCapsules.WT_STREAM_WOFIN,
         headerVints: [streamid],
         payload: undefined
       })
       stream[kSetStreamId](streamid)
-      inner.capsParser.registerNewStream(
+      inner.wtCapsules.registerNewStream(
         stream,
         streamid,
         priority || { sendGroupId: 0n, sendOrder: 0 },
@@ -530,6 +548,10 @@ export class CapsuleWebTransportSession {
       throw new ERR_INVALID_STATE(
         'CapsuleParser not inited, when creating stream'
       )
+    if (!inner.wtCapsules)
+      throw new ERR_INVALID_STATE(
+        'WebtransportCapsules not inited, when creating stream'
+      )
     const canopen = inner.streamIdMngrBi.canOpenNextOutgoingStream()
     const maxset = inner.streamIdMngrBi.isMaxStreamSet() // we block if the maxsetting did not arrive
 
@@ -544,6 +566,7 @@ export class CapsuleWebTransportSession {
         sessionControl: this.#streamControlable,
         budget,
         capsuleParser: inner.capsParser,
+        wtCapsules: inner.wtCapsules,
         sessionFlowController: inner.flowController,
         streamIdManager: inner.streamIdMngrBi,
         sendGroupId: sendGroupId ?? 0n,
@@ -626,7 +649,7 @@ export class CapsuleWebTransportSession {
     const sendBlocked = function (windowOffset) {
       if (!inner.capsParser) return
       inner.capsParser.writeCapsule({
-        type: ParserBase.WT_DATA_BLOCKED,
+        type: WebTransportCapsules.WT_DATA_BLOCKED,
         headerVints: [windowOffset],
         payload: undefined
       })
@@ -642,7 +665,7 @@ export class CapsuleWebTransportSession {
     const sendWindowUpdate = function (windowOffset) {
       if (!inner.capsParser) return
       inner.capsParser.writeCapsule({
-        type: ParserBase.WT_MAX_DATA,
+        type: WebTransportCapsules.WT_MAX_DATA,
         headerVints: [windowOffset],
         payload: undefined
       })
@@ -725,11 +748,12 @@ export class CapsuleWebTransportSession {
 
     const drainWrites = function () {
       if (!inner.capsParser) return
+      if (!inner.wtCapsules) return
       while (!inner.capsParser.blocked && inner.datagramsWaiting.length > 0) {
         const outChunk = inner.datagramsWaiting.shift()
         if (outChunk?.datagram) {
           inner.capsParser.writeCapsule({
-            type: ParserBase.DATAGRAM,
+            type: WebTransportCapsules.DATAGRAM,
             headerVints: [],
             payload: [outChunk.datagram]
           })
@@ -740,7 +764,7 @@ export class CapsuleWebTransportSession {
         }
       }
       if (inner.datagramsWaiting.length > 0) {
-        inner.capsParser.scheduleDrainWrites()
+        inner.wtCapsules.scheduleDrainWrites()
       }
     }
 
@@ -783,6 +807,9 @@ export class CapsuleWebTransportSession {
        */
       get streamSessionControl() {
         return inner.streamControlable ?? session.#streamControlable
+      },
+      get blocked() {
+        return inner.capsParser?.blocked ?? true
       }
     })
 
@@ -861,8 +888,8 @@ export class CapsuleWebTransportSession {
       if (!inner.capsParser) return
       inner.capsParser.writeCapsule({
         type: unidirectional
-          ? ParserBase.WT_MAX_STREAMS_UNIDI
-          : ParserBase.WT_MAX_STREAMS_BIDI,
+          ? WebTransportCapsules.WT_MAX_STREAMS_UNIDI
+          : WebTransportCapsules.WT_MAX_STREAMS_BIDI,
         headerVints: [maxStreams],
         payload: undefined
       })

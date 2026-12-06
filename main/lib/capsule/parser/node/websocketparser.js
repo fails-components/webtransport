@@ -20,7 +20,17 @@ import {
 import { ParserBaseHttp2 } from '../parserbasehttp2.js'
 import { debug } from '../../debug.js'
 
-import { primordials } from '../../../nodebackports/index.js'
+import {
+  // @ts-ignore
+  primordials,
+  // @ts-ignore
+  codes as ErrorCodes
+} from '../../../nodebackports/index.js'
+
+const {
+  // @ts-ignore
+  ERR_INVALID_STATE
+} = ErrorCodes
 
 const {
   // @ts-ignore
@@ -45,6 +55,7 @@ const {
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
+ * @typedef {import('../parserbase.js').ParserBaseInit} ParserBaseInit
  */
 
 /**
@@ -219,28 +230,11 @@ export class WebSocketParser extends ParserBaseHttp2 {
   /**
    * @param {import('../parserbasehttp2.js').ParserHttp2Init} stream
    */
-  constructor({
-    stream,
-    nativesession,
-    sessionControlable,
-    isclient,
-    initialStreamSendWindowOffsetUnidi,
-    initialStreamSendWindowOffsetBidi,
-    initialStreamReceiveWindowOffset,
-    streamShouldAutoTuneReceiveWindow,
-    streamReceiveWindowSizeLimit
-  }) {
+  constructor({ stream }) {
     super({
-      stream,
-      nativesession,
-      sessionControlable,
-      isclient,
-      initialStreamSendWindowOffsetUnidi,
-      initialStreamSendWindowOffsetBidi,
-      initialStreamReceiveWindowOffset,
-      streamShouldAutoTuneReceiveWindow,
-      streamReceiveWindowSizeLimit
+      stream
     })
+    this.isclient = false //only server is supported
     this.mode = 's' // frame start
     this.bufferstate = {
       /** @type {number} */
@@ -274,6 +268,8 @@ export class WebSocketParser extends ParserBaseHttp2 {
    * @param {Uint8Array[]} data
    */
   parseData(data) {
+    if (typeof this.capsSink === 'undefined')
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
     const bufferstate = this.bufferstate
     ArrayPrototypePush(bufferstate.buffer, ...data)
     bufferstate.size += ArrayPrototypeReduce(
@@ -342,22 +338,10 @@ export class WebSocketParser extends ParserBaseHttp2 {
               }
             }
             if (
-              typeof plength === 'undefined' ||
-              plength >
-                Math.max(
-                  16 * Number(this.sessionControlable.receiveWindowSize),
-                  1000000
-                )
-            ) {
-              // too long abort, could be an attack vector
-              this.sessionControlable.closeConnection({
-                code: 63, // QUIC_FLOW_CONTROL_SENT_TOO_MUCH_DATA, // probably the right one...
-                reason: plength
-                  ? 'Frame length too big :' + plength
-                  : 'Frame length overflow'
-              })
+              !this.capsSink.checkLengthSanity('Frame', plength) ||
+              typeof plength === 'undefined'
+            )
               return
-            }
             if (bufferstate.size < mlength + bufferstate.offset) {
               bufferstate.offset = framestart
               bufferstate.curBuf = frameCurBuf
@@ -386,30 +370,21 @@ export class WebSocketParser extends ParserBaseHttp2 {
               opcode === WebSocketParser.WS_PONG
             ) {
               const length = plength
-
               if (
-                typeof length === 'undefined' ||
-                length > 4 * Number(this.sessionControlable.receiveWindowSize)
-              ) {
-                // too long abort, could be an attack vector
-                this.sessionControlable.closeConnection({
-                  code: 63, // QUIC_FLOW_CONTROL_SENT_TOO_MUCH_DATA, // probably the right one...
-                  reason: length
-                    ? 'Frame length too big :' + length
-                    : 'Frame length overflow'
-                })
+                !this.capsSink.checkLengthSanity('Capsule', length) ||
+                typeof length === 'undefined'
+              )
                 return
-              } else {
-                if (bufferstate.size < length + bufferstate.offset) {
-                  bufferstate.offset = framestart
-                  bufferstate.curBuf = frameCurBuf
-                  bufferstate.curBufOffset = frameCurBufOffset
-                  bufferstate.size = frameSize
-                  this.lastopcode = lastopcode
-                  detachReadBuffers(bufferstate)
-                  return
-                }
+              else if (bufferstate.size < length + bufferstate.offset) {
+                bufferstate.offset = framestart
+                bufferstate.curBuf = frameCurBuf
+                bufferstate.curBufOffset = frameCurBufOffset
+                bufferstate.size = frameSize
+                this.lastopcode = lastopcode
+                detachReadBuffers(bufferstate)
+                return
               }
+
               switch (opcode) {
                 case WebSocketParser.WS_CLOSE:
                   if (!this.closesend) {
@@ -431,10 +406,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                       }
                       error = tokens.join(':')
                     }
-                    this.sessionControlable.receiveClose({
-                      code,
-                      reason: error
-                    })
+                    this.capsSink.receiveClose(code, error)
                   } else {
                     // just the answer
                   }
@@ -510,7 +482,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                 bufferstate.size
               )
               const offsetbegin = bufferstate.offset
-              if (!this.nonfragmentedType(type)) {
+              if (!this.capsSink.nonfragmentedType(type)) {
                 checklength = MathMin(length, 64) // stream id + some Data
               }
               if (bufferstate.size < checklength + bufferstate.offset) {
@@ -532,7 +504,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
               let wbufferstate = { ...bufferstate }
 
               wbufferstate.size = offsetend // restrict to capsule area
-              if (this.nonfragmentedType(type)) {
+              if (this.capsSink.nonfragmentedType(type)) {
                 if (wsfin) {
                   if (this.contframes) {
                     const newframes = getUint8ArraysfromBuffer(
@@ -576,7 +548,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
                 Math.min(wbufferstate.size - wbufferstate.offset, length)
               )
 
-              this.parseCapsule(type, buffer, !continuep, capsuleEnd)
+              this.capsSink.parseCapsule(type, buffer, !continuep, capsuleEnd)
 
               if (bufferstate.size < length + offsetbegin) {
                 this.remainlength = length + offsetbegin - bufferstate.size
@@ -609,7 +581,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
               applyMaskBuffer(this.maskcontext, bufferstate, clength)
             const buffer = getUint8ArraysfromBuffer(bufferstate, clength)
 
-            this.parseCapsule(
+            this.capsSink.parseCapsule(
               this.curtype,
               buffer,
               false,
@@ -791,7 +763,7 @@ export class WebSocketParser extends ParserBaseHttp2 {
    * @param {number} code
    */
   // eslint-disable-next-line no-unused-vars
-  closeHttp2Stream(code) {
+  closeStream(code) {
     const stream = this.stream
     // @ts-ignore
     if (stream.close) {
