@@ -1,10 +1,8 @@
 import { ParserBase } from '../parserbase.js'
 import {
   lengthVarInt,
-  readUint32,
   readVarInt,
   writeVarInt,
-  getUint8ArrayfromBuffer,
   getUint8ArraysfromBuffer,
   advanceBufferToOffset,
   detachReadBuffers
@@ -110,127 +108,12 @@ export class BrowserParser extends ParserBase {
     if (typeof rtype === 'undefined') return
     const type = Number(rtype)
 
-    switch (type) {
-      case ParserBase.PADDING:
-        // only padding do nothing
-        break
-      case ParserBase.WT_RESET_STREAM:
-      case ParserBase.WT_STOP_SENDING:
-        {
-          const streamid = readVarInt(bufferstate)
-          if (typeof streamid !== 'undefined') {
-            const stream = this.wtstreams.get(streamid)
-            const code = readVarInt(bufferstate)
-            const reliableSize =
-              type === ParserBase.WT_RESET_STREAM
-                ? readVarInt(bufferstate)
-                : undefined
-            if (stream && typeof code !== 'undefined') {
-              stream.onStreamSignal(
-                type === ParserBase.WT_RESET_STREAM
-                  ? 'resetStream'
-                  : 'stopSending',
-                Number(code),
-                reliableSize
-              )
-            }
-          }
-        }
-        break
-      case ParserBase.WT_STREAM_WOFIN:
-      case ParserBase.WT_STREAM_WFIN:
-        {
-          const streamid = readVarInt(bufferstate)
+    const buffer = getUint8ArraysfromBuffer(
+      bufferstate,
+      bufferstate.size - bufferstate.offset
+    )
+    this.parseCapsule(type, buffer, true, true)
 
-          if (typeof streamid !== 'undefined') {
-            let object = this.wtstreams.get(streamid)
-            if (!object) {
-              object = this.newStream(streamid, {
-                sendOrder: 0,
-                sendGroupId: 0n
-              })
-              if (!object) return // stream broken
-            }
-            // TODO submit data
-            if (offsetend - bufferstate.offset >= 0) {
-              const fin = type === ParserBase.WT_STREAM_WFIN
-              if (fin) object.onFin()
-              if (fin || offsetend - bufferstate.offset > 0)
-                object.recvData({
-                  data: getUint8ArraysfromBuffer(
-                    bufferstate,
-                    offsetend - bufferstate.offset
-                  ),
-                  fin
-                })
-            }
-          }
-        }
-        break
-      case ParserBase.WT_MAX_DATA:
-        this.onMaxData(readVarInt(bufferstate))
-        break
-      case ParserBase.WT_MAX_STREAM_DATA:
-        {
-          const streamid = readVarInt(bufferstate)
-          const offset = readVarInt(bufferstate)
-          if (typeof streamid !== 'undefined' && typeof offset !== 'undefined')
-            this.onMaxStreamData(streamid, offset)
-        }
-        break
-      case ParserBase.WT_MAX_STREAMS_BIDI:
-        this.onMaxStreamBiDi(readVarInt(bufferstate))
-        break
-      case ParserBase.WT_MAX_STREAMS_UNIDI:
-        this.onMaxStreamUniDi(readVarInt(bufferstate))
-        break
-      case ParserBase.WT_DATA_BLOCKED:
-        this.onDataBlocked(readVarInt(bufferstate))
-        break
-      case ParserBase.WT_STREAM_DATA_BLOCKED:
-        {
-          const streamid = readVarInt(bufferstate)
-          const offset = readVarInt(bufferstate)
-          if (typeof streamid !== 'undefined' && typeof offset !== 'undefined')
-            this.onStreamDataBlocked(streamid, offset)
-        }
-        break
-      case ParserBase.WT_STREAMS_BLOCKED_UNIDI:
-        this.onStreamsBlockedUnidi(readVarInt(bufferstate))
-        break
-      case ParserBase.WT_STREAMS_BLOCKED_BIDI:
-        this.onStreamsBlockedBidi(readVarInt(bufferstate))
-        break
-      case ParserBase.WT_CLOSE_SESSION:
-        {
-          const code = readUint32(bufferstate) || 0
-          const decoder = new TextDecoder()
-          const reason =
-            offsetend - bufferstate.offset > 0
-              ? decoder.decode(
-                  getUint8ArrayfromBuffer(
-                    bufferstate,
-                    offsetend - bufferstate.offset
-                  )
-                )
-              : ''
-          this.onCloseWebTransportSession({ code, reason })
-        }
-        break
-      case ParserBase.WT_DRAIN_SESSION:
-        this.onDrain()
-        break
-      case ParserBase.DATAGRAM:
-        this.sessionControlable.receiveDatagram(
-          getUint8ArrayfromBuffer(
-            bufferstate,
-            offsetend - bufferstate.offset
-          ) || new Uint8Array(0)
-        )
-        break
-      default:
-      // do nothing
-    }
     advanceBufferToOffset(bufferstate, offsetend)
     detachReadBuffers(bufferstate)
   }
