@@ -11,11 +11,6 @@
  */
 
 /**
- * @template T
- * @typedef {import('node:stream/web').ReadableStream<T>} ReadableStream<T>
- */
-
-/**
  * @typedef {import('./dom.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}

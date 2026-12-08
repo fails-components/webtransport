@@ -20,7 +20,7 @@ import {
   // @ts-ignore
   validateString
   // @ts-ignore
-} from '../nodebackports/index.js'
+} from '@fails-components/webtransport-node-backports'
 
 // @ts-ignore
 const {

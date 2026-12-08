@@ -5,7 +5,6 @@
   "extends": "../tsconfig.base.json",
   "include": [ "lib" ],
   "exclude": [
-    "test/testinone.js",
-    "lib/nodebackports/**"
+    "test/testinone.js"
   ]
 }

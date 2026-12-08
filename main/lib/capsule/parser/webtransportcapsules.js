@@ -8,7 +8,7 @@ import {
   readUint32,
   getUint8ArrayfromBuffer
 } from './bufferHelper.js'
-import { primordials } from '../../nodebackports/index.js'
+import { primordials } from '@fails-components/webtransport-node-backports'
 
 const {
   // @ts-ignore
@@ -325,6 +325,9 @@ export class WebTransportCapsules {
 
     const caps = this
 
+    /** @type {bigint|undefined} */
+    let cstreamid
+
     /**
      * @param {number} type
      * @param {Uint8Array[]|undefined} buffer Part of the buffer accessible to the capsule
@@ -390,9 +393,9 @@ export class WebTransportCapsules {
           if (typeof wbufferstate === 'undefined') return
           if (startcapsule) {
             streamid = readVarInt(wbufferstate)
-            this.cstreamid = streamid
+            cstreamid = streamid
           } else {
-            streamid = this.cstreamid
+            streamid = cstreamid
           }
           if (typeof streamid !== 'undefined') {
             let object = caps.wtstreams.get(streamid)
@@ -423,7 +426,7 @@ export class WebTransportCapsules {
               if (fin) object.onFin()
             }
             if (endcapsule) {
-              this.cstreamid = undefined
+              cstreamid = undefined
             }
           }
           break

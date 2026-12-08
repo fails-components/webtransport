@@ -25,7 +25,7 @@ import {
   primordials,
   // @ts-ignore
   codes as ErrorCodes
-} from '../../../nodebackports/index.js'
+} from '@fails-components/webtransport-node-backports'
 
 const {
   // @ts-ignore

@@ -48,8 +48,6 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  *
  * @typedef {import('./server').HttpServer} HttpServer
  * @typedef {import('./client').HttpClient} HttpClient
- *
- * @typedef {import('stream/web').WritableStreamDefaultController} WritableStreamDefaultController
  */
 
 /**
@@ -124,9 +122,9 @@ export class HttpWTSession {
 
     /** @type {WebTransportDatagramDuplexStream|undefined} */
     datagrams: undefined,
-    /** @type {import("stream/web").ReadableByteStreamController | undefined} */
+    /** @type {ReadableByteStreamController | undefined} */
     incomDatagramControllerBytes: undefined,
-    /** @type {import("stream/web").ReadableStreamController<Uint8Array> | undefined} */
+    /** @type {ReadableStreamController<Uint8Array> | undefined} */
     incomDatagramController: undefined,
     lastGetMaxDatagramSize: 0,
     /** @type {PromiseWithResolvers<WebTransportBidirectionalStream>[]} */
@@ -203,18 +201,14 @@ export class HttpWTSession {
 
     const readableopts = {
       start: (
-        /** @type {import("stream/web").ReadableByteStreamController | import("stream/web").ReadableStreamController<Uint8Array>} */ controller
+        /** @type {ReadableByteStreamController | ReadableStreamController<Uint8Array>} */ controller
       ) => {
         if (inner.datagramsReadableMode === 'bytes') {
           inner.incomDatagramControllerBytes =
-            /** @type {import("stream/web").ReadableByteStreamController} */ (
-              controller
-            )
+            /** @type {ReadableByteStreamController} */ (controller)
         } else {
           inner.incomDatagramController =
-            /** @type {import("stream/web").ReadableStreamController<Uint8Array>} */ (
-              controller
-            )
+            /** @type {ReadableStreamController<Uint8Array>} */ (controller)
         }
       },
       /** @type {undefined | 'bytes'} */
@@ -239,7 +233,7 @@ export class HttpWTSession {
       // @ts-ignore
       readable: new ReadableStream(readableopts),
       /**
-       *  @param {WebTransportSendOptions|undefined} options
+       *  @param {WebTransportSendOptions|undefined} [options]
        *  @return {import('./dom').WebTransportDatagramsWritable}
        */
       createWritable: (options) => {
@@ -908,12 +902,8 @@ export class HttpWTSession {
     }
     // console.log('datagram received', args.datagram, Date.now())
     if (inner.incomDatagramControllerBytes?.byobRequest) {
-      /** @type {ReadableStreamBYOBRequest} */
       const byob = inner.incomDatagramControllerBytes?.byobRequest
-      /** @type {Uint8Array} */
-      // @ts-ignore
       const view = byob?.view
-      // @ts-ignore
       if (!(view instanceof Uint8Array))
         throw new Error('byob view is not a Uint8Array')
       if (view.byteLength < datagram.byteLength) {

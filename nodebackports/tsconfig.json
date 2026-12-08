@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "declaration": false,
+    "composite": false,
+    "isolatedModules": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false
+  },
+  "extends": "../tsconfig.base.json",
+  "include": ["lib"]
+}

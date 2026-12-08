@@ -1,5 +1,3 @@
-/* eslint-env mocha */
-
 import { getReaderValue } from './fixtures/reader-value.js'
 import WebTransport from './fixtures/webtransport.js'
 import { expect } from 'chai'

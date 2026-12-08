@@ -1,7 +1,6 @@
 import js from '@eslint/js'
 import promise from 'eslint-plugin-promise'
 import importplug from 'eslint-plugin-import'
-import babelParser from '@babel/eslint-parser'
 // eslint-disable-next-line import/extensions
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 import globals from 'globals'
@@ -18,7 +17,6 @@ export default [
       globals: {
         ...globals.node
       },
-      parser: babelParser,
       ecmaVersion: 2023,
       parserOptions: {
         ecmaFeatures: {
@@ -55,6 +53,11 @@ export default [
     files: ['*.spec.js'],
     rules: {
       'no-undef': 0
+    },
+    languageOptions: {
+      globals: {
+        ...globals.mocha
+      }
     }
   }
 ]

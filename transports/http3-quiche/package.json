@@ -45,10 +45,9 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.6",
-    "@babel/eslint-parser": "^7.17.0",
     "@babel/plugin-syntax-import-attributes": "^7.23.3",
     "@types/node": "^24.1.0",
-    "eslint": "^9.3.0",
+    "eslint": "^10.13.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-node": "^11.1.0",

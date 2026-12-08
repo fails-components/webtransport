@@ -17,11 +17,11 @@ const {
   ownKeys: ReflectOwnKeys,
 } = Reflect;
 
-/*EDIT for backport */
+/* EDIT for backport */
 
-let primordials = {}
+const primordials = {};
 
-/*END EDIT for backport */
+/* END EDIT for backport */
 
 
 // `uncurryThis` is equivalent to `func => Function.prototype.call.bind(func)`.
@@ -155,7 +155,7 @@ function copyPrototype(src, dest, prefix) {
   'Proxy',
   'globalThis',
 ].forEach((name) => {
-  // eslint-disable-next-line no-restricted-globals
+
   primordials[name] = globalThis[name];
 });
 
@@ -186,7 +186,7 @@ function copyPrototype(src, dest, prefix) {
   'Proxy',
   'Reflect',
 ].forEach((name) => {
-  // eslint-disable-next-line no-restricted-globals
+
   copyPropsRenamed(globalThis[name], primordials, name);
 });
 
@@ -232,7 +232,7 @@ function copyPrototype(src, dest, prefix) {
   'WeakRef',
   'WeakSet',
 ].forEach((name) => {
-  // eslint-disable-next-line no-restricted-globals
+
   const original = globalThis[name];
   primordials[name] = original;
   copyPropsRenamed(original, primordials, name);
@@ -246,7 +246,7 @@ function copyPrototype(src, dest, prefix) {
   // Refs: https://tc39.es/ecma-262/#sec-promise.all
   'Promise',
 ].forEach((name) => {
-  // eslint-disable-next-line no-restricted-globals
+
   const original = globalThis[name];
   primordials[name] = original;
   copyPropsRenamedBound(original, primordials, name);
@@ -317,8 +317,8 @@ function copyPrototype(src, dest, prefix) {
   copyPrototype(original, primordials, name);
 });
 
-/* eslint-enable node-core/prefer-primordials */
 
+// eslint-disable-next-line node-core/alphabetize-primordials
 const {
   Array: ArrayConstructor,
   ArrayPrototypeForEach,
@@ -364,6 +364,7 @@ const {
   WeakSet,
 } = primordials;
 
+/* eslint-enable node-core/prefer-primordials */
 
 /**
  * Creates a class that can be safely iterated over.
@@ -406,11 +407,15 @@ primordials.SafeStringIterator = createSafeIterator(
 );
 
 const copyProps = (src, dest) => {
+  // eslint-disable-next-line node-core/prefer-primordials
   ArrayPrototypeForEach(ReflectOwnKeys(src), (key) => {
+    // eslint-disable-next-line node-core/prefer-primordials
     if (!ReflectGetOwnPropertyDescriptor(dest, key)) {
+      // eslint-disable-next-line node-core/prefer-primordials
       ReflectDefineProperty(
         dest,
         key,
+        // eslint-disable-next-line node-core/prefer-primordials
         { __proto__: null, ...ReflectGetOwnPropertyDescriptor(src, key) });
     }
   });
@@ -422,8 +427,11 @@ const copyProps = (src, dest) => {
 const makeSafe = (unsafe, safe, next) => {
   if (next) {
     const dummy = new unsafe();
+    // eslint-disable-next-line node-core/prefer-primordials
     ArrayPrototypeForEach(ReflectOwnKeys(unsafe.prototype), (key) => {
+      // eslint-disable-next-line node-core/prefer-primordials
       if (!ReflectGetOwnPropertyDescriptor(safe.prototype, key)) {
+        // eslint-disable-next-line node-core/prefer-primordials
         const desc = ReflectGetOwnPropertyDescriptor(unsafe.prototype, key);
         if (
           typeof desc.value === 'function' &&
@@ -436,6 +444,7 @@ const makeSafe = (unsafe, safe, next) => {
             return new SafeIterator(this);
           };
         }
+        // eslint-disable-next-line node-core/prefer-primordials
         ReflectDefineProperty(safe.prototype, key, { __proto__: null, ...desc });
       }
     });
@@ -793,8 +802,8 @@ primordials.SafeArrayPrototypePushApply = (arr, items) => {
 ObjectSetPrototypeOf(primordials, null);
 ObjectFreeze(primordials);
 
-/*EDIT for backport */
+/* EDIT for backport */
 module.exports = {
   primordials,
 };
-/*EDIT for backport END*/
+/* EDIT for backport END */
