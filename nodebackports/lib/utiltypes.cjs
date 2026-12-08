@@ -1,14 +1,14 @@
+// @ts-nocheck
 'use strict';
 
-/*EDIT for backport */
+/* EDIT for backport */
 
 const { primordials } = require('./primordials.cjs');
 
-/*END EDIT for backport */
+/* END EDIT for backport */
 
 const {
   ArrayBufferIsView,
-  ObjectDefineProperties,
   TypedArrayPrototypeGetSymbolToStringTag,
 } = primordials;
 
@@ -69,7 +69,7 @@ function isBigUint64Array(value) {
 }
 
 module.exports = {
- /* ...internalBinding('types'),*/
+  /* ...internalBinding('types'), */
   isArrayBufferView: ArrayBufferIsView,
   isDataView,
   isTypedArray,
@@ -87,8 +87,6 @@ module.exports = {
   isBigUint64Array,
 };
 
-let isCryptoKeyFn;
-let isKeyObjectFn;
 /*
 ObjectDefineProperties(module.exports, {
   isKeyObject: {

@@ -1,5 +1,3 @@
-/* eslint-env mocha */
-
 import { readCertHash } from './fixtures/read-cert-hash.js'
 import WebTransport from './fixtures/webtransport.js'
 import { expect } from './fixtures/chai.js'

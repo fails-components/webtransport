@@ -2,13 +2,12 @@ import { CapsuleWebTransportSession } from './session.js'
 import {
   codes as ErrorCodes,
   isUint8Array,
+  primordials,
   validateBoolean,
   validateFunction,
   validateObject
-} from '../nodebackports/index.js'
+} from '@fails-components/webtransport-node-backports'
 import { WebTransportCapsules } from './parser/webtransportcapsules.js'
-
-import { primordials } from '../nodebackports/index.js'
 
 const {
   // @ts-ignore
@@ -324,7 +323,7 @@ export function createCapsuleWebtransportSession(options) {
     streamReceiveWindowSizeLimit = BigInt(
       maxStreamFlowControlWindow ?? 6 * 1024 * 1024
     )
-    sendWindowOffset = remoteSessionFlowControlWindow ?? 0
+    sendWindowOffset = BigInt(remoteSessionFlowControlWindow ?? 0)
     receiveWindowOffset = BigInt(sessionFlowControlWindow ?? 16 * 1024) // 16 KB
     shouldAutoTuneReceiveWindow = shouldAutoTuneSessionReceiveWindow ?? true
     receiveWindowSizeLimit = BigInt(

@@ -17,11 +17,6 @@ const log = logger(`webtransport:browser()`)
  * @typedef {import('./dom').WebTransportSendGroup} WebTransportSendGroup
  */
 
-/**
- * @template T
- * @typedef {import('node:stream/web').ReadableStream<T>} ReadableStream<T>
- */
-
 let serverCertificateHashesNotSupported = false
 let webtransportSupported = false
 

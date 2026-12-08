@@ -17,7 +17,7 @@ import {
   validateOneOf,
   validateInteger,
   validateString
-} from '../nodebackports/index.js'
+} from '@fails-components/webtransport-node-backports'
 import { debug } from './debug.js'
 
 const {

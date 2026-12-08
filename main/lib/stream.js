@@ -2,7 +2,7 @@ import { ReadableStream, WritableStream } from './webstreams.js'
 import { logger } from './utils.js'
 import { WebTransportError } from './error.js'
 import { canByteStream } from './features.js'
-import { drainableProtocol } from './nodebackports/types.cjs'
+import { drainableProtocol } from '@fails-components/webtransport-node-backports'
 import { kSendGroupId } from './session.js'
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
@@ -26,8 +26,6 @@ export const kErrorSendStream = Symbol('kErrorReceiveStream')
  * @typedef {import('./dom').WebTransportSendGroup} WebTransportSendGroup
  *
  * @typedef {import('./session').StreamControl} StreamControl
- *
- * @typedef {import('stream/web').WritableStreamDefaultController} WritableStreamDefaultController
  */
 
 export class HttpWTStream {
@@ -157,17 +155,14 @@ export class HttpWTStream {
        */
       let readiteratorFirst
       readableopts = {
-        start: (
-          /** @type {import("stream/web").ReadableByteStreamController} */ controller
-        ) => {
+        start: (/** @type {ReadableByteStreamController} */ controller) => {
           inner.readableController = controller
           // @ts-ignore
           readiterator = strobj[Symbol.asyncIterator]()
           readiteratorFirst = readiterator.next()
         },
         pull: async (
-          // eslint-disable-next-line no-unused-vars
-          /** @type {import("stream/web").ReadableByteStreamController} */ controller
+          /** @type {ReadableByteStreamController} */ controller
         ) => {
           if (inner.readableclosed) {
             return Promise.resolve()

@@ -52,6 +52,7 @@
   "workspaces": [
     "transports/*",
     "main",
+    "nodebackports",
     "test"
   ],
   "overrides": {

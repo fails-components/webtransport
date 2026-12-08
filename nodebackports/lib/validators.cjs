@@ -1,12 +1,13 @@
+// @ts-nocheck
 /* eslint jsdoc/require-jsdoc: "error" */
 
 'use strict';
 
-/*EDIT for backport */
+/* EDIT for backport */
 
 const { primordials } = require('./primordials.cjs');
 
-/*END EDIT for backport */
+/* END EDIT for backport */
 
 const {
   ArrayIsArray,
@@ -23,7 +24,6 @@ const {
   RegExpPrototypeExec,
   String,
   StringPrototypeIncludes,
-  StringPrototypeToUpperCase,
   StringPrototypeTrim,
 } = primordials;
 
@@ -35,17 +35,17 @@ const {
     ERR_OUT_OF_RANGE: { HideStackFramesError: ERR_OUT_OF_RANGE },
     ERR_SOCKET_BAD_PORT: { HideStackFramesError: ERR_SOCKET_BAD_PORT },
     ERR_UNKNOWN_ENCODING,
-    ERR_UNKNOWN_SIGNAL: { HideStackFramesError: ERR_UNKNOWN_SIGNAL },
+    // ERR_UNKNOWN_SIGNAL: { HideStackFramesError: ERR_UNKNOWN_SIGNAL },
   },
   hideStackFrames,
-} = require(/*'internal/errors'*/ './errors.cjs');
-// const { normalizeEncoding } = require('internal/util');
+} = require(/* 'internal/errors' */ './errors.cjs');
+// Const { normalizeEncoding } = require('internal/util');
 const {
   isAsyncFunction,
   isArrayBufferView,
   isRegExp,
-} = require(/*'internal/util/types'*/ './types.cjs');
-// const { signals } = internalBinding('constants').os;
+} = require(/* 'internal/util/types' */ './types.cjs');
+// Const { signals } = internalBinding('constants').os;
 
 /**
  * @param {*} value
@@ -389,8 +389,9 @@ function validateAbortSignalArray(value, name) {
  * @param {*} signal
  * @param {string} [name='signal']
  * @returns {asserts signal is keyof signals}
- *
-const validateSignalName = hideStackFrames((signal, name = 'signal') => {
+ */
+/*
+                      const validateSignalName = hideStackFrames((signal, name = 'signal') => {
   validateString(signal, name);
 
   if (signals[signal] === undefined) {
@@ -426,8 +427,8 @@ const validateBuffer = hideStackFrames((buffer, name = 'buffer') => {
  */
 const validateEncoding = hideStackFrames((data, encoding) => {
   /* EDIT backport */
-  const normalizedEncoding = /*normalizeEncoding(*/ encoding /* );*/
-  /* EDIT backport end*/
+  const normalizedEncoding = /* normalizeEncoding( */ encoding; /* ); */
+  /* EDIT backport end */
   if (normalizedEncoding === undefined) {
     throw new ERR_UNKNOWN_ENCODING(encoding);
   }

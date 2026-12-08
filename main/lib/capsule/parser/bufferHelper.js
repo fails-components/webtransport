@@ -1,5 +1,5 @@
 // @ts-ignore
-import { primordials } from '../../nodebackports/index.js'
+import { primordials } from '@fails-components/webtransport-node-backports'
 
 const {
   // @ts-ignore

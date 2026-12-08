@@ -5,9 +5,10 @@
 // are still being developed.
 /* c8 ignore start */
 
-const { primordials }  = require('./primordials.cjs');
+const { primordials } = require('./primordials.cjs');
 
 const {
+  Error,
   PromisePrototypeThen,
   PromiseResolve,
   PromiseWithResolvers,
@@ -16,9 +17,17 @@ const {
   TypedArrayPrototypeGetByteLength,
 } = primordials;
 
+const { codes: ErrorCodes } = require('./errors.cjs');
+
 const {
   drainableProtocol,
 } = require('./types.cjs');
+
+// @ts-ignore
+const {
+  // @ts-ignore
+  ERR_INVALID_STATE,
+} = ErrorCodes;
 
 const kEmptyObject = { __proto__: null };
 
@@ -126,19 +135,19 @@ function getWriter(obj) {
   }
 
   function writeSync(chunk) {
-    return writeConvertedSync(/*toWriterUint8Array(*/chunk/*)*/);
+    return writeConvertedSync(/* toWriterUint8Array( */chunk/* ) */);
   }
 
-  function write(chunk, options /*= kEmptyObject*/) {
+  function write(chunk, options /* = kEmptyObject */) {
     // chunk = toWriterUint8Array(chunk);
-    const signal = /* getWriterSignal(*/options?.signal /*) */;
+    const signal = /* getWriterSignal( */options?.signal/* ) */;
     return writeAsync(chunk, signal);
   }
 
   async function writeAsync(chunk, signal) {
     if (errored) throw error;
     if (closed || ending || writeEnded()) {
-      throw new /*ERR_INVALID_STATE*/Error('Writer is closed');
+      throw new /* ERR_INVALID_STATE */Error('Writer is closed');
     }
     signal?.throwIfAborted();
 
@@ -148,12 +157,12 @@ function getWriter(obj) {
 
   async function writeWhenDrained(chunks, writeConverted, signal) {
     if (pendingWrite !== null) {
-      throw new /*ERR_INVALID_STATE.RangeError*/ Error(
+      throw new /* ERR_INVALID_STATE.RangeError */ Error(
         'Backpressure violation: too many pending writes. ' +
         'Await each write() call to respect backpressure.');
     }
     if (writeDesiredSize() !== 0) {
-      throw new /*ERR_INVALID_STATE*/ Error('Stream write buffer is full');
+      throw new /* ERR_INVALID_STATE */ Error('Stream write buffer is full');
     }
 
     const done = PromiseWithResolvers();
@@ -164,7 +173,7 @@ function getWriter(obj) {
         await waitForDrain(signal);
         if (errored) throw error;
         if (closed || writeEnded()) {
-          throw new /*ERR_INVALID_STATE*/ Error('Writer is closed');
+          throw new /* ERR_INVALID_STATE */ Error('Writer is closed');
         }
         signal?.throwIfAborted();
         if (writeConverted(chunks, token)) return;
@@ -196,12 +205,12 @@ function getWriter(obj) {
   }
 
   function writevSync(chunks) {
-    return writevConvertedSync(/*convertChunks(*/chunks/*)*/);
+    return writevConvertedSync(/* convertChunks( */chunks/* ) */);
   }
 
   function writev(chunks, options = kEmptyObject) {
-    chunks = /*convertChunks(*/chunks/*)*/;
-    const signal = /*getWriterSignal(options)*/ options.signal;
+    // chunks =  convertChunks( chunks ) ;
+    const signal = /* getWriterSignal(options) */ options.signal;
     return writevAsync(chunks, signal);
   }
 
@@ -237,7 +246,7 @@ function getWriter(obj) {
   }
 
   function end(options = kEmptyObject) {
-    const signal = getWriterSignal(options);
+    const signal = /* getWriterSignal(options) */ options.signal;
     return endAsync(signal);
   }
 
@@ -293,7 +302,7 @@ function getWriter(obj) {
     error = reason;
     resetStream(error);
     if (drainWakeup != null) {
-      markPromiseAsHandled(drainWakeup.promise);
+      // markPromiseAsHandled(drainWakeup.promise);
       drainWakeup.reject(error);
       drainWakeup = null;
     }

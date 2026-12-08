@@ -260,7 +260,6 @@ export class Http3WebTransportServerNative {
    * @param {string|string[]} privKey
    * @param {boolean} http2only
    * */
-  // eslint-disable-next-line no-unused-vars
   updateCert(cert, privKey, http2only) {
     if (!http2only) {
       const encoder = new TextEncoder()
