@@ -1,18 +1,14 @@
-import { supportedVersions } from '../capsule/parser/websocketcommon.js'
 import { logger } from '../utils.js'
 import { kState } from '../session.js'
 import {
   createCapsuleWebtransportSession,
-  setupBrowserParser
-} from '../capsule/index.js'
-import { BrowserParser } from '../capsule/parser/browser/browserparser.js'
-
-setupBrowserParser({ BrowserParser })
+  supportedVersions
+} from '@fails-components/webtransport-capsules'
 
 const log = logger(`webtransport:http2:browser`)
 
 /**
- * @typedef {import('../capsule/session.js').CapsParserControlable} CapsParserControlable
+ * @typedef {import('@fails-components/webtransport-capsules').CapsParserControlable} CapsParserControlable
  */
 
 export class Http2WebTransportBrowser {

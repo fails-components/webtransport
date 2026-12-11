@@ -9,6 +9,8 @@ import {
 } from '@fails-components/webtransport-node-backports'
 import { WebTransportCapsules } from './parser/webtransportcapsules.js'
 
+export { supportedVersions } from './parser/websocketcommon.js'
+
 const {
   // @ts-ignore
   BigInt,
@@ -387,3 +389,6 @@ export function createCapsuleWebtransportSession(options) {
 
   return capsuleSession
 }
+
+// temporary export
+export { readVarInt, writeVarInt, lengthVarInt } from './parser/bufferHelper.js'

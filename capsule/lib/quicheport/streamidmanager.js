@@ -18,7 +18,9 @@ const {
 } = primordials
 
 /**
- * @typedef {import('../../types.js').StreamIdClient} StreamIdClient
+ * @typedef {Object} StreamIdClient
+ * @property {() => boolean} canSendMaxStreams
+ * @property {(maxStreams: bigint, unidirectional: boolean) => void} sendMaxStreams
  */
 
 function GetMaxStreamCount() {
