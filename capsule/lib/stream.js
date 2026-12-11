@@ -1,7 +1,6 @@
 import { FlowController } from './quicheport/flowcontroller.js'
 import { WebTransportCapsules } from './parser/webtransportcapsules.js'
 import { debug } from './debug.js'
-import { WebTransportError } from '../error.js'
 
 // @ts-ignore
 import {
@@ -67,7 +66,7 @@ export const kSetStreamId = Symbol('setStreamId')
 
 /**
  * WebTransport stream events
- * @typedef {import('./session').CapsuleWebTransportSession} CapsuleWebTransportSession
+ * @typedef {import('./session.js').CapsuleWebTransportSession} CapsuleWebTransportSession
  * @typedef {import('./session.js').StreamControlable} StreamControlable
  *
  * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
@@ -439,7 +438,7 @@ export class CapsuleWebTransportStream {
           if (typeof payload !== 'undefined') {
             let payl = payload
             if (TypedArrayPrototypeGetByteLength(payl) === 0 && !cur.fin) {
-              throw new WebTransportError(
+              throw new Error(
                 'Trying to send zero length capsule without a fin'
               )
             }

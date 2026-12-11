@@ -11,7 +11,7 @@ import {
   readVarInt,
   writeVarInt,
   lengthVarInt
-} from './capsule/parser/bufferHelper.js'
+} from '@fails-components/webtransport-capsules'
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpwtsession(${pid})`)

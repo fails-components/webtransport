@@ -9,12 +9,12 @@ import {
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
   SETTINGS_WT_SET
-} from '../capsule/index.js'
+} from '@fails-components/webtransport-capsules'
 
 const log = logger(`webtransport:http2:node:client(${process?.pid})`)
 
 /**
- * @typedef {import('../capsule/session.js').CapsParserControlable} CapsParserControlable
+ * @typedef {import('@fails-components/webtransport-capsules').CapsParserControlable} CapsParserControlable
  */
 
 export class Http2WebTransportClient {

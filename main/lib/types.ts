@@ -226,11 +226,6 @@ export interface NativeClientOptions {
   protocols?: string[]
 }
 
-export interface StreamIdClient {
-  canSendMaxStreams: () => boolean
-  sendMaxStreams: (maxStreams: bigint, unidirectional: boolean) => void
-}
-
 export interface ReadBuffer {
   buffer?: Uint8Array
   readBytes?: number

@@ -13,7 +13,6 @@
   "type": "module",
   "types": "./dist/lib/index.d.ts",
   "scripts": {
-    "start": "node test/echoserver.js",
     "install": "node build.js install",
     "dobuild": "node build.js build",
     "rebuild": "node build.js rebuild",
@@ -38,7 +37,7 @@
   "dependencies": {
     "@types/debug": "^4.1.7",
     "bindings": "^1.5.0",
-    "cmake-js": "^8.0.0",
+    "cmake-js": "^9.0.0",
     "debug": "^4.3.4",
     "node-addon-api": "^7.0.0",
     "prebuild-install": "^7.1.1"
