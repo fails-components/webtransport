@@ -37,7 +37,7 @@
     "webtransport"
   ],
   "author": "Marten Richter",
-  "license": "BSD-3-Clause",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/fails-components/webtransport/issues"
   },
