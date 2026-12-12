@@ -167,7 +167,7 @@ export class Http3WebTransportClientNative {
   /**
    * @param {string} path
    */
-  openWTSession(path) {
+  async openWTSession(path) {
     if (!this.clientInt) throw new Error('clientInt not present')
     if (!this.sessionInt) throw new Error('sessionInt not present')
 
@@ -176,58 +176,53 @@ export class Http3WebTransportClientNative {
       headersReceivedResolve = resolve
     })
 
-    this.sessionInt
-      .createBidirectionalStream({
+    try {
+      const stream = this.sessionInt.createBidirectionalStream({
         body: '',
         onheaders(headers) {
           headersReceivedResolve(headers)
         }
         // webtransport: true
       })
-      /*  .then(
-        (stream) =>
-          new Promise((resolve) => setTimeout(() => resolve(stream), 100))
-      )*/
-      .then(async (stream) => {
-        const sendHeadersOpts = {
-          ':method': 'CONNECT',
-          ':scheme': 'https',
-          // this one depends on draft, draft14 says "webtransport", draft15 says "webtransport-h3"
-          ':protocol': 'webtransport',
-          ':path': path,
-          ':authority': this.hostname + ':' + this.port
-        }
-        if (this.protocols.length > 0) {
-          // @ts-ignore
-          sendHeadersOpts['wt-available-protocols'] =
-            '"' +
-            this.protocols
-              .map((el) => el.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
-              .join('","') +
-            '"'
-        }
-        if (!stream.sendHeaders(sendHeadersOpts, { webtransport: true }))
-          throw new Error('Sending headers failed')
-        const responseHeader = await headersReceivedProm
-        if (Number(responseHeader[':status']) !== 200) {
-          this.jsobj.onHttpWTSessionVisitor(undefined)
-          return // this is an error
-        }
 
-        const retObj = {
-          header: sendHeadersOpts,
-          responseHeader,
-          control: stream,
-          creator: this.sessionInt,
-          reliable: false,
-          sendBudget: this.initialStreamFlowControlWindow
-        }
-        this.jsobj.onHttpWTSessionVisitor(retObj)
-      })
-      .catch((error) => {
-        log('Error creating sessionstream')
-        throw error
-      })
+      const sendHeadersOpts = {
+        ':method': 'CONNECT',
+        ':scheme': 'https',
+        // this one depends on draft, draft14 says "webtransport", draft15 says "webtransport-h3"
+        ':protocol': 'webtransport',
+        ':path': path,
+        ':authority': this.hostname + ':' + this.port
+      }
+      if (this.protocols.length > 0) {
+        // @ts-ignore
+        sendHeadersOpts['wt-available-protocols'] =
+          '"' +
+          this.protocols
+            .map((el) => el.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+            .join('","') +
+          '"'
+      }
+      if (!stream.sendHeaders(sendHeadersOpts, { webtransport: true }))
+        throw new Error('Sending headers failed')
+      const responseHeader = await headersReceivedProm
+      if (Number(responseHeader[':status']) !== 200) {
+        this.jsobj.onHttpWTSessionVisitor(undefined)
+        return // this is an error
+      }
+
+      const retObj = {
+        header: sendHeadersOpts,
+        responseHeader,
+        control: stream,
+        creator: this.sessionInt,
+        reliable: false,
+        sendBudget: this.initialStreamFlowControlWindow
+      }
+      this.jsobj.onHttpWTSessionVisitor(retObj)
+    } catch (error) {
+      log('Error creating sessionstream')
+      throw error
+    }
   }
 
   closeClient() {}
