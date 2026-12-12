@@ -15,6 +15,8 @@ const {
   Error,
   // @ts-ignore
   NumberIsInteger,
+  // @ts-ignore
+  SymbolAsyncIterator,
 } = primordials;
 
 const { supportedVersions } = require('./parser/websocketcommon.js');
@@ -106,16 +108,17 @@ function validateNumberOrBigIntOrUndefined(value, name) {
 
 /**
  * @typedef {import('./session.js').CapsParserControlable} CapsParserControlable
+ * @typedef {import('./parser/parserbasehttp2.js').QuicStreamLike} QuicStreamLike
  */
 
 /**
  * Create a CapsuleWebtransport session from a WebSocket ws (i.e. compatible to the
- * Browser client), a Http2Stream (stream).
+ * Browser client), a Http2Stream, Socket, or QuicStream (stream).
  * @param {object} options
  * @param {WebSocket} [options.ws] WebSocket object compatible to the Browser
  *   WebSocket interface
- * @param {import('node:http2').Http2Stream|import('node:net').Socket} [options.stream] Http2Stream for
- *   the capsule stream.
+ * @param {import('node:http2').Http2Stream|import('node:net').Socket|QuicStreamLike} [options.stream]
+ *   Http2Stream, Socket, or QuicStream for the capsule stream.
  * @param {boolean} options.isclient indicates, if we are a client stream
  * @param {boolean} [options.iswebsocket] if true [default false], instead of the
  *   capsule syntax [draft-ietf-webtrans-http2-16], a syntax compatible to Websocket
@@ -188,11 +191,21 @@ function createCapsuleWebtransportSession(options) {
     }
   }
   if (typeof stream !== 'undefined') {
-    if (
-      typeof stream !== 'object' ||
-      typeof stream.write !== 'function' ||
-      typeof stream.end !== 'function'
-    ) {
+    const isDuplex =
+      typeof stream === 'object' &&
+      stream !== null &&
+      // @ts-ignore
+      typeof stream.write === 'function' &&
+      // @ts-ignore
+      typeof stream.end === 'function';
+    const isQuic =
+      typeof stream === 'object' &&
+      stream !== null &&
+      // @ts-ignore
+      typeof stream[SymbolAsyncIterator] === 'function' &&
+      // @ts-ignore
+      typeof stream.resetStream === 'function';
+    if (!isDuplex && !isQuic) {
       throw new ERR_INVALID_ARG_VALUE('options.stream', stream);
     }
   }
