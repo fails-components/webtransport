@@ -1,12 +1,20 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 try {
-  process.loadEnvFile?.('.env.local')
+  process.loadEnvFile?.(path.join(rootDir, '.env.local'))
 } catch (/** @type {any} */ err) {
   if (err?.code !== 'ENOENT') throw err
 }
 
-const nodeBin = process.env.NODE_BIN || process.execPath
+const rawNodeBin = process.env.NODE_BIN
+const nodeBin = rawNodeBin
+  ? rawNodeBin.includes('/') || rawNodeBin.includes('\\')
+    ? path.resolve(rootDir, rawNodeBin)
+    : rawNodeBin
+  : process.execPath
 const extraNodeFlags = (process.env.NODE_EXTRA_FLAGS || '')
   .split(/\s+/)
   .filter(Boolean)

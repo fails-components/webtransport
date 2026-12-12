@@ -21,11 +21,11 @@
   "types": "./dist/lib/index.types.d.ts",
   "scripts": {
     "start": "node test/echoserver.js",
-    "oldtest": "node old_test/test.js",
-    "oldtesthttp2": "node old_test/test.js http2",
-    "oldtestnative": "node old_test/test.js nodenative",
-    "oldtestnativeclient": "node old_test/test.js nodenativeclient",
-    "oldtestnativeserver": "node old_test/test.js nodenativeserver",
+    "oldtest": "node old_test/run.js",
+    "oldtesthttp2": "node old_test/run.js http2",
+    "oldtestnative": "node old_test/run.js nodenative",
+    "oldtestnativeclient": "node old_test/run.js nodenativeclient",
+    "oldtestnativeserver": "node old_test/run.js nodenativeserver",
     "lint": "eslint lib old_test"
   },
   "repository": {
