@@ -345,8 +345,6 @@ function createCapsuleWebtransportSession(options) {
     initialUnidirectionalSendStreams = BigInt(remoteUnidirectionalStreams ?? 0);
   } else throw new Error('neighter a Http2Stream or a ws object supplied');
   const capsuleSession = new CapsuleWebTransportSession({
-    ws,
-    stream,
     isclient,
     createParser: (
       /** @type {CapsuleWebTransportSession} */ nativesession,

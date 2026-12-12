@@ -39,8 +39,6 @@ const { kSetCapsules, kSetStreamId } = require('./symbols.js');
 const { debug } = require('./debug.js');
 
 /**
- * @typedef {import('http2').Http2Stream} Http2Stream
- * @typedef {import('net').Socket} Socket
  * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
  */
 
@@ -188,10 +186,6 @@ const kNilDatagramId = 0n;
 class CapsuleWebTransportSession {
   #inner = {
     __proto__: null,
-    /** @type {Http2Stream|Socket| undefined} */
-    stream: undefined,
-    /** @type {WebSocket| undefined} */
-    ws: undefined,
     /** @type {ParserBase| undefined} */
     capsParser: undefined,
     /** @type {WebTransportCapsules | undefined} */
@@ -244,7 +238,7 @@ class CapsuleWebTransportSession {
     onstream: undefined,
   };
   /**
-   * @param {{stream?: Http2Stream|Socket, ws?: WebSocket, isclient:boolean,
+   * @param {{isclient:boolean,
    * createParser: CreateParserFunction
    * sendWindowOffset: bigint,
    * receiveWindowOffset: bigint,
@@ -256,8 +250,6 @@ class CapsuleWebTransportSession {
    * initialUnidirectionalReceiveStreams: bigint}} args
    */
   constructor({
-    stream,
-    ws,
     isclient,
     createParser,
     sendWindowOffset,
@@ -270,11 +262,6 @@ class CapsuleWebTransportSession {
     initialUnidirectionalReceiveStreams,
   }) {
     const inner = this.#inner;
-    if (stream) {
-      inner.stream = stream;
-    } else if (ws) {
-      inner.ws = ws;
-    } else throw new Error('Neither stream or websocket supplied');
     inner.capsParser = createParser(this, this.#capsParserControlable);
     inner.isclient = isclient;
     inner.flowController = new FlowController({
@@ -876,17 +863,7 @@ class CapsuleWebTransportSession {
 
   #smoothedRtt() {
     const inner = this.#inner;
-    let toret;
-    if (inner.stream) {
-      // we are on node
-      // @ts-ignore
-      toret = inner.stream.session?.WTrtt || 25;
-    } else if (inner.ws) {
-      // We are at the Browser, so we use the connection rtt?
-      // @ts-ignore
-
-      toret = navigator?.connection?.rtt || 25;
-    }
+    let toret = inner.capsParser?.smoothedRtt ?? 25;
     toret = MathCeil(toret / 25) * 25; // To do be to accurate!
     return toret;
   }

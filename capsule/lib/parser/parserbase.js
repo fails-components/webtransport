@@ -85,6 +85,14 @@ class ParserBase {
   closeStream(code) {
     throw new Error('Implement closeHttp2Stream in derived Class');
   }
+
+  /**
+   * Smoothed round-trip time estimate in milliseconds.
+   * @returns {number}
+   */
+  get smoothedRtt() {
+    return 25;
+  }
 }
 
 exports.ParserBase = ParserBase;
