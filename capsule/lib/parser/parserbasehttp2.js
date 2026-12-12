@@ -54,6 +54,15 @@ class ParserBaseHttp2 extends ParserBase {
       this.capsSink?.receiveClose(this.stream.rstCode ?? 0, '');
     });
   }
+
+  /**
+   * Smoothed round-trip time estimate in milliseconds.
+   * @returns {number}
+   */
+  get smoothedRtt() {
+    // @ts-ignore
+    return this.stream.session?.WTrtt || 25;
+  }
 }
 
 exports.ParserBaseHttp2 = ParserBaseHttp2;

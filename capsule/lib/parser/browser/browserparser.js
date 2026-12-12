@@ -169,6 +169,15 @@ class BrowserParser extends ParserBase {
   initialParametersMandatory() {
     return true;
   }
+
+  /**
+   * Smoothed round-trip time estimate in milliseconds.
+   * @returns {number}
+   */
+  get smoothedRtt() {
+    // @ts-ignore
+    return navigator?.connection?.rtt || 25;
+  }
 }
 
 exports.BrowserParser = BrowserParser;
