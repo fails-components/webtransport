@@ -1751,44 +1751,6 @@ E(
 );
 E('ERR_REQUIRE_CYCLE_MODULE', '%s', Error);
 E(
-  'ERR_REQUIRE_ESM',
-  function(filename, hasEsmSyntax, parentPath = null, packageJsonPath = null) {
-    hideInternalStackFrames(this);
-    let msg = `require() of ES Module ${filename}${
-      parentPath ? ` from ${parentPath}` : ''
-    } not supported.`;
-    if (!packageJsonPath) {
-      if (StringPrototypeEndsWith(filename, '.mjs'))
-        msg +=
-          `\nInstead change the require of ${filename} to a dynamic ` +
-          'import() which is available in all CommonJS modules.';
-      return msg;
-    }
-    const path = require('path');
-    const basename =
-      parentPath && path.basename(filename) === path.basename(parentPath) ?
-        filename :
-        path.basename(filename);
-    if (hasEsmSyntax) {
-      msg +=
-        `\nInstead change the require of ${basename} in ${parentPath} to` +
-        ' a dynamic import() which is available in all CommonJS modules.';
-      return msg;
-    }
-    msg +=
-      `\n${basename} is treated as an ES module file as it is a .js ` +
-      'file whose nearest parent package.json contains "type": "module" ' +
-      'which declares all .js files in that package scope as ES modules.' +
-      `\nInstead either rename ${basename} to end in .cjs, change the requiring ` +
-      'code to use dynamic import() which is available in all CommonJS ' +
-      'modules, or change "type": "module" to "type": "commonjs" in ' +
-      `${packageJsonPath} to treat all .js files as CommonJS (using .mjs for ` +
-      'all ES modules instead).\n';
-    return msg;
-  },
-  Error,
-);
-E(
   'ERR_REQUIRE_ESM_RACE_CONDITION',
   (filename, parentFilename) => {
     let raceMessage = `Cannot require() ES Module ${filename} because it is not yet fully loaded.\n`;
