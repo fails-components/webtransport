@@ -1,14 +1,14 @@
-import { debug } from '../debug.js'
-import { PriorityScheduler } from '../quicheport/priorityscheduler.js'
-import { kSetCapsules } from '../session.js'
-import { CapsuleWebTransportStream } from '../stream.js'
-import {
+'use strict'
+const { debug } = require('../debug.js')
+const { PriorityScheduler } = require('../quicheport/priorityscheduler.js')
+const { kSetCapsules } = require('../symbols.js')
+const {
   readVarInt,
   getUint8ArraysfromBuffer,
   readUint32,
   getUint8ArrayfromBuffer
-} from './bufferHelper.js'
-import { primordials } from '@fails-components/webtransport-node-backports'
+} = require('./bufferHelper.js')
+const { primordials } = require('@fails-components/webtransport-node-backports')
 
 const {
   // @ts-ignore
@@ -29,6 +29,7 @@ const {
 
 /**
  * @typedef {import('./parserbase.js').ParserBase} ParserBase
+ * @typedef {import('../stream.js').CapsuleWebTransportStream} CapsuleWebTransportStream
  * @typedef {import('../stream.js').CapsuleStreamHandler} CapsuleStreamHandler
  * @typedef {import('../session.js').CapsuleWebTransportSession} CapsuleWebTransportSession
  * @typedef {import('../session.js').CapsParserControlable} CapsParserControlable
@@ -55,9 +56,11 @@ const {
  * @property {bigint} initialStreamReceiveWindowOffset
  * @property {boolean} streamShouldAutoTuneReceiveWindow
  * @property {bigint} streamReceiveWindowSizeLimit
+ * @property {(options: *) => import('../stream.js').CapsuleWebTransportStream} createStream
+ *  factory for CapsuleWebTransportStream, injected to avoid a require cycle
  */
 
-export class WebTransportCapsules {
+class WebTransportCapsules {
   static PADDING = 0x190b4d38
   static WT_RESET_STREAM = 0x190b4d39
   static WT_STOP_SENDING = 0x190b4d3a
@@ -92,13 +95,15 @@ export class WebTransportCapsules {
     initialStreamSendWindowOffsetUnidi,
     initialStreamReceiveWindowOffset,
     streamShouldAutoTuneReceiveWindow,
-    streamReceiveWindowSizeLimit
+    streamReceiveWindowSizeLimit,
+    createStream
   }) {
     this.session = nativesession
     nativesession[kSetCapsules](this)
     this.sessionControlable = sessionControlable
     this.capsuleParser = capsuleParser
     this.isclient = isclient
+    this.createStream = createStream
 
     /** @type {bigint} */
     this.initialStreamSendWindowOffsetUnidi = initialStreamSendWindowOffsetUnidi
@@ -652,7 +657,7 @@ export class WebTransportCapsules {
       }
     }
     const unidirectional = !!(streamid & 0x2n)
-    const stream = new CapsuleWebTransportStream({
+    const stream = this.createStream({
       streamid,
       unidirectional,
       incoming,
@@ -672,3 +677,5 @@ export class WebTransportCapsules {
     return this.registerNewStream(stream, streamid, priority, incoming)
   }
 }
+
+exports.WebTransportCapsules = WebTransportCapsules

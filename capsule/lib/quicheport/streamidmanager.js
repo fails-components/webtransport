@@ -1,6 +1,6 @@
-import { debug } from '../debug.js'
-
-import { primordials } from '@fails-components/webtransport-node-backports'
+'use strict'
+const { debug } = require('../debug.js')
+const { primordials } = require('@fails-components/webtransport-node-backports')
 
 const {
   // @ts-ignore
@@ -34,7 +34,7 @@ function GetMaxStreamCount() {
 // found in the LICENSE.chromium  file.
 // changes made after the translation are covered by the main license of this package
 
-export class StreamIdManager {
+class StreamIdManager {
   /**
    * @param {{delegate: StreamIdClient
    * unidirectional: boolean,
@@ -333,3 +333,5 @@ export class StreamIdManager {
     return this.incomingAdvertisedMaxStreams - this.incomingStreamCount
   }
 }
+
+exports.StreamIdManager = StreamIdManager

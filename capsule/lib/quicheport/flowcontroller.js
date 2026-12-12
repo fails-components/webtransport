@@ -1,4 +1,5 @@
-import { debug } from '../debug.js'
+'use strict'
+const { debug } = require('../debug.js')
 
 /**
  * @typedef {Object} FlowControlable
@@ -16,7 +17,7 @@ import { debug } from '../debug.js'
 // found in the LICENSE.chromium  file.
 // changes made after the translation are covered by the main license of this package
 
-export class FlowController {
+class FlowController {
   static kSessionFlowControlMultiplier = 1.5
 
   /**
@@ -373,3 +374,5 @@ export class FlowController {
     this.tocontrol.sendWindowUpdate(this.receiveWindowOffset)
   }
 }
+
+exports.FlowController = FlowController

@@ -1,4 +1,5 @@
-import { ParserBase } from './parserbase.js'
+'use strict'
+const { ParserBase } = require('./parserbase.js')
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
@@ -9,7 +10,7 @@ import { ParserBase } from './parserbase.js'
  * @typedef {ParserBaseInit & { stream: Http2Stream|Socket }} ParserHttp2Init
  */
 
-export class ParserBaseHttp2 extends ParserBase {
+class ParserBaseHttp2 extends ParserBase {
   /**
    * @param {ParserHttp2Init} stream
    */
@@ -55,3 +56,5 @@ export class ParserBaseHttp2 extends ParserBase {
     })
   }
 }
+
+exports.ParserBaseHttp2 = ParserBaseHttp2

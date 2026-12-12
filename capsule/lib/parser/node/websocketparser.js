@@ -1,5 +1,6 @@
-import { randomBytes } from 'node:crypto'
-import {
+'use strict'
+const { randomBytes } = require('node:crypto')
+const {
   advanceBufferToOffset,
   lengthVarInt,
   readVarInt,
@@ -16,16 +17,13 @@ import {
   readUInt16BE,
   readString,
   detachReadBuffers
-} from '../bufferHelper.js'
-import { ParserBaseHttp2 } from '../parserbasehttp2.js'
-import { debug } from '../../debug.js'
-
-import {
-  // @ts-ignore
+} = require('../bufferHelper.js')
+const { ParserBaseHttp2 } = require('../parserbasehttp2.js')
+const { debug } = require('../../debug.js')
+const {
   primordials,
-  // @ts-ignore
-  codes as ErrorCodes
-} from '@fails-components/webtransport-node-backports'
+  codes: ErrorCodes
+} = require('@fails-components/webtransport-node-backports')
 
 const {
   // @ts-ignore
@@ -82,7 +80,7 @@ function readWord(bs) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{{offset: Number, mask: Uint8Array}} ms
  */
-export function readVarIntMasked(bs, ms) {
+function readVarIntMasked(bs, ms) {
   let val = readUInt8(bs) ^ ms.mask[ms.offset % 4]
   advanceBuffer(bs)
   ms.offset++
@@ -220,7 +218,7 @@ function readMask(bs) {
   return val
 }
 
-export class WebSocketParser extends ParserBaseHttp2 {
+class WebSocketParser extends ParserBaseHttp2 {
   static WS_CONTINUE = 0x0
   static WS_TEXT = 0x1
   static WS_BINARY = 0x2
@@ -779,3 +777,6 @@ export class WebSocketParser extends ParserBaseHttp2 {
     return true
   }
 }
+
+exports.readVarIntMasked = readVarIntMasked
+exports.WebSocketParser = WebSocketParser

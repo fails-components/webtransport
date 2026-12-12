@@ -1,5 +1,7 @@
+'use strict'
+const { primordials } = require('@fails-components/webtransport-node-backports')
+
 // @ts-ignore
-import { primordials } from '@fails-components/webtransport-node-backports'
 
 const {
   // @ts-ignore
@@ -25,7 +27,7 @@ const {
  * @returns {Number}
  */
 
-export function lengthVarInt(int) {
+function lengthVarInt(int) {
   if (BigInt(int) < 64n) return 1
   if (BigInt(int) < 16384n) return 2
   if (BigInt(int) < 1073741824n) return 4
@@ -36,7 +38,7 @@ export function lengthVarInt(int) {
 /**
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  */
-export function advanceBuffer(bs) {
+function advanceBuffer(bs) {
   bs.curBufOffset++
   if (
     bs.curBufOffset === TypedArrayPrototypeGetByteLength(bs.buffer[bs.curBuf])
@@ -51,7 +53,7 @@ export function advanceBuffer(bs) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{number} offset
  */
-export function advanceBufferToOffset(bs, offset) {
+function advanceBufferToOffset(bs, offset) {
   if (bs.offset >= offset) return
   let remainConsume = offset - bs.offset
   while (remainConsume > 0) {
@@ -73,14 +75,14 @@ export function advanceBufferToOffset(bs, offset) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{number} length
  */
-export function advanceBufferBy(bs, length) {
+function advanceBufferBy(bs, length) {
   return advanceBufferToOffset(bs, bs.offset + length)
 }
 
 /**
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  */
-export function detachReadBuffers(bs) {
+function detachReadBuffers(bs) {
   while (
     bs.buffer.length > 1 &&
     TypedArrayPrototypeGetByteLength(bs.buffer[0]) < bs.offset
@@ -98,7 +100,7 @@ export function detachReadBuffers(bs) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param {number} length
  */
-export function getUint8ArraysfromBuffer(bs, length) {
+function getUint8ArraysfromBuffer(bs, length) {
   /** @type {Uint8Array[]} */
   const retArr = new Array()
   let remainLen = length
@@ -126,7 +128,7 @@ export function getUint8ArraysfromBuffer(bs, length) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param {number} length
  */
-export function getUint8ArrayfromBuffer(bs, length) {
+function getUint8ArrayfromBuffer(bs, length) {
   const chunks = getUint8ArraysfromBuffer(bs, length)
 
   if (typeof chunks === 'undefined') return undefined
@@ -146,7 +148,7 @@ export function getUint8ArrayfromBuffer(bs, length) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  */
 
-export function readUInt8(bs) {
+function readUInt8(bs) {
   return bs.buffer[bs.curBuf][bs.curBufOffset]
 }
 
@@ -154,7 +156,7 @@ export function readUInt8(bs) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @returns {number}
  */
-export function readUInt16BE(bs) {
+function readUInt16BE(bs) {
   const highByte = readUInt8(bs)
   advanceBuffer(bs)
   const lowByte = readUInt8(bs)
@@ -168,7 +170,7 @@ export function readUInt16BE(bs) {
  * @param {number} length
  * @returns {string}
  */
-export function readString(bs, length) {
+function readString(bs, length) {
   const data = getUint8ArrayfromBuffer(bs, length)
   advanceBufferBy(bs, length)
   const utf8decoder = new TextDecoder('utf-8')
@@ -179,14 +181,14 @@ export function readString(bs, length) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{Number} value
  */
-export function writeUInt8(bs, value) {
+function writeUInt8(bs, value) {
   bs.buffer[bs.curBuf][bs.curBufOffset] = value
 }
 
 /**
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  */
-export function readVarInt(bs) {
+function readVarInt(bs) {
   if (bs.offset + 1 > bs.size) return undefined
 
   let val = BigInt(readUInt8(bs))
@@ -207,7 +209,7 @@ export function readVarInt(bs) {
 /**
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  */
-export function readUint32(bs) {
+function readUint32(bs) {
   if (bs.offset + 4 > bs.size) return undefined
   let val = readUInt8(bs)
   advanceBuffer(bs)
@@ -224,7 +226,7 @@ export function readUint32(bs) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{number} value
  */
-export function writeUint16BE(bs, value) {
+function writeUint16BE(bs, value) {
   writeUInt8(bs, (value >> 8) & 0xff)
   advanceBuffer(bs)
   writeUInt8(bs, value & 0xff)
@@ -235,7 +237,7 @@ export function writeUint16BE(bs, value) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{number} value
  */
-export function writeUint32BE(bs, value) {
+function writeUint32BE(bs, value) {
   writeUInt8(bs, (value >>> 24) & 0xff)
   advanceBuffer(bs)
   writeUInt8(bs, (value >>> 16) & 0xff)
@@ -250,7 +252,7 @@ export function writeUint32BE(bs, value) {
  * @param{{offset: Number, buffer: Uint8Array[], size: Number, curBuf: Number, curBufOffset: Number}} bs
  * @param{bigint} value
  */
-export function writeBigInt64BE(bs, value) {
+function writeBigInt64BE(bs, value) {
   const val = BigInt(value)
 
   writeUInt8(bs, Number((val >> 56n) & 0xffn))
@@ -276,7 +278,7 @@ export function writeBigInt64BE(bs, value) {
  * @param{Number|bigint} int
  */
 
-export function writeVarInt(bs, int) {
+function writeVarInt(bs, int) {
   let numbytes = 8n
   let msb = 0xc0n
   const bint = BigInt(int)
@@ -297,4 +299,24 @@ export function writeVarInt(bs, int) {
     writeUInt8(bs, Number((bint >> (i * 8n)) & 0xffn))
     advanceBuffer(bs)
   }
+}
+
+module.exports = {
+  lengthVarInt,
+  advanceBuffer,
+  advanceBufferToOffset,
+  advanceBufferBy,
+  detachReadBuffers,
+  getUint8ArraysfromBuffer,
+  getUint8ArrayfromBuffer,
+  readUInt8,
+  readUInt16BE,
+  readString,
+  writeUInt8,
+  readVarInt,
+  readUint32,
+  writeUint16BE,
+  writeUint32BE,
+  writeBigInt64BE,
+  writeVarInt
 }

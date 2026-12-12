@@ -1,3 +1,5 @@
+'use strict'
+
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
 // and the javascript translation
 // Copyright (c) 2018 The Chromium Authors. All rights reserved.
@@ -389,7 +391,7 @@ class BTreeScheduler {
   }
 }
 
-export class PriorityScheduler {
+class PriorityScheduler {
   constructor() {
     //  using PerGroupScheduler = quiche:: BTreeScheduler<StreamId, SendOrder>;
     // using GroupSchedulerPair = std:: pair<const SendGroupId, PerGroupScheduler>;
@@ -602,3 +604,5 @@ export class PriorityScheduler {
     return it.perGroupScheduler
   }
 }
+
+exports.PriorityScheduler = PriorityScheduler

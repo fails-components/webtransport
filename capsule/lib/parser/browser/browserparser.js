@@ -1,20 +1,18 @@
-import { ParserBase } from '../parserbase.js'
-import {
+'use strict'
+const { ParserBase } = require('../parserbase.js')
+const {
   lengthVarInt,
   readVarInt,
   writeVarInt,
   getUint8ArraysfromBuffer,
   advanceBufferToOffset,
   detachReadBuffers
-} from '../bufferHelper.js'
-import { debug } from '../../debug.js'
-
-import {
-  // @ts-ignore
+} = require('../bufferHelper.js')
+const { debug } = require('../../debug.js')
+const {
   primordials,
-  // @ts-ignore
-  codes as ErrorCodes
-} from '@fails-components/webtransport-node-backports'
+  codes: ErrorCodes
+} = require('@fails-components/webtransport-node-backports')
 
 const {
   // @ts-ignore
@@ -39,7 +37,7 @@ const {
  * @typedef {ParserBaseInit & { ws: WebSocket }} ParserWebsocketInit
  */
 
-export class BrowserParser extends ParserBase {
+class BrowserParser extends ParserBase {
   static WS_CONTINUE = 0x0
   static WS_TEXT = 0x1
   static WS_BINARY = 0x2
@@ -169,3 +167,5 @@ export class BrowserParser extends ParserBase {
     return true
   }
 }
+
+exports.BrowserParser = BrowserParser

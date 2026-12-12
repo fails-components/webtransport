@@ -1,8 +1,11 @@
-import debugModule from 'debug'
+'use strict'
+const debugModule = require('debug')
 
-export const debug = debugModule(`capsule`)
+const debug = debugModule(`capsule`)
 /*
 let debug = require('internal/util/debuglog').debuglog('capsule', (fn) => {
   debug = fn;
 });
 */
+
+module.exports = { debug }

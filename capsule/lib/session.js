@@ -1,24 +1,26 @@
-/**
- * @typedef {import('http2').Http2Stream} Http2Stream
- * @typedef {import('net').Socket} Socket
- * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
- */
-import { WebTransportCapsules } from './parser/webtransportcapsules.js'
-import { FlowController } from './quicheport/flowcontroller.js'
-import { StreamIdManager } from './quicheport/streamidmanager.js'
-import { CapsuleWebTransportStream, kSetStreamId } from './stream.js'
-
-import {
+'use strict'
+const { WebTransportCapsules } = require('./parser/webtransportcapsules.js')
+const { FlowController } = require('./quicheport/flowcontroller.js')
+const { StreamIdManager } = require('./quicheport/streamidmanager.js')
+const { createStream } = require('./stream.js')
+const { kSetCapsules, kSetStreamId } = require('./symbols.js')
+const {
   primordials,
-  codes as ErrorCodes,
+  codes: ErrorCodes,
   validateBoolean,
   validateFunction,
   validateObject,
   validateOneOf,
   validateInteger,
   validateString
-} from '@fails-components/webtransport-node-backports'
-import { debug } from './debug.js'
+} = require('@fails-components/webtransport-node-backports')
+const { debug } = require('./debug.js')
+
+/**
+ * @typedef {import('http2').Http2Stream} Http2Stream
+ * @typedef {import('net').Socket} Socket
+ * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
+ */
 
 const {
   // @ts-ignore
@@ -51,8 +53,6 @@ const {
 const kEmptyObject = { __proto__: null }
 const kNilDatagramId = 0n
 
-export const kSetCapsules = Symbol('kSetCapsules')
-
 /**
  * This interfaces matches a subset of QuicStream properties
  * related to the WebTransport control stream
@@ -83,6 +83,7 @@ export const kSetCapsules = Symbol('kSetCapsules')
 
 /**
  * @typedef {import('./stream.js').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('./stream.js').CapsuleWebTransportStream} CapsuleWebTransportStream
  * @typedef {import('./quicheport/flowcontroller.js').FlowControlable} FlowControlable
  */
 
@@ -165,7 +166,7 @@ export const kSetCapsules = Symbol('kSetCapsules')
  * @returns {ParserBase}
  */
 
-export class CapsuleWebTransportSession {
+class CapsuleWebTransportSession {
   #inner = {
     __proto__: null,
     /** @type {Http2Stream|Socket| undefined} */
@@ -443,7 +444,7 @@ export class CapsuleWebTransportSession {
     const maxset = inner.streamIdMngrUni.isMaxStreamSet() // we block if the maxsetting did not arrive
 
     if (canopen || waitUntilAvailable || !maxset) {
-      const stream = new CapsuleWebTransportStream({
+      const stream = createStream({
         unidirectional: true,
         incoming: false,
         sessionControl: this.#streamControlable,
@@ -560,7 +561,7 @@ export class CapsuleWebTransportSession {
         'It is unsupported to create a stream for another session'
       )
     if (canopen || waitUntilAvailable || !maxset) {
-      const stream = new CapsuleWebTransportStream({
+      const stream = createStream({
         unidirectional: false,
         incoming: false,
         sessionControl: this.#streamControlable,
@@ -1032,3 +1033,5 @@ export class CapsuleWebTransportSession {
     return inner.remoteTransportParams
   }
 }
+
+exports.CapsuleWebTransportSession = CapsuleWebTransportSession
