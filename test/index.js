@@ -89,7 +89,6 @@ async function runTests(certificate, serverAddress) {
       break
     case 'http3:native':
       if (env === 'node') nodenativeClient = true
-      // eslint-disable-next-line no-unused-vars
       nodenativeServer = true
       break
   }
@@ -144,6 +143,8 @@ async function runTests(certificate, serverAddress) {
       './*.spec.js',
       '-b',
       env /* the browser */,
+      '--runner',
+      'mocha',
       ...otheropts,
       ...process.argv.slice(slice)
     ]

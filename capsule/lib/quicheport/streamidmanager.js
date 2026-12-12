@@ -1,10 +1,11 @@
-'use strict'
-const { debug } = require('../debug.js')
-const { primordials } = require('@fails-components/webtransport-node-backports')
+'use strict';
+const { primordials } = require('@fails-components/webtransport-node-backports');
 
 const {
   // @ts-ignore
   BigInt,
+  // @ts-ignore
+  Error,
   // @ts-ignore
   Number,
   // @ts-ignore
@@ -12,19 +13,21 @@ const {
   // @ts-ignore
   SetPrototypeAdd,
   // @ts-ignore
-  SetPrototypeHas,
+  SetPrototypeDelete,
   // @ts-ignore
-  SetPrototypeDelete
-} = primordials
+  SetPrototypeHas,
+} = primordials;
+
+const { debug } = require('../debug.js');
 
 /**
- * @typedef {Object} StreamIdClient
- * @property {() => boolean} canSendMaxStreams
- * @property {(maxStreams: bigint, unidirectional: boolean) => void} sendMaxStreams
+ * @typedef {object} StreamIdClient
+ * @property {() => boolean} canSendMaxStreams Whether another max streams frame may be sent.
+ * @property {(maxStreams: bigint, unidirectional: boolean) => void} sendMaxStreams Sends a max streams frame.
  */
 
 function GetMaxStreamCount() {
-  return (0xffffffffn >> 2n) + 1n
+  return (0xffffffffn >> 2n) + 1n;
 }
 
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
@@ -47,50 +50,51 @@ class StreamIdManager {
     unidirectional,
     isclient,
     maxAllowedOutgoingStreams,
-    maxAllowedIncomingStreams
+    maxAllowedIncomingStreams,
   }) {
-    this.delegate = delegate
-    this.unidirectional = unidirectional
-    this.isclient = isclient
+    this.delegate = delegate;
+    this.unidirectional = unidirectional;
+    this.isclient = isclient;
 
-    this.outgoingMaxStreams = BigInt(maxAllowedOutgoingStreams)
+    this.outgoingMaxStreams = BigInt(maxAllowedOutgoingStreams);
 
     // The ID to use for the next outgoing stream.
-    this.nextOutgoingStreamId = this.getFirstOutgoingStreamId()
+    this.nextOutgoingStreamId = this.getFirstOutgoingStreamId();
 
     // The number of outgoing streams that have ever been opened, including those
     // that have been closed. This number must never be larger than
     // outgoing_max_streams_.
-    this.outgoingStreamCount = 0n
+    this.outgoingStreamCount = 0n;
 
     // FOR INCOMING STREAMS
 
     // The actual maximum number of streams that can be opened by the peer.
-    this.incomingActualMaxStreams = BigInt(maxAllowedIncomingStreams)
+    this.incomingActualMaxStreams = BigInt(maxAllowedIncomingStreams);
     // Max incoming stream number that has been advertised to the peer and is <=
     // incoming_actual_max_streams_. It is set to incoming_actual_max_streams_
     // when a MAX_STREAMS is sent.
-    this.incomingAdvertisedMaxStreams = BigInt(maxAllowedIncomingStreams)
+    this.incomingAdvertisedMaxStreams = BigInt(maxAllowedIncomingStreams);
 
     // Initial maximum on the number of open streams allowed.
-    this.incomingInitialMaxOpenStreams = BigInt(maxAllowedIncomingStreams)
+    this.incomingInitialMaxOpenStreams = BigInt(maxAllowedIncomingStreams);
 
     // The number of streams that have been created, including open ones and
     // closed ones.
-    this.incomingStreamCount = 0n
+    this.incomingStreamCount = 0n;
 
     // Set of stream ids that are less than the largest stream id that has been
     // received, but are nonetheless available to be created.
-    this.availableStreams = new Set()
+    this.availableStreams = new Set();
 
-    this.largestPeerCreatedStreamId = BigInt(Number.MAX_SAFE_INTEGER)
+    this.largestPeerCreatedStreamId = BigInt(Number.MAX_SAFE_INTEGER);
 
     // If true, then the stream limit will never be increased.
-    this.stopIncreasingIncomingMaxStreams = false
+    this.stopIncreasingIncomingMaxStreams = false;
   }
 
   /**
    * @param {bigint} streamCount
+   * @returns {{error: string, success?: undefined}|{success: boolean, error?: undefined}}
    */
   onStreamsBlockedFrame(streamCount) {
     if (streamCount > this.incomingAdvertisedMaxStreams) {
@@ -100,12 +104,12 @@ class StreamIdManager {
           "StreamsBlockedFrame's stream count " +
           streamCount +
           ' exceeds incoming max stream ' +
-          this.incomingAdvertisedMaxStreams
-      }
+          this.incomingAdvertisedMaxStreams,
+      };
     }
     if (this.incomingAdvertisedMaxStreams === this.incomingActualMaxStreams) {
       // We have told peer about current max.
-      return { success: true }
+      return { success: true };
     }
     if (
       streamCount < this.incomingActualMaxStreams &&
@@ -113,28 +117,29 @@ class StreamIdManager {
     ) {
       // Peer thinks it's blocked on a stream count that is less than our current
       // max. Inform the peer of the correct stream count.
-      this.sendMaxStreamsFrame()
+      this.sendMaxStreamsFrame();
     }
-    return { success: true }
+    return { success: true };
   }
 
   /**
    * @param {bigint} maxOpenStreams
+   * @returns {boolean}
    */
   maybeAllowNewOutgoingStreams(maxOpenStreams) {
     if (maxOpenStreams <= this.outgoingMaxStreams) {
       // Only update the stream count if it would increase the limit.
-      return false
+      return false;
     }
 
     // This implementation only supports 32 bit Stream IDs, so limit max streams
     // if it would exceed the max 32 bits can express.
-    const maxStreamCount = GetMaxStreamCount()
+    const maxStreamCount = GetMaxStreamCount();
     if (maxOpenStreams < maxStreamCount)
-      this.outgoingMaxStreams = maxOpenStreams
-    else this.outgoingMaxStreams = maxStreamCount
+      this.outgoingMaxStreams = maxOpenStreams;
+    else this.outgoingMaxStreams = maxStreamCount;
 
-    return true
+    return true;
   }
 
   /**
@@ -146,38 +151,38 @@ class StreamIdManager {
         'non-zero incoming stream count ' +
           this.incomingStreamCount +
           +' when setting max incoming stream to ' +
-          maxOpenStreams
-      )
+          maxOpenStreams,
+      );
     if (this.incomingInitialMaxOpenStreams !== maxOpenStreams)
       debug(
         this.unidirectional ? 'unidirectional ' : 'bidirectional: ',
         'incoming stream limit changed from ',
         this.incomingInitialMaxOpenStreams,
         ' to ',
-        maxOpenStreams
-      )
-    this.incomingActualMaxStreams = maxOpenStreams
-    this.incomingAdvertisedMaxStreams = maxOpenStreams
-    this.incomingInitialMaxOpenStreams = maxOpenStreams
+        maxOpenStreams,
+      );
+    this.incomingActualMaxStreams = maxOpenStreams;
+    this.incomingAdvertisedMaxStreams = maxOpenStreams;
+    this.incomingInitialMaxOpenStreams = maxOpenStreams;
   }
 
   maybeSendMaxStreamsFrame() {
-    const divisor = 2n // may be modify
+    const divisor = 2n; // may be modify
 
     if (divisor > 0n) {
       if (
         this.incomingAdvertisedMaxStreams - this.incomingStreamCount >
         this.incomingInitialMaxOpenStreams / divisor
       ) {
-        // window too large, no advertisement
-        return
+        // Window too large, no advertisement
+        return;
       }
     }
     if (
       this.delegate.canSendMaxStreams() &&
       this.incomingAdvertisedMaxStreams < this.incomingActualMaxStreams
     ) {
-      this.sendMaxStreamsFrame()
+      this.sendMaxStreamsFrame();
     }
   }
 
@@ -187,20 +192,20 @@ class StreamIdManager {
         'this.incomingAdvertisedMaxStreams >= this.incomingActualMaxStreams' +
           this.incomingAdvertisedMaxStreams +
           'vs.' +
-          this.incomingActualMaxStreams
-      )
-    this.incomingAdvertisedMaxStreams = this.incomingActualMaxStreams
+          this.incomingActualMaxStreams,
+      );
+    this.incomingAdvertisedMaxStreams = this.incomingActualMaxStreams;
     this.delegate.sendMaxStreams(
       this.incomingAdvertisedMaxStreams,
-      this.unidirectional
-    )
+      this.unidirectional,
+    );
   }
 
   sendMaxStreamsFrameInitial() {
     this.delegate.sendMaxStreams(
       this.incomingAdvertisedMaxStreams,
-      this.unidirectional
-    )
+      this.unidirectional,
+    );
   }
 
   /**
@@ -212,19 +217,19 @@ class StreamIdManager {
       (this.isclient && !(streamId & 0x1n)) ||
       (!this.isclient && streamId & 0x1n)
     )
-      return
+      return;
 
     // If the stream is inbound, we can increase the actual stream limit and maybe
     // advertise the new limit to the peer.
     if (this.incomingActualMaxStreams === GetMaxStreamCount()) {
       // Reached the maximum stream id value that the implementation
       // supports. Nothing can be done here.
-      return
+      return;
     }
     if (!this.stopIncreasingIncomingMaxStreams) {
       // One stream closed, and another one can be opened.
-      this.incomingActualMaxStreams++
-      this.maybeSendMaxStreamsFrame()
+      this.incomingActualMaxStreams++;
+      this.maybeSendMaxStreamsFrame();
     }
   }
 
@@ -234,41 +239,42 @@ class StreamIdManager {
         'Attempt to allocate a new outgoing stream that would exceed the ' +
           'limit (' +
           +Number(this.outgoingMaxStreams) +
-          ')'
-      )
-    const id = this.nextOutgoingStreamId
-    this.nextOutgoingStreamId += 1n << 2n
-    this.outgoingStreamCount++
-    return id
+          ')',
+      );
+    const id = this.nextOutgoingStreamId;
+    this.nextOutgoingStreamId += 1n << 2n;
+    this.outgoingStreamCount++;
+    return id;
   }
 
   canOpenNextOutgoingStream() {
-    return this.outgoingStreamCount < this.outgoingMaxStreams
+    return this.outgoingStreamCount < this.outgoingMaxStreams;
   }
 
   isMaxStreamSet() {
-    return this.outgoingMaxStreams > 0n
+    return this.outgoingMaxStreams > 0n;
   }
 
   /**
    * @param {bigint} streamId
+   * @returns {true|{error: string}}
    */
   maybeIncreaseLargestPeerStreamId(streamId) {
     // |stream_id| must be an incoming stream of the right directionality.
 
     if (SetPrototypeHas(this.availableStreams, streamId)) {
-      SetPrototypeDelete(this.availableStreams, streamId)
+      SetPrototypeDelete(this.availableStreams, streamId);
       // stream_id is available.
-      return true
+      return true;
     }
 
     // Calculate increment of incoming_stream_count_ by creating stream_id.
-    const delta = 1n << 2n
+    const delta = 1n << 2n;
     const leastNewStreamId =
-      this.largestPeerCreatedStreamId === BigInt(Number.MAX_SAFE_INTEGER)
-        ? this.getFirstIncomingStreamId()
-        : this.largestPeerCreatedStreamId + delta
-    const streamCountIncrement = (streamId - leastNewStreamId) / delta + 1n
+      this.largestPeerCreatedStreamId === BigInt(Number.MAX_SAFE_INTEGER) ?
+        this.getFirstIncomingStreamId() :
+        this.largestPeerCreatedStreamId + delta;
+    const streamCountIncrement = (streamId - leastNewStreamId) / delta + 1n;
 
     if (
       this.incomingStreamCount + streamCountIncrement >
@@ -279,59 +285,60 @@ class StreamIdManager {
           streamId +
           ', reaching MAX_STREAMS limit: ' +
           this.incomingAdvertisedMaxStreams +
-          '.'
-      )
+          '.',
+      );
       return {
         error:
           'Stream id ' +
           streamId +
           ' would exceed stream count limit ' +
-          this.incomingAdvertisedMaxStreams
-      }
+          this.incomingAdvertisedMaxStreams,
+      };
     }
 
     for (let id = leastNewStreamId; id < streamId; id += delta) {
-      SetPrototypeAdd(this.availableStreams, id)
+      SetPrototypeAdd(this.availableStreams, id);
     }
-    this.incomingStreamCount += streamCountIncrement
-    this.largestPeerCreatedStreamId = streamId
-    return true
+    this.incomingStreamCount += streamCountIncrement;
+    this.largestPeerCreatedStreamId = streamId;
+    return true;
   }
 
   /**
    * @param {number} id
+   * @returns {boolean}
    */
   isAvailableStream(id) {
     if ((this.isclient && !(id & 0x1)) || (!this.isclient && id & 0x1)) {
       // Stream IDs under next_ougoing_stream_id_ are either open or previously
       // open but now closed.
-      return id >= this.nextOutgoingStreamId
+      return id >= this.nextOutgoingStreamId;
     }
     // For peer created streams, we also need to consider available streams.
     return (
       this.largestPeerCreatedStreamId === BigInt(Number.MAX_SAFE_INTEGER) ||
       id > this.largestPeerCreatedStreamId ||
       SetPrototypeHas(this.availableStreams, id)
-    )
+    );
   }
 
   getFirstOutgoingStreamId() {
-    let streamid = 0n
-    if (!this.isclient) streamid |= 0x1n
-    if (this.unidirectional) streamid |= 0x2n
-    return streamid
+    let streamid = 0n;
+    if (!this.isclient) streamid |= 0x1n;
+    if (this.unidirectional) streamid |= 0x2n;
+    return streamid;
   }
 
   getFirstIncomingStreamId() {
-    let streamid = 0n
-    if (this.isclient) streamid |= 0x1n
-    if (this.unidirectional) streamid |= 0x2n
-    return streamid
+    let streamid = 0n;
+    if (this.isclient) streamid |= 0x1n;
+    if (this.unidirectional) streamid |= 0x2n;
+    return streamid;
   }
 
   get availableIncomingStreams() {
-    return this.incomingAdvertisedMaxStreams - this.incomingStreamCount
+    return this.incomingAdvertisedMaxStreams - this.incomingStreamCount;
   }
 }
 
-exports.StreamIdManager = StreamIdManager
+exports.StreamIdManager = StreamIdManager;

@@ -1,11 +1,11 @@
-'use strict'
-const debugModule = require('debug')
+'use strict';
+const debugModule = require('debug');
 
-const debug = debugModule(`capsule`)
+const debug = debugModule(`capsule`);
 /*
 let debug = require('internal/util/debuglog').debuglog('capsule', (fn) => {
   debug = fn;
 });
 */
 
-module.exports = { debug }
+module.exports = { debug };

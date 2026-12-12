@@ -1,20 +1,12 @@
-'use strict'
-const { ParserBase } = require('../parserbase.js')
-const {
-  lengthVarInt,
-  readVarInt,
-  writeVarInt,
-  getUint8ArraysfromBuffer,
-  advanceBufferToOffset,
-  detachReadBuffers
-} = require('../bufferHelper.js')
-const { debug } = require('../../debug.js')
+'use strict';
 const {
   primordials,
-  codes: ErrorCodes
-} = require('@fails-components/webtransport-node-backports')
+  codes: ErrorCodes,
+} = require('@fails-components/webtransport-node-backports');
 
 const {
+  // @ts-ignore
+  ArrayBuffer,
   // @ts-ignore
   ArrayPrototypePush,
   // @ts-ignore
@@ -24,32 +16,42 @@ const {
   // @ts-ignore
   TypedArrayPrototypeGetByteLength,
   // @ts-ignore
-  Uint8Array
-} = primordials
+  Uint8Array,
+} = primordials;
+
+const { ParserBase } = require('../parserbase.js');
+const {
+  lengthVarInt,
+  readVarInt,
+  writeVarInt,
+  getUint8ArraysfromBuffer,
+  advanceBufferToOffset,
+  detachReadBuffers,
+} = require('../bufferHelper.js');
+const { debug } = require('../../debug.js');
 
 const {
   // @ts-ignore
-  ERR_INVALID_STATE
-} = ErrorCodes
+  ERR_INVALID_STATE,
+} = ErrorCodes;
 
 /**
- * @typedef {import('../parserbase.js').ParserBaseInit} ParserBaseInit
- * @typedef {ParserBaseInit & { ws: WebSocket }} ParserWebsocketInit
+ * @typedef {{ ws: WebSocket }} ParserWebsocketInit
  */
 
 class BrowserParser extends ParserBase {
-  static WS_CONTINUE = 0x0
-  static WS_TEXT = 0x1
-  static WS_BINARY = 0x2
-  static WS_CLOSE = 0x8
-  static WS_PING = 0x9
-  static WS_PONG = 0xa
+  static WS_CONTINUE = 0x0;
+  static WS_TEXT = 0x1;
+  static WS_BINARY = 0x2;
+  static WS_CLOSE = 0x8;
+  static WS_PING = 0x9;
+  static WS_PONG = 0xa;
   /**
    * @param {ParserWebsocketInit} opts
    */
   constructor({ ws }) {
-    super()
-    this.ws = ws
+    super();
+    this.ws = ws;
     this.bufferstate = {
       /** @type {number} */
       offset: 0,
@@ -60,23 +62,23 @@ class BrowserParser extends ParserBase {
       /** @type {number} */
       curBuf: 0,
       /** @type {number} */
-      curBufOffset: 0
-    }
-    /** @type {Number|undefined} */
-    this.rtype = undefined
+      curBufOffset: 0,
+    };
+    /** @type {number | undefined} */
+    this.rtype = undefined;
 
-    this.closesend = false
+    this.closesend = false;
 
     // @ts-ignore
     this.ws.addEventListener('message', (event) => {
       if (event.data instanceof ArrayBuffer) {
         // binary frame
-        this.parseData([new Uint8Array(event.data, 0, event.data.byteLength)])
+        this.parseData([new Uint8Array(event.data, 0, event.data.byteLength)]);
       } else {
         // text frame
-        debug('Illegal text frame', event.data)
+        debug('Illegal text frame', event.data);
       }
-    })
+    });
   }
 
   /**
@@ -84,88 +86,89 @@ class BrowserParser extends ParserBase {
    */
   parseData(data) {
     if (typeof this.capsSink === 'undefined')
-      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
-    const bufferstate = this.bufferstate
-    ArrayPrototypePush(bufferstate.buffer, ...data)
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams');
+    const bufferstate = this.bufferstate;
+    ArrayPrototypePush(bufferstate.buffer, ...data);
     bufferstate.size += ArrayPrototypeReduce(
       data,
       (/** @type {number} */ sum, /** @type {Uint8Array} */ chunk) =>
         sum + TypedArrayPrototypeGetByteLength(chunk),
-      0
-    )
+      0,
+    );
 
-    const offsetend = bufferstate.size
+    const offsetend = bufferstate.size;
 
-    const rtype = readVarInt(bufferstate)
-    if (typeof rtype === 'undefined') return
-    const type = Number(rtype)
+    const rtype = readVarInt(bufferstate);
+    if (typeof rtype === 'undefined') return;
+    const type = Number(rtype);
 
     const buffer = getUint8ArraysfromBuffer(
       bufferstate,
-      bufferstate.size - bufferstate.offset
-    )
-    this.capsSink.parseCapsule(type, buffer, true, true)
+      bufferstate.size - bufferstate.offset,
+    );
+    this.capsSink.parseCapsule(type, buffer, true, true);
 
-    advanceBufferToOffset(bufferstate, offsetend)
-    detachReadBuffers(bufferstate)
+    advanceBufferToOffset(bufferstate, offsetend);
+    detachReadBuffers(bufferstate);
   }
 
   /**
-   * @param{{type: Number, headerVints: Array<Number|bigint>, payload: Uint8Array[]|undefined, end?: () => void}} bs
+   * @param {{type: number, headerVints: Array<number|bigint>, payload: Uint8Array[]|undefined, end?: () => void}} bs
+   * @returns {boolean}
    */
   writeCapsule({ type, headerVints, payload, end }) {
-    let plength = 0
-    for (const ind in headerVints) plength += lengthVarInt(headerVints[ind])
-    plength += lengthVarInt(type)
-    const hlength = plength
+    let plength = 0;
+    for (const ind in headerVints) plength += lengthVarInt(headerVints[ind]);
+    plength += lengthVarInt(type);
+    const hlength = plength;
     if (payload)
       plength += payload.reduce(
         (val, ele) => val + TypedArrayPrototypeGetByteLength(ele),
-        0
-      )
+        0,
+      );
 
-    const cdata = new Uint8Array(plength)
+    const cdata = new Uint8Array(plength);
     const bufferstate = {
       offset: 0,
       size: cdata.length,
       buffer: [cdata],
       curBuf: 0,
-      curBufOffset: 0
-    }
-    writeVarInt(bufferstate, type)
-    for (const ind in headerVints) writeVarInt(bufferstate, headerVints[ind])
-    let curpos = hlength
+      curBufOffset: 0,
+    };
+    writeVarInt(bufferstate, type);
+    for (const ind in headerVints) writeVarInt(bufferstate, headerVints[ind]);
+    let curpos = hlength;
     if (payload)
       for (const plchunk of payload) {
         const dest = new Uint8Array(
           cdata.buffer,
           cdata.byteOffset + curpos,
-          plchunk.length
-        )
-        dest.set(plchunk)
-        curpos += plchunk.byteLength
+          plchunk.length,
+        );
+        dest.set(plchunk);
+        curpos += plchunk.byteLength;
       }
-    this.ws.send(cdata)
-    if (end) end()
+    this.ws.send(cdata);
+    if (end) end();
 
     /* const blocked = this.ws.bufferedAmount > 1024 * 256
     // do something if blocked
     if (blocked) this.blocked = true
     return blocked */
-    return false
+    return false;
   }
 
   /**
    * @param {number} code
    */
-  // eslint-disable-next-line no-unused-vars
+
   closeStream(code) {
-    this.ws.close(1000)
+    this.ws.close(1000);
   }
 
   initialParametersMandatory() {
-    return true
+    return true;
   }
 }
 
-exports.BrowserParser = BrowserParser
+exports.BrowserParser = BrowserParser;

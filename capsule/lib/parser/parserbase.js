@@ -1,5 +1,12 @@
-'use strict'
-const { WebTransportCapsules } = require('./webtransportcapsules.js')
+'use strict';
+const { primordials } = require('@fails-components/webtransport-node-backports');
+
+const {
+  // @ts-ignore
+  Error,
+} = primordials;
+
+const { WebTransportCapsules } = require('./webtransportcapsules.js');
 
 /**
  *
@@ -9,78 +16,75 @@ const { WebTransportCapsules } = require('./webtransportcapsules.js')
  * @typedef {import('./webtransportcapsules.js').CapsuleSink} CapsuleSink
  */
 
-/**
- * @typedef {{}} ParserBaseInit
- */
-
 class ParserBase {
   constructor(/* options */) {
     /** @type  {CapsuleSink|undefined}  */
-    this.capsSink = undefined
+    this.capsSink = undefined;
     /** @type {boolean} */
-    this.blocked = false
+    this.blocked = false;
   }
 
   /**
    * @param {CapsuleSink} capsuleSink
    */
   setCapsuleSink(capsuleSink) {
-    this.capsSink = capsuleSink
+    this.capsSink = capsuleSink;
   }
 
   /**
    * @abstract
    * @param {Uint8Array[]} data
    */
-  // eslint-disable-next-line no-unused-vars
+
   parseData(data) {
-    throw new Error('Implement parseData in derived Class')
+    throw new Error('Implement parseData in derived Class');
   }
 
   /**
    * @abstract
-   * @param{{type: Number, headerVints: Array<Number|bigint>, payload: Uint8Array[]|undefined, end?: () => void}} bs
+   * @param {{type: number, headerVints: Array<number|bigint>, payload: Uint8Array[]|undefined, end?: () => void}} bs
    */
-  // eslint-disable-next-line no-unused-vars
+
   writeCapsule({ type, headerVints, payload, end }) {
-    throw new Error('Implement writeCapsule in derived Class')
+    throw new Error('Implement writeCapsule in derived Class');
   }
 
   /**
    * @abstract
-   * @return{boolean}
+   * @returns {boolean}
    */
   initialParametersMandatory() {
-    throw new Error('Implement initialParametersMandatory in derived Class')
+    throw new Error('Implement initialParametersMandatory in derived Class');
   }
 
   /**
-   * @param{{code: Number, reason: string}}arg
+   * @param {{code: number, reason: string}} arg
    */
   sendClose({ code, reason }) {
-    const encoder = new TextEncoder()
-    const payload = encoder.encode('AAAA' + reason)
-    payload[0] = (code >> 24) & 0xff
-    payload[1] = (code >> 16) & 0xff
-    payload[2] = (code >> 8) & 0xff
-    payload[3] = code & 0xff
+    // eslint-disable-next-line no-undef -- TextEncoder is a runtime global
+    const encoder = new TextEncoder();
+    const payload = encoder.encode('AAAA' + reason);
+    payload[0] = (code >> 24) & 0xff;
+    payload[1] = (code >> 16) & 0xff;
+    payload[2] = (code >> 8) & 0xff;
+    payload[3] = code & 0xff;
     this.writeCapsule({
       type: WebTransportCapsules.WT_CLOSE_SESSION,
       headerVints: [],
       payload: [payload],
       end: () => {
-        this.closeStream(code)
-      }
-    })
+        this.closeStream(code);
+      },
+    });
   }
 
   /**
    * @param {number} code
    */
-  // eslint-disable-next-line no-unused-vars
+
   closeStream(code) {
-    throw new Error('Implement closeHttp2Stream in derived Class')
+    throw new Error('Implement closeHttp2Stream in derived Class');
   }
 }
 
-exports.ParserBase = ParserBase
+exports.ParserBase = ParserBase;

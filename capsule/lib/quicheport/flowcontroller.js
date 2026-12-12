@@ -1,13 +1,24 @@
-'use strict'
-const { debug } = require('../debug.js')
+'use strict';
+const { primordials } = require('@fails-components/webtransport-node-backports');
+
+const {
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  DateNow,
+  // @ts-ignore
+  Number,
+} = primordials;
+
+const { debug } = require('../debug.js');
 
 /**
- * @typedef {Object} FlowControlable
- * @property {(windowOffset: bigint) => void} sendWindowUpdate
- * @property {(windowOffSet: bigint) => void} sendBlocked
- * @property {() => boolean} connected
- * @property {(arg: { code: number, reason: string }) => void} closeConnection
- * @property {() => number} smoothedRtt
+ * @typedef {object} FlowControlable
+ * @property {(windowOffset: bigint) => void} sendWindowUpdate Sends a window update for the given offset.
+ * @property {(windowOffSet: bigint) => void} sendBlocked Signals that the peer is blocked at the given offset.
+ * @property {() => boolean} connected Whether the underlying connection is (still) established.
+ * @property {(arg: { code: number, reason: string }) => void} closeConnection Closes the connection.
+ * @property {() => number} smoothedRtt The smoothed round-trip time estimate.
  */
 
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
@@ -18,7 +29,7 @@ const { debug } = require('../debug.js')
 // changes made after the translation are covered by the main license of this package
 
 class FlowController {
-  static kSessionFlowControlMultiplier = 1.5
+  static kSessionFlowControlMultiplier = 1.5;
 
   /**
    * @param {{tocontrol: FlowControlable
@@ -35,20 +46,20 @@ class FlowController {
     receiveWindowOffset,
     receiveWindowSizeLimit,
     shouldAutoTuneReceiveWindow,
-    sessionFlowController
+    sessionFlowController,
   }) {
-    this.tocontrol = tocontrol
-    this.bytesSent = 0n
-    this.sendWindowOffset = BigInt(sendWindowOffset)
-    this.bytesConsumed = 0n
-    this.highestReceivedByteOffset = 0n
-    this.receiveWindowOffset = BigInt(receiveWindowOffset)
-    this.receiveWindowSize = BigInt(receiveWindowOffset)
-    this.receiveWindowSizeLimit = BigInt(receiveWindowSizeLimit)
-    this.autoTuneReceiveWindow = shouldAutoTuneReceiveWindow
-    this.sessionFlowController = sessionFlowController
-    this.lastBlockedSendWindowOffset = 0n
-    this.prevWindowUpdateTime = undefined
+    this.tocontrol = tocontrol;
+    this.bytesSent = 0n;
+    this.sendWindowOffset = BigInt(sendWindowOffset);
+    this.bytesConsumed = 0n;
+    this.highestReceivedByteOffset = 0n;
+    this.receiveWindowOffset = BigInt(receiveWindowOffset);
+    this.receiveWindowSize = BigInt(receiveWindowOffset);
+    this.receiveWindowSizeLimit = BigInt(receiveWindowSizeLimit);
+    this.autoTuneReceiveWindow = shouldAutoTuneReceiveWindow;
+    this.sessionFlowController = sessionFlowController;
+    this.lastBlockedSendWindowOffset = 0n;
+    this.prevWindowUpdateTime = undefined;
 
     debug(
       'Created flow controller ' +
@@ -59,22 +70,23 @@ class FlowController {
         ', max receive window limit to: ' +
         this.receiveWindowSizeLimit +
         ', setting send window offset to: ' +
-        this.sendWindowOffset
-    )
+        this.sendWindowOffset,
+    );
   }
 
   /**
-   * @param {Number} bytesConsumed
+   * @param {number} bytesConsumed
    */
   addBytesConsumed(bytesConsumed) {
-    this.bytesConsumed += BigInt(bytesConsumed)
-    debug(' consumed ' + bytesConsumed + ' bytes.')
+    this.bytesConsumed += BigInt(bytesConsumed);
+    debug(' consumed ' + bytesConsumed + ' bytes.');
 
-    this.maybeSendWindowUpdate()
+    this.maybeSendWindowUpdate();
   }
 
   /**
-   * @param {Number} increaseOffset
+   * @param {number} increaseOffset
+   * @returns {boolean}
    */
   updateHighestReceivedOffset(increaseOffset) {
     // Only update if offset has increased.
@@ -84,17 +96,17 @@ class FlowController {
 
     debug(
       ' highest byte offset increased from ' + this.highestReceivedByteOffset,
-      ' to ' + (this.highestReceivedByteOffset + BigInt(increaseOffset))
-    )
-    this.highestReceivedByteOffset += BigInt(increaseOffset)
-    return true
+      ' to ' + (this.highestReceivedByteOffset + BigInt(increaseOffset)),
+    );
+    this.highestReceivedByteOffset += BigInt(increaseOffset);
+    return true;
   }
 
   /**
    * @param {bigint} nbytesSent
    */
   addBytesSent(nbytesSent) {
-    const bytesSent = nbytesSent
+    const bytesSent = nbytesSent;
     if (this.bytesSent + bytesSent > this.sendWindowOffset) {
       debug(
         ' Trying to send an extra ' +
@@ -102,9 +114,9 @@ class FlowController {
           ' bytes, when bytes_sent = ' +
           this.bytesSent +
           ', and send_window_offset_ = ' +
-          this.sendWindowOffset
-      )
-      this.bytesSent = this.sendWindowOffset
+          this.sendWindowOffset,
+      );
+      this.bytesSent = this.sendWindowOffset;
 
       // This is an error on our side, close the connection as soon as possible.
       this.tocontrol.closeConnection({
@@ -112,12 +124,12 @@ class FlowController {
         reason:
           this.sendWindowOffset -
           (this.bytesSent + bytesSent) +
-          'bytes over send window offset'
-      })
-      return
+          'bytes over send window offset',
+      });
+      return;
     }
-    this.bytesSent += bytesSent
-    debug(' sent ' + bytesSent + ' bytes.')
+    this.bytesSent += bytesSent;
+    debug(' sent ' + bytesSent + ' bytes.');
   }
 
   flowControlViolation() {
@@ -127,11 +139,11 @@ class FlowController {
           ', receive window offset: ' +
           this.receiveWindowOffset +
           ', highest received byte offset: ' +
-          this.highestReceivedByteOffset
-      )
-      return true
+          this.highestReceivedByteOffset,
+      );
+      return true;
     }
-    return false
+    return false;
   }
 
   maybeIncreaseMaxWindowSize() {
@@ -144,37 +156,37 @@ class FlowController {
     // that it may increase window size but never decreases.
 
     // Keep track of timing between successive window updates.
-    const now = Date.now()
-    const prev = this.prevWindowUpdateTime
-    this.prevWindowUpdateTime = now
+    const now = DateNow();
+    const prev = this.prevWindowUpdateTime;
+    this.prevWindowUpdateTime = now;
     if (!prev) {
-      debug('first window update for ')
-      return
+      debug('first window update for ');
+      return;
     }
 
     if (!this.autoTuneReceiveWindow) {
-      return
+      return;
     }
 
     // TODO port need a replacement for this
     // Get outbound RTT.
-    const rtt = this.tocontrol.smoothedRtt()
+    const rtt = this.tocontrol.smoothedRtt();
     if (rtt === 0) {
-      debug('rtt zero for ')
-      return
+      debug('rtt zero for ');
+      return;
     }
 
     // Now we can compare timing of window updates with RTT.
-    const sinceLast = now - prev
-    const twoRtt = 2 * rtt
+    const sinceLast = now - prev;
+    const twoRtt = 2 * rtt;
 
     if (sinceLast >= twoRtt) {
       // If interval between window updates is sufficiently large, there
       // is no need to increase receive_window_size_.
-      return
+      return;
     }
-    const oldWindow = this.receiveWindowSize
-    this.increaseWindowSize()
+    const oldWindow = this.receiveWindowSize;
+    this.increaseWindowSize();
 
     if (this.receiveWindowSize > oldWindow) {
       debug(
@@ -184,15 +196,15 @@ class FlowController {
           ' us, and RTT is ' +
           rtt +
           'us. max wndw: ' +
-          this.receiveWindowSize
-      )
+          this.receiveWindowSize,
+      );
       if (this.sessionFlowController !== undefined) {
         this.sessionFlowController.ensureWindowAtLeast(
           BigInt(
             FlowController.kSessionFlowControlMultiplier *
-              Number(this.receiveWindowSize)
-          )
-        )
+              Number(this.receiveWindowSize),
+          ),
+        );
       }
     } else {
       // TODO(ckrasic) - add a varz to track this (?).
@@ -203,39 +215,37 @@ class FlowController {
           ' us, and RTT is ' +
           rtt +
           'us. Limit size: ' +
-          this.receiveWindowSize
-      )
+          this.receiveWindowSize,
+      );
     }
   }
 
   increaseWindowSize() {
-    this.receiveWindowSize *= 2n
+    this.receiveWindowSize *= 2n;
     this.receiveWindowSize =
-      this.receiveWindowSize > this.receiveWindowSizeLimit
-        ? this.receiveWindowSizeLimit
-        : this.receiveWindowSize
+      this.receiveWindowSize > this.receiveWindowSizeLimit ?
+        this.receiveWindowSizeLimit :
+        this.receiveWindowSize;
   }
 
   windowUpdateThreshold() {
-    return this.receiveWindowSize / 2n
+    return this.receiveWindowSize / 2n;
   }
 
   maybeSendWindowUpdate() {
     if (!this.tocontrol.connected()) {
-      return
+      return;
     }
     // Send WindowUpdate to increase receive window if
     // (receive window offset - consumed bytes) < (max window / 2).
     // This is behaviour copied from SPDY.
 
-    const availableWindow = this.receiveWindowOffset - this.bytesConsumed
-    const threshold = this.windowUpdateThreshold()
+    const availableWindow = this.receiveWindowOffset - this.bytesConsumed;
+    const threshold = this.windowUpdateThreshold();
 
-    if (!this.prevWindowUpdateTime) {
-      // Treat the initial window as if it is a window update, so if 1/2 the
-      // window is used in less than 2 RTTs, the window is increased.
-      this.prevWindowUpdateTime = Date.now()
-    }
+    // Treat the initial window as if it is a window update, so if 1/2 the
+    // window is used in less than 2 RTTs, the window is increased.
+    this.prevWindowUpdateTime ||= DateNow();
 
     if (availableWindow >= threshold) {
       debug(
@@ -243,13 +253,13 @@ class FlowController {
           ', available window: ' +
           availableWindow +
           ' >= threshold: ' +
-          threshold
-      )
-      return
+          threshold,
+      );
+      return;
     }
 
-    this.maybeIncreaseMaxWindowSize()
-    this.updateReceiveWindowOffsetAndSendWindowUpdate(availableWindow)
+    this.maybeIncreaseMaxWindowSize();
+    this.updateReceiveWindowOffsetAndSendWindowUpdate(availableWindow);
   }
 
   /**
@@ -257,7 +267,7 @@ class FlowController {
    */
   updateReceiveWindowOffsetAndSendWindowUpdate(availableWindow) {
     // Update our receive window.
-    this.receiveWindowOffset += this.receiveWindowSize - availableWindow
+    this.receiveWindowOffset += this.receiveWindowSize - availableWindow;
 
     debug(
       'Sending WindowUpdate frame for ' +
@@ -270,10 +280,10 @@ class FlowController {
         ', and receive window size: ' +
         this.receiveWindowSize +
         '. New receive window offset is: ' +
-        this.receiveWindowOffset
-    )
+        this.receiveWindowOffset,
+    );
 
-    this.sendWindowUpdate()
+    this.sendWindowUpdate();
   }
 
   maybeSendBlocked() {
@@ -281,7 +291,7 @@ class FlowController {
       this.sendWindowSize() !== 0n ||
       this.lastBlockedSendWindowOffset >= this.sendWindowOffset
     ) {
-      return
+      return;
     }
     debug(
       ' is flow control blocked. ' +
@@ -290,24 +300,25 @@ class FlowController {
         ', bytes sent: ' +
         this.bytesSent +
         ', send limit: ' +
-        this.sendWindowOffset
-    )
+        this.sendWindowOffset,
+    );
     // The entire send_window has been consumed, we are now flow control
     // blocked.
 
     // Keep track of when we last sent a BLOCKED frame so that we only send one
     // at a given send offset.
-    this.lastBlockedSendWindowOffset = this.sendWindowOffset
-    this.tocontrol.sendBlocked(this.lastBlockedSendWindowOffset)
+    this.lastBlockedSendWindowOffset = this.sendWindowOffset;
+    this.tocontrol.sendBlocked(this.lastBlockedSendWindowOffset);
   }
 
   /**
    * @param {bigint} newSendWindowOffset
+   * @returns {boolean}
    */
   updateSendWindowOffset(newSendWindowOffset) {
     // Only update if send window has increased.
     if (newSendWindowOffset <= this.sendWindowOffset) {
-      return false
+      return false;
     }
 
     debug(
@@ -317,15 +328,15 @@ class FlowController {
         ' current offset: ' +
         this.sendWindowOffset +
         ' bytes_sent: ' +
-        this.bytesSent
-    )
+        this.bytesSent,
+    );
 
     // The flow is now unblocked but could have also been unblocked
     // before.  Return true iff this update caused a change from blocked
     // to unblocked.
-    const wasPreviouslyBlocked = this.isBlocked()
-    this.sendWindowOffset = newSendWindowOffset
-    return wasPreviouslyBlocked
+    const wasPreviouslyBlocked = this.isBlocked();
+    this.sendWindowOffset = newSendWindowOffset;
+    return wasPreviouslyBlocked;
   }
 
   /**
@@ -333,46 +344,46 @@ class FlowController {
    */
   ensureWindowAtLeast(windowSize) {
     if (this.receiveWindowSizeLimit >= windowSize) {
-      return
+      return;
     }
 
-    const availableWindow = this.receiveWindowOffset - this.bytesConsumed
-    this.increaseWindowSize()
-    this.updateReceiveWindowOffsetAndSendWindowUpdate(availableWindow)
+    const availableWindow = this.receiveWindowOffset - this.bytesConsumed;
+    this.increaseWindowSize();
+    this.updateReceiveWindowOffsetAndSendWindowUpdate(availableWindow);
   }
 
   isBlocked() {
-    return this.sendWindowSize() === 0n
+    return this.sendWindowSize() === 0n;
   }
 
   sendWindowSize() {
     if (this.bytesSent > this.sendWindowOffset) {
-      return 0n
+      return 0n;
     }
-    return this.sendWindowOffset - this.bytesSent
+    return this.sendWindowOffset - this.bytesSent;
   }
 
   /**
    * @param {bigint} size
    */
   updateReceiveWindowSize(size) {
-    debug('UpdateReceiveWindowSize for ' + ': ' + size)
+    debug('UpdateReceiveWindowSize for: ' + size);
     if (this.receiveWindowSize !== this.receiveWindowOffset) {
       debug(
         'receive_window_size_:' +
           this.receiveWindowSize +
           ' != receive_window_offset:' +
-          this.receiveWindowOffset
-      )
-      return
+          this.receiveWindowOffset,
+      );
+      return;
     }
-    this.receiveWindowSize = size
-    this.receiveWindowOffset = size
+    this.receiveWindowSize = size;
+    this.receiveWindowOffset = size;
   }
 
   sendWindowUpdate() {
-    this.tocontrol.sendWindowUpdate(this.receiveWindowOffset)
+    this.tocontrol.sendWindowUpdate(this.receiveWindowOffset);
   }
 }
 
-exports.FlowController = FlowController
+exports.FlowController = FlowController;

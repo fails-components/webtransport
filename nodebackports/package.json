@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@fails-components/webtransport-node-backports",
   "version": "1.6.8",
   "description": "Backports from node.js for @fails-components/webtransport",

@@ -1,18 +1,8 @@
-'use strict'
-const { ParserBaseHttp2 } = require('../parserbasehttp2.js')
-const {
-  lengthVarInt,
-  readVarInt,
-  writeVarInt,
-  advanceBufferToOffset,
-  getUint8ArraysfromBuffer,
-  advanceBufferBy,
-  detachReadBuffers
-} = require('../bufferHelper.js')
+'use strict';
 const {
   primordials,
-  codes: ErrorCodes
-} = require('@fails-components/webtransport-node-backports')
+  codes: ErrorCodes,
+} = require('@fails-components/webtransport-node-backports');
 
 const {
   // @ts-ignore
@@ -24,13 +14,24 @@ const {
   // @ts-ignore
   TypedArrayPrototypeGetByteLength,
   // @ts-ignore
-  Uint8Array
-} = primordials
+  Uint8Array,
+} = primordials;
+
+const { ParserBaseHttp2 } = require('../parserbasehttp2.js');
+const {
+  lengthVarInt,
+  readVarInt,
+  writeVarInt,
+  advanceBufferToOffset,
+  getUint8ArraysfromBuffer,
+  advanceBufferBy,
+  detachReadBuffers,
+} = require('../bufferHelper.js');
 
 const {
   // @ts-ignore
-  ERR_INVALID_STATE
-} = ErrorCodes
+  ERR_INVALID_STATE,
+} = ErrorCodes;
 
 class Http2CapsuleParser extends ParserBaseHttp2 {
   /**
@@ -38,9 +39,9 @@ class Http2CapsuleParser extends ParserBaseHttp2 {
    */
   constructor({ stream }) {
     super({
-      stream
-    })
-    this.mode = 's' // capsule start
+      stream,
+    });
+    this.mode = 's'; // capsule start
     this.bufferstate = {
       /** @type {number} */
       offset: 0,
@@ -51,11 +52,11 @@ class Http2CapsuleParser extends ParserBaseHttp2 {
       /** @type {number} */
       curBuf: 0,
       /** @type {number} */
-      curBufOffset: 0
-    }
+      curBufOffset: 0,
+    };
     /** @type {boolean|undefined} */
-    this.rfin = undefined
-    this.remainlength = 0
+    this.rfin = undefined;
+    this.remainlength = 0;
   }
 
   /**
@@ -63,167 +64,168 @@ class Http2CapsuleParser extends ParserBaseHttp2 {
    */
   parseData(data) {
     if (typeof this.capsSink === 'undefined')
-      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
-    const bufferstate = this.bufferstate
-    ArrayPrototypePush(bufferstate.buffer, ...data)
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams');
+    const bufferstate = this.bufferstate;
+    ArrayPrototypePush(bufferstate.buffer, ...data);
     bufferstate.size += data.reduce(
       (sum, chunk) => sum + TypedArrayPrototypeGetByteLength(chunk),
-      0
-    )
+      0,
+    );
 
     while (bufferstate.size - bufferstate.offset > 0) {
       switch (this.mode) {
         case 's':
           {
-            const capsulestart = bufferstate.offset
-            const capsuleCurBuf = bufferstate.curBuf
-            const capsuleCurBufOffset = bufferstate.curBufOffset
-            const capsuleSize = bufferstate.size
-            // we are at capsule start
+            const capsulestart = bufferstate.offset;
+            const capsuleCurBuf = bufferstate.curBuf;
+            const capsuleCurBufOffset = bufferstate.curBufOffset;
+            const capsuleSize = bufferstate.size;
+            // We are at capsule start
             if (bufferstate.size < 2 + bufferstate.offset) {
-              bufferstate.offset = capsulestart
-              bufferstate.curBuf = capsuleCurBuf
-              bufferstate.curBufOffset = capsuleCurBufOffset
-              bufferstate.size = capsuleSize
-              detachReadBuffers(bufferstate)
-              return
+              bufferstate.offset = capsulestart;
+              bufferstate.curBuf = capsuleCurBuf;
+              bufferstate.curBufOffset = capsuleCurBufOffset;
+              bufferstate.size = capsuleSize;
+              detachReadBuffers(bufferstate);
+              return;
             }
-            const rtype = readVarInt(bufferstate)
+            const rtype = readVarInt(bufferstate);
             if (
               typeof rtype === 'undefined' ||
               bufferstate.size < 1 + bufferstate.offset
             ) {
-              bufferstate.offset = capsulestart
-              bufferstate.curBuf = capsuleCurBuf
-              bufferstate.curBufOffset = capsuleCurBufOffset
-              bufferstate.size = capsuleSize
-              detachReadBuffers(bufferstate)
-              return
+              bufferstate.offset = capsulestart;
+              bufferstate.curBuf = capsuleCurBuf;
+              bufferstate.curBufOffset = capsuleCurBufOffset;
+              bufferstate.size = capsuleSize;
+              detachReadBuffers(bufferstate);
+              return;
             }
-            const type = Number(rtype)
-            const rlength = readVarInt(bufferstate)
+            const type = Number(rtype);
+            const rlength = readVarInt(bufferstate);
             if (typeof rlength === 'undefined') {
-              bufferstate.offset = capsulestart
-              bufferstate.curBuf = capsuleCurBuf
-              bufferstate.curBufOffset = capsuleCurBufOffset
-              bufferstate.size = capsuleSize
-              detachReadBuffers(bufferstate)
-              return
+              bufferstate.offset = capsulestart;
+              bufferstate.curBuf = capsuleCurBuf;
+              bufferstate.curBufOffset = capsuleCurBufOffset;
+              bufferstate.size = capsuleSize;
+              detachReadBuffers(bufferstate);
+              return;
             }
-            const length = Number(rlength)
-            let checklength = length // we want to read most times the full capsule
+            const length = Number(rlength);
+            let checklength = length; // We want to read most times the full capsule
             const offsetend = MathMin(
               bufferstate.offset + length,
-              bufferstate.size
-            )
-            const offsetbegin = bufferstate.offset
+              bufferstate.size,
+            );
+            const offsetbegin = bufferstate.offset;
             if (!this.capsSink.nonfragmentedType(type)) {
-              checklength = MathMin(length, 64) // stream id + some Data
+              checklength = MathMin(length, 64); // Stream id + some Data
             }
-            if (!this.capsSink.checkLengthSanity('Capsule', checklength)) return
-            if (!this.capsSink.checkLengthSanity('Capsule', length)) return
+            if (!this.capsSink.checkLengthSanity('Capsule', checklength)) return;
+            if (!this.capsSink.checkLengthSanity('Capsule', length)) return;
 
             if (bufferstate.size < checklength + bufferstate.offset) {
-              bufferstate.offset = capsulestart
-              bufferstate.curBuf = capsuleCurBuf
-              bufferstate.curBufOffset = capsuleCurBufOffset
-              bufferstate.size = capsuleSize
-              detachReadBuffers(bufferstate)
-              return
+              bufferstate.offset = capsulestart;
+              bufferstate.curBuf = capsuleCurBuf;
+              bufferstate.curBufOffset = capsuleCurBufOffset;
+              bufferstate.size = capsuleSize;
+              detachReadBuffers(bufferstate);
+              return;
             }
-            const capsuleEnd = bufferstate.size >= length + offsetbegin
+            const capsuleEnd = bufferstate.size >= length + offsetbegin;
             const buffer = getUint8ArraysfromBuffer(
               bufferstate,
-              Math.min(bufferstate.size - bufferstate.offset, length)
-            )
+              MathMin(bufferstate.size - bufferstate.offset, length),
+            );
 
-            this.capsSink.parseCapsule(type, buffer, true, capsuleEnd)
-            this.curtype = type
+            this.capsSink.parseCapsule(type, buffer, true, capsuleEnd);
+            this.curtype = type;
 
             if (bufferstate.size < length + offsetbegin) {
-              this.remainlength = length + offsetbegin - bufferstate.size
-              this.mode = 'c'
+              this.remainlength = length + offsetbegin - bufferstate.size;
+              this.mode = 'c';
             }
-            advanceBufferToOffset(bufferstate, offsetend)
+            advanceBufferToOffset(bufferstate, offsetend);
           }
-          break
+          break;
         case 'c':
           {
             const clength = MathMin(
               bufferstate.size - bufferstate.offset,
-              this.remainlength
-            )
-            const buffer = getUint8ArraysfromBuffer(bufferstate, clength)
+              this.remainlength,
+            );
+            const buffer = getUint8ArraysfromBuffer(bufferstate, clength);
 
             this.capsSink.parseCapsule(
               this.curtype,
               buffer,
               false,
-              !!this.rfin && this.remainlength === clength
-            )
+              !!this.rfin && this.remainlength === clength,
+            );
 
-            this.remainlength = this.remainlength - clength
-            advanceBufferBy(bufferstate, clength)
+            this.remainlength = this.remainlength - clength;
+            advanceBufferBy(bufferstate, clength);
             if (this.remainlength === 0) {
-              this.mode = 's'
-              delete this.rfin
+              this.mode = 's';
+              delete this.rfin;
             }
           }
-          break
+          break;
       }
     }
-    detachReadBuffers(bufferstate)
+    detachReadBuffers(bufferstate);
   }
 
   /**
-   * @param{{type: Number, headerVints: Array<Number>, payload: Uint8Array[]|undefined, end?: () => void}} bs
+   * @param {{type: number, headerVints: Array<number>, payload: Uint8Array[]|undefined, end?: () => void}} bs
+   * @returns {boolean|undefined}
    */
   writeCapsule({ type, headerVints, payload, end }) {
-    let length = 0
-    for (const ind in headerVints) length += lengthVarInt(headerVints[ind])
-    let headlength = length
+    let length = 0;
+    for (const ind in headerVints) length += lengthVarInt(headerVints[ind]);
+    let headlength = length;
     if (payload)
       length += payload.reduce(
         (val, ele) => val + TypedArrayPrototypeGetByteLength(ele),
-        0
-      )
-    headlength += lengthVarInt(length) + lengthVarInt(type)
-    const cdata = new Uint8Array(headlength)
+        0,
+      );
+    headlength += lengthVarInt(length) + lengthVarInt(type);
+    const cdata = new Uint8Array(headlength);
     const bufferstate = {
       offset: 0,
       size: cdata.length,
       buffer: [cdata],
       curBuf: 0,
-      curBufOffset: 0
-    }
-    writeVarInt(bufferstate, type)
-    writeVarInt(bufferstate, length)
-    for (const ind in headerVints) writeVarInt(bufferstate, headerVints[ind])
-    if (!this.stream) return
-    // note it might be illegal to split the write
+      curBufOffset: 0,
+    };
+    writeVarInt(bufferstate, type);
+    writeVarInt(bufferstate, length);
+    for (const ind in headerVints) writeVarInt(bufferstate, headerVints[ind]);
+    if (!this.stream) return;
+    // Note it might be illegal to split the write
     if (!end) {
-      let blocked = !this.stream.write(cdata)
+      let blocked = !this.stream.write(cdata);
       if (payload)
         for (const plchunk of payload) {
-          blocked = !this.stream.write(plchunk) || blocked
+          blocked = !this.stream.write(plchunk) || blocked;
         }
-      // do something if blocked
-      if (blocked) this.blocked = true
-      return blocked
-    } else {
-      if (!payload) this.stream.end(cdata, end)
-      else {
-        this.stream.write(cdata)
-        for (let i = 0; i < payload.length; i++) {
-          const plchunk = payload[i]
-          if (i !== payload.length - 1) {
-            this.stream.write(plchunk)
-          } else {
-            this.stream.end(plchunk, end)
-          }
+      // Do something if blocked
+      if (blocked) this.blocked = true;
+      return blocked;
+    }
+    if (!payload) this.stream.end(cdata, end);
+    else {
+      this.stream.write(cdata);
+      for (let i = 0; i < payload.length; i++) {
+        const plchunk = payload[i];
+        if (i !== payload.length - 1) {
+          this.stream.write(plchunk);
+        } else {
+          this.stream.end(plchunk, end);
         }
       }
     }
+
   }
 
   /**
@@ -231,13 +233,13 @@ class Http2CapsuleParser extends ParserBaseHttp2 {
    */
   closeStream(code) {
     // @ts-ignore
-    if (this.stream.close) this.stream.close(code)
-    this.stream.destroy()
+    if (this.stream.close) this.stream.close(code);
+    this.stream.destroy();
   }
 
   initialParametersMandatory() {
-    return false
+    return false;
   }
 }
 
-exports.Http2CapsuleParser = Http2CapsuleParser
+exports.Http2CapsuleParser = Http2CapsuleParser;
