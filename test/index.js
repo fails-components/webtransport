@@ -1,9 +1,16 @@
 import { execa } from 'execa'
 
-/**
- * Run server as separate process so we can kill it without
- * getting stuck waiting for the custom event loop to end.
- */
+try {
+  process.loadEnvFile?.('.env.local')
+} catch (/** @type {any} */ err) {
+  if (err?.code !== 'ENOENT') throw err
+}
+
+const nodeBin = process.env.NODE_BIN || process.execPath
+const extraNodeFlags = (process.env.NODE_EXTRA_FLAGS || '')
+  .split(/\s+/)
+  .filter(Boolean)
+
 async function startServer() {
   let nodenativeServer = false
   let http2 = false

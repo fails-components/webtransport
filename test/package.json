@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@fails-components/webtransport-tests",
   "version": "1.6.8",
   "description": "An automated test for the webtransport component",
