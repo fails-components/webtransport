@@ -5,17 +5,17 @@
   "exports": {
     ".": {
       "browser": {
-        "types": "./dist/lib/index.browser.d.ts",
+        "types": "./dist/lib/index.d.ts",
         "import": "./lib/index.browser.js",
         "require": "./lib/index.browser.js"
       },
       "node": {
-        "types": "./dist/lib/index.node.d.ts",
+        "types": "./dist/lib/index.d.ts",
         "import": "./lib/index.node.js",
         "require": "./lib/index.node.js"
       },
       "default": {
-        "types": "./dist/lib/index.types.d.ts",
+        "types": "./dist/lib/index.d.ts",
         "import": "./lib/index.types.js",
         "require": "./lib/index.types.js"
       }
@@ -25,7 +25,7 @@
     "node": ">=22"
   },
   "type": "commonjs",
-  "types": "./dist/lib/index.types.d.ts",
+  "types": "./dist/lib/index.d.ts",
   "scripts": {
     "lint": "eslint lib"
   },
