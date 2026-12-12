@@ -1,14 +1,5 @@
-'use strict'
-const { debug } = require('../debug.js')
-const { PriorityScheduler } = require('../quicheport/priorityscheduler.js')
-const { kSetCapsules } = require('../symbols.js')
-const {
-  readVarInt,
-  getUint8ArraysfromBuffer,
-  readUint32,
-  getUint8ArrayfromBuffer
-} = require('./bufferHelper.js')
-const { primordials } = require('@fails-components/webtransport-node-backports')
+'use strict';
+const { primordials } = require('@fails-components/webtransport-node-backports');
 
 const {
   // @ts-ignore
@@ -16,16 +7,26 @@ const {
   // @ts-ignore
   Number,
   // @ts-ignore
-  PromisePrototypeCatch,
-  // @ts-ignore
   PromisePrototypeThen,
+  // @ts-ignore
+  PromiseResolve,
   // @ts-ignore
   SafeMap,
   // @ts-ignore
   TypedArrayPrototypeGetByteLength,
   // @ts-ignore
-  Uint8Array
-} = primordials
+  Uint8Array,
+} = primordials;
+
+const { debug } = require('../debug.js');
+const { PriorityScheduler } = require('../quicheport/priorityscheduler.js');
+const { kSetCapsules } = require('../symbols.js');
+const {
+  readVarInt,
+  getUint8ArraysfromBuffer,
+  readUint32,
+  getUint8ArrayfromBuffer,
+} = require('./bufferHelper.js');
 
 /**
  * @typedef {import('./parserbase.js').ParserBase} ParserBase
@@ -36,52 +37,60 @@ const {
  */
 
 /**
- * @typedef {Object} CapsuleSink
- * @property {(type: number, buffer: Uint8Array[]|undefined, startcapsule: boolean, endcapsule: boolean) => void} parseCapsule
- * @property {(type: number) => boolean} nonfragmentedType
- * @property {(name: string, length: number|undefined) => boolean} checkLengthSanity
- * @property {(code: number, reason: string) => void} receiveClose
- * @property {() => void} drainWrites
- *
+ * @callback CapsuleParseFn
+ * @param {number} type
+ * @param {Uint8Array[]|undefined} buffer
+ * @param {boolean} startcapsule
+ * @param {boolean} endcapsule
+ * @returns {void}
  */
 
 /**
- * @typedef {Object} WebTransportCapsulesInit
- * @property {boolean} isclient
- * @property {CapsuleWebTransportSession} nativesession
- * @property {CapsParserControlable} sessionControlable
- * @property {ParserBase} capsuleParser
- * @property {bigint} initialStreamSendWindowOffsetBidi
- * @property {bigint} initialStreamSendWindowOffsetUnidi
- * @property {bigint} initialStreamReceiveWindowOffset
- * @property {boolean} streamShouldAutoTuneReceiveWindow
- * @property {bigint} streamReceiveWindowSizeLimit
+ * @typedef {object} CapsuleSink
+ * @property {CapsuleParseFn} parseCapsule Handles a parsed capsule.
+ * @property {(type: number) => boolean} nonfragmentedType Returns true if the capsule type is delivered unfragmented.
+ * @property {(name: string, length: number|undefined) => boolean} checkLengthSanity Validates a capsule length.
+ * @property {(code: number, reason: string) => void} receiveClose Handles an incoming session close capsule.
+ * @property {() => void} drainWrites Flushes pending writes.
+ */
+
+/**
+ * @typedef {object} WebTransportCapsulesInit
+ * @property {boolean} isclient Whether this endpoint is the client.
+ * @property {CapsuleWebTransportSession} nativesession The native webtransport session.
+ * @property {CapsParserControlable} sessionControlable Controls the underlying capsule stream.
+ * @property {ParserBase} capsuleParser The capsule parser used to read and write capsules.
+ * @property {bigint} initialStreamSendWindowOffsetBidi Initial send window for bidirectional streams.
+ * @property {bigint} initialStreamSendWindowOffsetUnidi Initial send window for unidirectional streams.
+ * @property {bigint} initialStreamReceiveWindowOffset Initial receive window for streams.
+ * @property {boolean} streamShouldAutoTuneReceiveWindow Whether stream receive windows are auto tuned.
+ * @property {bigint} streamReceiveWindowSizeLimit Maximum stream receive window size.
  * @property {(options: *) => import('../stream.js').CapsuleWebTransportStream} createStream
- *  factory for CapsuleWebTransportStream, injected to avoid a require cycle
+ *   factory for CapsuleWebTransportStream, injected to avoid a require cycle
  */
 
 class WebTransportCapsules {
-  static PADDING = 0x190b4d38
-  static WT_RESET_STREAM = 0x190b4d39
-  static WT_STOP_SENDING = 0x190b4d3a
-  static WT_STREAM_WOFIN = 0x190b4d3b
-  static WT_STREAM_WFIN = 0x190b4d3c
-  static WT_MAX_DATA = 0x190b4d3d
-  static WT_MAX_STREAM_DATA = 0x190b4d3e
-  static WT_MAX_STREAMS_BIDI = 0x190b4d3f
-  static WT_MAX_STREAMS_UNIDI = 0x190b4d40
-  static WT_DATA_BLOCKED = 0x190b4d41
-  static WT_STREAM_DATA_BLOCKED = 0x190b4d42
-  static WT_STREAMS_BLOCKED_UNIDI = 0x190b4d43
-  static WT_STREAMS_BLOCKED_BIDI = 0x190b4d44
-  static WT_CLOSE_SESSION = 0x2843
-  static WT_DRAIN_SESSION = 0x78ae
-  static DATAGRAM = 0x00
+  static PADDING = 0x190b4d38;
+  static WT_RESET_STREAM = 0x190b4d39;
+  static WT_STOP_SENDING = 0x190b4d3a;
+  static WT_STREAM_WOFIN = 0x190b4d3b;
+  static WT_STREAM_WFIN = 0x190b4d3c;
+  static WT_MAX_DATA = 0x190b4d3d;
+  static WT_MAX_STREAM_DATA = 0x190b4d3e;
+  static WT_MAX_STREAMS_BIDI = 0x190b4d3f;
+  static WT_MAX_STREAMS_UNIDI = 0x190b4d40;
+  static WT_DATA_BLOCKED = 0x190b4d41;
+  static WT_STREAM_DATA_BLOCKED = 0x190b4d42;
+  static WT_STREAMS_BLOCKED_UNIDI = 0x190b4d43;
+  static WT_STREAMS_BLOCKED_BIDI = 0x190b4d44;
+  static WT_CLOSE_SESSION = 0x2843;
+  static WT_DRAIN_SESSION = 0x78ae;
+  static DATAGRAM = 0x00;
 
   #inner = {
     /** @type {CapsuleSink|undefined} */
-    capsuleSink: undefined
-  }
+    capsuleSink: undefined,
+  };
 
   /**
    * @param {WebTransportCapsulesInit} arg
@@ -96,30 +105,30 @@ class WebTransportCapsules {
     initialStreamReceiveWindowOffset,
     streamShouldAutoTuneReceiveWindow,
     streamReceiveWindowSizeLimit,
-    createStream
+    createStream,
   }) {
-    this.session = nativesession
-    nativesession[kSetCapsules](this)
-    this.sessionControlable = sessionControlable
-    this.capsuleParser = capsuleParser
-    this.isclient = isclient
-    this.createStream = createStream
+    this.session = nativesession;
+    nativesession[kSetCapsules](this);
+    this.sessionControlable = sessionControlable;
+    this.capsuleParser = capsuleParser;
+    this.isclient = isclient;
+    this.createStream = createStream;
 
     /** @type {bigint} */
-    this.initialStreamSendWindowOffsetUnidi = initialStreamSendWindowOffsetUnidi
+    this.initialStreamSendWindowOffsetUnidi = initialStreamSendWindowOffsetUnidi;
     /** @type {bigint} */
-    this.initialStreamSendWindowOffsetBidi = initialStreamSendWindowOffsetBidi
+    this.initialStreamSendWindowOffsetBidi = initialStreamSendWindowOffsetBidi;
     /** @type {bigint} */
-    this.initialStreamReceiveWindowOffset = initialStreamReceiveWindowOffset
+    this.initialStreamReceiveWindowOffset = initialStreamReceiveWindowOffset;
     /** @type {boolean} */
-    this.streamShouldAutoTuneReceiveWindow = streamShouldAutoTuneReceiveWindow
+    this.streamShouldAutoTuneReceiveWindow = streamShouldAutoTuneReceiveWindow;
     /** @type {bigint} */
-    this.streamReceiveWindowSizeLimit = streamReceiveWindowSizeLimit
+    this.streamReceiveWindowSizeLimit = streamReceiveWindowSizeLimit;
 
     /** @type {Map<bigint,CapsuleStreamHandler>} */
-    this.wtstreams = new SafeMap()
+    this.wtstreams = new SafeMap();
 
-    this.scheduler = new PriorityScheduler()
+    this.scheduler = new PriorityScheduler();
   }
 
   /**
@@ -127,13 +136,14 @@ class WebTransportCapsules {
    * @param {bigint} streamid
    * @param {{sendOrder: number,sendGroupId: bigint}} priority
    * @param {boolean} incoming
+   * @returns {CapsuleStreamHandler|undefined}
    */
   registerNewStream(stream, streamid, priority, incoming) {
-    this.scheduler.Register(streamid, priority)
-    this.sessionControlable.receiveNewStream(stream)
-    const parsertarget = this.wtstreams.get(streamid)
-    if (incoming) parsertarget?.receiveSessionId(null)
-    return parsertarget
+    this.scheduler.Register(streamid, priority);
+    this.sessionControlable.receiveNewStream(stream);
+    const parsertarget = this.wtstreams.get(streamid);
+    if (incoming) parsertarget?.receiveSessionId(null);
+    return parsertarget;
   }
 
   /**
@@ -141,39 +151,41 @@ class WebTransportCapsules {
    * @param {CapsuleStreamHandler} parserTarget
    */
   setParserTarget(streamid, parserTarget) {
-    this.wtstreams.set(streamid, parserTarget)
+    this.wtstreams.set(streamid, parserTarget);
   }
 
   scheduleDrainWrites() {
-    if (this._scheduledDrainWriteCall) return
-    const prom = Promise.resolve()
-    this._scheduledDrainWriteCall = prom
-    PromisePrototypeCatch(
-      PromisePrototypeThen(prom, () => {
-        delete this._scheduledDrainWriteCall
-        this.drainWrites()
-      }),
-      (/** @type {Error} */ error) => debug('Error in drainWrites', error)
-    )
+    if (this._scheduledDrainWriteCall) return;
+    const prom = PromiseResolve();
+    this._scheduledDrainWriteCall = prom;
+    PromisePrototypeThen(
+      prom,
+      () => {
+        delete this._scheduledDrainWriteCall;
+        this.drainWrites();
+      },
+      (/** @type {Error} */ error) => debug('Error in drainWrites', error),
+    );
   }
 
   drainWrites() {
-    if (!this.sessionControlable.blocked) this.sessionControlable.drainWrites()
+    if (!this.sessionControlable.blocked) this.sessionControlable.drainWrites();
     while (!this.sessionControlable.blocked) {
-      const frontId = this.scheduler.PopFront()
-      if (typeof frontId === 'undefined') break
-      const stream = this.wtstreams.get(frontId)
-      if (!stream) break
-      stream.drainWrites()
+      const frontId = this.scheduler.PopFront();
+      if (typeof frontId === 'undefined') break;
+      const stream = this.wtstreams.get(frontId);
+      if (!stream) break;
+      stream.drainWrites();
     }
   }
 
   /**
    *
    * @param {bigint} streamid
+   * @returns {boolean}
    */
   shouldYieldStream(streamid) {
-    return this.scheduler.ShouldYield(streamid)
+    return this.scheduler.ShouldYield(streamid);
   }
 
   /**
@@ -181,7 +193,7 @@ class WebTransportCapsules {
    * @param {bigint} streamid
    */
   scheduleDrainWriteStream(streamid) {
-    this.scheduler.Schedule(streamid)
+    this.scheduler.Schedule(streamid);
   }
 
   /**
@@ -189,8 +201,8 @@ class WebTransportCapsules {
    * @param {bigint} streamid
    */
   removeStream(streamid) {
-    this.scheduler.Unregister(streamid)
-    this.wtstreams.delete(streamid)
+    this.scheduler.Unregister(streamid);
+    this.wtstreams.delete(streamid);
   }
 
   /**
@@ -199,8 +211,8 @@ class WebTransportCapsules {
    * @param {{sendOrder: number, sendGroupId: bigint}} arg2
    */
   streamUpdateSendOrderAndGroup(streamid, { sendOrder, sendGroupId }) {
-    this.scheduler.UpdateSendGroup(streamid, sendGroupId)
-    this.scheduler.UpdateSendOrder(streamid, sendOrder)
+    this.scheduler.UpdateSendGroup(streamid, sendGroupId);
+    this.scheduler.UpdateSendOrder(streamid, sendOrder);
   }
 
   /**
@@ -211,17 +223,17 @@ class WebTransportCapsules {
       typeof val !== 'undefined' &&
       this.sessionControlable.flowController.updateSendWindowOffset(val)
     ) {
-      let pending = false
+      let pending = false;
       this.wtstreams.forEach(
         (
           /** @type {CapsuleStreamHandler} */ stream,
-          /** @type {bigint} */ streamid
+          /** @type {bigint} */ streamid,
         ) => {
-          pending = true
-          this.scheduleDrainWriteStream(streamid)
-        }
-      )
-      if (pending) this.drainWrites()
+          pending = true;
+          this.scheduleDrainWriteStream(streamid);
+        },
+      );
+      if (pending) this.drainWrites();
     }
   }
 
@@ -230,11 +242,11 @@ class WebTransportCapsules {
    * @param {bigint} offset
    */
   #onMaxStreamData(streamid, offset) {
-    const object = this.wtstreams.get(streamid)
+    const object = this.wtstreams.get(streamid);
     if (object && typeof offset !== 'undefined') {
       if (object.updateSendWindowOffset(offset)) {
-        this.scheduleDrainWriteStream(streamid)
-        this.drainWrites()
+        this.scheduleDrainWriteStream(streamid);
+        this.drainWrites();
       }
     }
   }
@@ -243,29 +255,29 @@ class WebTransportCapsules {
    * @param {bigint|undefined} maxOpenStreams
    */
   #onMaxStreamUniDi(maxOpenStreams) {
-    if (typeof maxOpenStreams === 'undefined') return
+    if (typeof maxOpenStreams === 'undefined') return;
     this.sessionControlable.streamIdMngrUni.maybeAllowNewOutgoingStreams(
-      maxOpenStreams
-    )
-    this.sessionControlable.trySendingUnidirectionalStreams()
+      maxOpenStreams,
+    );
+    this.sessionControlable.trySendingUnidirectionalStreams();
   }
 
   /**
    * @param {bigint|undefined} maxOpenStreams
    */
   #onMaxStreamBiDi(maxOpenStreams) {
-    if (typeof maxOpenStreams === 'undefined') return
+    if (typeof maxOpenStreams === 'undefined') return;
     this.sessionControlable.streamIdMngrBi.maybeAllowNewOutgoingStreams(
-      maxOpenStreams
-    )
-    this.sessionControlable.trySendingBidirectionalStreams()
+      maxOpenStreams,
+    );
+    this.sessionControlable.trySendingBidirectionalStreams();
   }
 
   /**
    * @param {bigint|undefined} val
    */
   #onDataBlocked(val) {
-    debug('Session received blocked frame ' + val)
+    debug('Session received blocked frame ' + val);
     // this.session.flowController.reportBlocked(val)
   }
 
@@ -274,8 +286,8 @@ class WebTransportCapsules {
    * @param {bigint} offset
    */
   #onStreamDataBlocked(streamid, offset) {
-    debug('Stream ' + streamid + ' received blocked frame ' + offset)
-    // const object = this.wtstreams.get(streamid)
+    debug('Stream ' + streamid + ' received blocked frame ' + offset);
+    // Const object = this.wtstreams.get(streamid)
     // if (object && offset) object.flowController.reportBlocked(offset)
   }
 
@@ -283,14 +295,14 @@ class WebTransportCapsules {
    * @param {bigint|undefined} maxstreams
    */
   #onStreamsBlockedBidi(maxstreams) {
-    if (typeof maxstreams === 'undefined') return
+    if (typeof maxstreams === 'undefined') return;
     const ret =
-      this.sessionControlable.streamIdMngrBi.onStreamsBlockedFrame(maxstreams)
+      this.sessionControlable.streamIdMngrBi.onStreamsBlockedFrame(maxstreams);
     if (ret.error) {
       this.sessionControlable.closeConnection({
         code: 105, // QUIC_STREAMS_BLOCKED_DATA , // probably the right one...
-        reason: ret.error
-      })
+        reason: ret.error,
+      });
     }
   }
 
@@ -298,14 +310,14 @@ class WebTransportCapsules {
    * @param {bigint|undefined} maxstreams
    */
   #onStreamsBlockedUnidi(maxstreams) {
-    if (typeof maxstreams === 'undefined') return
+    if (typeof maxstreams === 'undefined') return;
     const ret =
-      this.sessionControlable.streamIdMngrUni.onStreamsBlockedFrame(maxstreams)
+      this.sessionControlable.streamIdMngrUni.onStreamsBlockedFrame(maxstreams);
     if (ret.error) {
       this.sessionControlable.closeConnection({
         code: 105, // QUIC_STREAMS_BLOCKED_DATA , // probably the right one...
-        reason: ret.error
-      })
+        reason: ret.error,
+      });
     }
   }
 
@@ -315,23 +327,23 @@ class WebTransportCapsules {
   #onCloseWebTransportSession({ code, reason }) {
     this.sessionControlable.receiveClose({
       code,
-      reason
-    })
-    this.capsuleParser.closeStream(code) // is this necessary
+      reason,
+    });
+    this.capsuleParser.closeStream(code); // is this necessary
   }
 
   #onDrain() {
-    this.sessionControlable.receivedGoaway()
+    this.sessionControlable.receivedGoaway();
   }
 
   get capsuleSink() {
-    const inner = this.#inner
-    if (inner.capsuleSink) return inner.capsuleSink
+    const inner = this.#inner;
+    if (inner.capsuleSink) return inner.capsuleSink;
 
-    const caps = this
+    const caps = this;
 
     /** @type {bigint|undefined} */
-    let cstreamid
+    let cstreamid;
 
     /**
      * @param {number} type
@@ -339,31 +351,31 @@ class WebTransportCapsules {
      * @param {boolean} startcapsule the start of wbufferstate is the start of the capsule
      * @param {boolean} endcapsule if not true, more calls will complete the capsule
      */
-    const parseCapsule = function (type, buffer, startcapsule, endcapsule) {
-      let streamid
+    function parseCapsule(type, buffer, startcapsule, endcapsule) {
+      let streamid;
       const nsize =
-        typeof buffer !== 'undefined'
-          ? ArrayPrototypeReduce(
-              buffer,
-              (/** @type {number} */ length, /** @type {Uint8Array} */ val) =>
-                length + TypedArrayPrototypeGetByteLength(val),
-              0
-            )
-          : 0
+        typeof buffer !== 'undefined' ?
+          ArrayPrototypeReduce(
+            buffer,
+            (/** @type {number} */ length, /** @type {Uint8Array} */ val) =>
+              length + TypedArrayPrototypeGetByteLength(val),
+            0,
+          ) :
+          0;
       const wbufferstate =
-        typeof buffer !== 'undefined'
-          ? {
-              buffer,
-              size: nsize,
-              offset: 0,
-              curBuf: 0,
-              curBufOffset: 0
-            }
-          : undefined
+        typeof buffer !== 'undefined' ?
+          {
+            buffer,
+            size: nsize,
+            offset: 0,
+            curBuf: 0,
+            curBufOffset: 0,
+          } :
+          undefined;
       switch (type) {
         case WebTransportCapsules.PADDING:
-          // only padding do nothing
-          break
+          // Only padding do nothing
+          break;
         case WebTransportCapsules.WT_RESET_STREAM:
         case WebTransportCapsules.WT_STOP_SENDING:
           {
@@ -372,78 +384,78 @@ class WebTransportCapsules {
               !startcapsule ||
               typeof wbufferstate === 'undefined'
             )
-              return
-            const streamid = readVarInt(wbufferstate)
+              return;
+            const streamid = readVarInt(wbufferstate);
             if (typeof streamid !== 'undefined') {
-              const stream = caps.wtstreams.get(streamid)
-              const code = readVarInt(wbufferstate)
+              const stream = caps.wtstreams.get(streamid);
+              const code = readVarInt(wbufferstate);
               const reliableSize =
-                type === WebTransportCapsules.WT_RESET_STREAM
-                  ? readVarInt(wbufferstate)
-                  : undefined
+                type === WebTransportCapsules.WT_RESET_STREAM ?
+                  readVarInt(wbufferstate) :
+                  undefined;
               if (stream && typeof code !== 'undefined') {
                 stream.onStreamSignal(
-                  type === WebTransportCapsules.WT_RESET_STREAM
-                    ? 'resetStream'
-                    : 'stopSending',
+                  type === WebTransportCapsules.WT_RESET_STREAM ?
+                    'resetStream' :
+                    'stopSending',
                   Number(code),
-                  reliableSize
-                )
+                  reliableSize,
+                );
               }
             }
           }
-          break
+          break;
         case WebTransportCapsules.WT_STREAM_WOFIN:
         case WebTransportCapsules.WT_STREAM_WFIN:
-          if (typeof wbufferstate === 'undefined') return
+          if (typeof wbufferstate === 'undefined') return;
           if (startcapsule) {
-            streamid = readVarInt(wbufferstate)
-            cstreamid = streamid
+            streamid = readVarInt(wbufferstate);
+            cstreamid = streamid;
           } else {
-            streamid = cstreamid
+            streamid = cstreamid;
           }
           if (typeof streamid !== 'undefined') {
-            let object = caps.wtstreams.get(streamid)
+            let object = caps.wtstreams.get(streamid);
             if (!object) {
               object = caps.#newStream(streamid, {
                 sendOrder: 0,
-                sendGroupId: 0n
-              })
-              if (!object) return // stream broken
+                sendGroupId: 0n,
+              });
+              if (!object) return; // stream broken
             }
             // TODO submit data
             if (wbufferstate.size - wbufferstate.offset >= 0) {
               const fin =
                 endcapsule /* The WS packet might be broken into pieces */ &&
-                type === WebTransportCapsules.WT_STREAM_WFIN
+                type === WebTransportCapsules.WT_STREAM_WFIN;
               /*  would mean: wbufferstate.size >= length + offsetbegin */
               if (fin || wbufferstate.size - wbufferstate.offset > 0)
                 object.recvData({
                   data:
-                    wbufferstate.size - wbufferstate.offset > 0
-                      ? getUint8ArraysfromBuffer(
-                          wbufferstate,
-                          wbufferstate.size - wbufferstate.offset
-                        )
-                      : undefined,
-                  fin
-                })
-              if (fin) object.onFin()
+                    wbufferstate.size - wbufferstate.offset > 0 ?
+                      getUint8ArraysfromBuffer(
+                        wbufferstate,
+                        wbufferstate.size - wbufferstate.offset,
+                      ) :
+                      undefined,
+                  fin,
+                });
+              if (fin) object.onFin();
             }
             if (endcapsule) {
-              cstreamid = undefined
+              cstreamid = undefined;
             }
           }
-          break
+          break;
         case WebTransportCapsules.WT_MAX_DATA:
           if (
             !endcapsule ||
             !startcapsule ||
             typeof wbufferstate === 'undefined'
           )
-            return
-          caps.#onMaxData(readVarInt(wbufferstate))
-          break
+            return;
+          caps.#onMaxData(readVarInt(wbufferstate));
+          break;
         case WebTransportCapsules.WT_MAX_STREAM_DATA:
           {
             if (
@@ -451,43 +463,43 @@ class WebTransportCapsules {
               !startcapsule ||
               typeof wbufferstate === 'undefined'
             )
-              return
-            const streamid = readVarInt(wbufferstate)
-            const offset = readVarInt(wbufferstate)
+              return;
+            const streamid = readVarInt(wbufferstate);
+            const offset = readVarInt(wbufferstate);
             if (
               typeof streamid !== 'undefined' &&
               typeof offset !== 'undefined'
             )
-              caps.#onMaxStreamData(streamid, offset)
+              caps.#onMaxStreamData(streamid, offset);
           }
-          break
+          break;
         case WebTransportCapsules.WT_MAX_STREAMS_BIDI:
           if (
             !endcapsule ||
             !startcapsule ||
             typeof wbufferstate === 'undefined'
           )
-            return
-          caps.#onMaxStreamBiDi(readVarInt(wbufferstate))
-          break
+            return;
+          caps.#onMaxStreamBiDi(readVarInt(wbufferstate));
+          break;
         case WebTransportCapsules.WT_MAX_STREAMS_UNIDI:
           if (
             !endcapsule ||
             !startcapsule ||
             typeof wbufferstate === 'undefined'
           )
-            return
-          caps.#onMaxStreamUniDi(readVarInt(wbufferstate))
-          break
+            return;
+          caps.#onMaxStreamUniDi(readVarInt(wbufferstate));
+          break;
         case WebTransportCapsules.WT_DATA_BLOCKED:
           if (
             !endcapsule ||
             !startcapsule ||
             typeof wbufferstate === 'undefined'
           )
-            return
-          caps.#onDataBlocked(readVarInt(wbufferstate))
-          break
+            return;
+          caps.#onDataBlocked(readVarInt(wbufferstate));
+          break;
         case WebTransportCapsules.WT_STREAM_DATA_BLOCKED:
           {
             if (
@@ -495,34 +507,34 @@ class WebTransportCapsules {
               !startcapsule ||
               typeof wbufferstate === 'undefined'
             )
-              return
-            const streamid = readVarInt(wbufferstate)
-            const offset = readVarInt(wbufferstate)
+              return;
+            const streamid = readVarInt(wbufferstate);
+            const offset = readVarInt(wbufferstate);
             if (
               typeof streamid !== 'undefined' &&
               typeof offset !== 'undefined'
             )
-              caps.#onStreamDataBlocked(streamid, offset)
+              caps.#onStreamDataBlocked(streamid, offset);
           }
-          break
+          break;
         case WebTransportCapsules.WT_STREAMS_BLOCKED_UNIDI:
           if (
             !endcapsule ||
             !startcapsule ||
             typeof wbufferstate === 'undefined'
           )
-            return
-          caps.#onStreamsBlockedUnidi(readVarInt(wbufferstate))
-          break
+            return;
+          caps.#onStreamsBlockedUnidi(readVarInt(wbufferstate));
+          break;
         case WebTransportCapsules.WT_STREAMS_BLOCKED_BIDI:
           if (
             !endcapsule ||
             !startcapsule ||
             typeof wbufferstate === 'undefined'
           )
-            return
-          caps.#onStreamsBlockedBidi(readVarInt(wbufferstate))
-          break
+            return;
+          caps.#onStreamsBlockedBidi(readVarInt(wbufferstate));
+          break;
         case WebTransportCapsules.WT_CLOSE_SESSION:
           {
             if (
@@ -530,37 +542,38 @@ class WebTransportCapsules {
               !startcapsule ||
               typeof wbufferstate === 'undefined'
             )
-              return
-            const code = readUint32(wbufferstate) || 0
-            const decoder = new TextDecoder()
+              return;
+            const code = readUint32(wbufferstate) || 0;
+            // eslint-disable-next-line no-undef -- TextDecoder is a runtime global
+            const decoder = new TextDecoder();
             const reason =
-              wbufferstate.size - wbufferstate.offset > 0
-                ? decoder.decode(
-                    getUint8ArrayfromBuffer(
-                      wbufferstate,
-                      wbufferstate.size - wbufferstate.offset
-                    )
-                  )
-                : ''
-            caps.#onCloseWebTransportSession({ code, reason })
+              wbufferstate.size - wbufferstate.offset > 0 ?
+                decoder.decode(
+                  getUint8ArrayfromBuffer(
+                    wbufferstate,
+                    wbufferstate.size - wbufferstate.offset,
+                  ),
+                ) :
+                '';
+            caps.#onCloseWebTransportSession({ code, reason });
           }
-          break
+          break;
         case WebTransportCapsules.WT_DRAIN_SESSION:
-          if (!endcapsule || !startcapsule) return
-          caps.#onDrain()
-          break
+          if (!endcapsule || !startcapsule) return;
+          caps.#onDrain();
+          break;
         case WebTransportCapsules.DATAGRAM:
-          if (!endcapsule || !startcapsule) return
+          if (!endcapsule || !startcapsule) return;
           caps.sessionControlable.receiveDatagram(
             (typeof wbufferstate !== 'undefined' &&
               getUint8ArrayfromBuffer(
                 wbufferstate,
-                wbufferstate.size - wbufferstate.offset
+                wbufferstate.size - wbufferstate.offset,
               )) ||
-              new Uint8Array(0)
-          )
+              new Uint8Array(0),
+          );
 
-          break
+          break;
         default:
         // do nothing
       }
@@ -568,8 +581,9 @@ class WebTransportCapsules {
 
     /**
      * @param {number} type
+     * @returns {boolean}
      */
-    const nonfragmentedType = function (type) {
+    function nonfragmentedType(type) {
       return (
         type === WebTransportCapsules.DATAGRAM ||
         type === WebTransportCapsules.WT_MAX_STREAM_DATA ||
@@ -584,25 +598,26 @@ class WebTransportCapsules {
         type === WebTransportCapsules.WT_STREAMS_BLOCKED_UNIDI ||
         type === WebTransportCapsules.WT_DRAIN_SESSION ||
         type === WebTransportCapsules.WT_CLOSE_SESSION
-      )
+      );
     }
 
     /**
      * @param {string} name
      * @param {number|undefined} length
+     * @returns {boolean}
      */
-    const checkLengthSanity = function (name, length) {
+    function checkLengthSanity(name, length) {
       if (
         typeof length === 'undefined' ||
         length > 4 * Number(caps.sessionControlable.receiveWindowSize)
       ) {
         caps.sessionControlable.closeConnection({
           code: 63, // QUIC_FLOW_CONTROL_SENT_TOO_MUCH_DATA, // probably the right one...
-          reason: name + ' length too big :' + length
-        })
-        return false
+          reason: name + ' length too big :' + length,
+        });
+        return false;
       }
-      return true
+      return true;
     }
 
     /**
@@ -610,16 +625,16 @@ class WebTransportCapsules {
      * @param {number} code
      * @param {string} reason
      */
-    const receiveClose = function (code, reason) {
+    function receiveClose(code, reason) {
       caps.sessionControlable.receiveClose({
         // @ts-ignore
         code,
-        reason
-      })
+        reason,
+      });
     }
 
-    const drainWrites = function () {
-      caps.drainWrites()
+    function drainWrites() {
+      caps.drainWrites();
     }
 
     const capsuleSink = {
@@ -627,36 +642,37 @@ class WebTransportCapsules {
       drainWrites,
       parseCapsule,
       nonfragmentedType,
-      receiveClose
-    }
-    inner.capsuleSink = capsuleSink
-    return capsuleSink
+      receiveClose,
+    };
+    inner.capsuleSink = capsuleSink;
+    return capsuleSink;
   }
 
   /**
    * @param {bigint} streamid
    * @param {{sendOrder: number,sendGroupId: bigint}} priority
+   * @returns {CapsuleStreamHandler|undefined}
    */
   #newStream(streamid, priority) {
-    const incoming = this.isclient ? !!(streamid & 0x1n) : !(streamid & 0x1n)
+    const incoming = this.isclient ? !!(streamid & 0x1n) : !(streamid & 0x1n);
     const streamIdManager =
-      streamid & 0x2n
-        ? this.sessionControlable.streamIdMngrUni
-        : this.sessionControlable.streamIdMngrBi
+      streamid & 0x2n ?
+        this.sessionControlable.streamIdMngrUni :
+        this.sessionControlable.streamIdMngrBi;
     if (incoming) {
-      // only check incoming streams
-      const res = streamIdManager.maybeIncreaseLargestPeerStreamId(streamid)
+      // Only check incoming streams
+      const res = streamIdManager.maybeIncreaseLargestPeerStreamId(streamid);
       if (typeof res === 'object' && 'error' in res) {
-        // ok someone overstayed its welcome
+        // Ok someone overstayed its welcome
         this.sessionControlable.closeConnection({
           code: 20, // QUIC_STREAM_STREAM_CREATION_ERROR , // probably the right one...
-          reason: res.error
-        })
+          reason: res.error,
+        });
 
-        return undefined
+        return undefined;
       }
     }
-    const unidirectional = !!(streamid & 0x2n)
+    const unidirectional = !!(streamid & 0x2n);
     const stream = this.createStream({
       streamid,
       unidirectional,
@@ -665,17 +681,17 @@ class WebTransportCapsules {
       capsuleParser: this.capsuleParser,
       wtCapsules: this,
       budget: Number(
-        unidirectional
-          ? this.initialStreamSendWindowOffsetUnidi
-          : this.initialStreamSendWindowOffsetBidi
+        unidirectional ?
+          this.initialStreamSendWindowOffsetUnidi :
+          this.initialStreamSendWindowOffsetBidi,
       ),
       sessionFlowController: this.sessionControlable.flowController,
       streamIdManager,
       sendGroupId: priority.sendGroupId,
-      sendOrder: priority.sendOrder
-    })
-    return this.registerNewStream(stream, streamid, priority, incoming)
+      sendOrder: priority.sendOrder,
+    });
+    return this.registerNewStream(stream, streamid, priority, incoming);
   }
 }
 
-exports.WebTransportCapsules = WebTransportCapsules
+exports.WebTransportCapsules = WebTransportCapsules;

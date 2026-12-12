@@ -1,13 +1,12 @@
-'use strict'
-const { ParserBase } = require('./parserbase.js')
+'use strict';
+const { ParserBase } = require('./parserbase.js');
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
  * @typedef {import('node:net').Socket} Socket
- * @typedef {import('./parserbase.js').ParserBaseInit} ParserBaseInit
  */
 /**
- * @typedef {ParserBaseInit & { stream: Http2Stream|Socket }} ParserHttp2Init
+ * @typedef {{ stream: Http2Stream|Socket }} ParserHttp2Init
  */
 
 class ParserBaseHttp2 extends ParserBase {
@@ -15,19 +14,19 @@ class ParserBaseHttp2 extends ParserBase {
    * @param {ParserHttp2Init} stream
    */
   constructor({ stream }) {
-    super()
-    this.stream = stream
+    super();
+    this.stream = stream;
 
     this.stream.on('readable', () => {
-      let data
+      let data;
       while ((data = this.stream.read()) !== null) {
-        this.parseData([data])
+        this.parseData([data]);
       }
-    })
+    });
 
     this.stream.on('end', () => {
       // readable end
-    })
+    });
 
     this.stream.on(
       'error',
@@ -38,23 +37,23 @@ class ParserBaseHttp2 extends ParserBase {
         this.capsSink?.receiveClose(
           // @ts-ignore
           this.stream.rstCode ?? 0,
-          error.toString()
-        )
-      }
-    )
+          error.toString(),
+        );
+      },
+    );
 
     this.stream.on('drain', () => {
-      // writable, can write more data
-      this.blocked = false
-      this.capsSink?.drainWrites()
-    })
+      // Writable, can write more data
+      this.blocked = false;
+      this.capsSink?.drainWrites();
+    });
 
     this.stream.on('close', () => {
       // writable close
       // @ts-ignore
-      this.capsSink?.receiveClose(this.stream.rstCode ?? 0, '')
-    })
+      this.capsSink?.receiveClose(this.stream.rstCode ?? 0, '');
+    });
   }
 }
 
-exports.ParserBaseHttp2 = ParserBaseHttp2
+exports.ParserBaseHttp2 = ParserBaseHttp2;

@@ -1,6 +1,12 @@
-'use strict'
+'use strict';
+const { primordials } = require('@fails-components/webtransport-node-backports');
 
-const kSetCapsules = Symbol('kSetCapsules')
-const kSetStreamId = Symbol('setStreamId')
+const {
+  // @ts-ignore
+  Symbol,
+} = primordials;
 
-module.exports = { kSetCapsules, kSetStreamId }
+const kSetCapsules = Symbol('kSetCapsules');
+const kSetStreamId = Symbol('setStreamId');
+
+module.exports = { kSetCapsules, kSetStreamId };

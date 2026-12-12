@@ -1,9 +1,4 @@
-'use strict'
-const { WebTransportCapsules } = require('./parser/webtransportcapsules.js')
-const { FlowController } = require('./quicheport/flowcontroller.js')
-const { StreamIdManager } = require('./quicheport/streamidmanager.js')
-const { createStream } = require('./stream.js')
-const { kSetCapsules, kSetStreamId } = require('./symbols.js')
+'use strict';
 const {
   primordials,
   codes: ErrorCodes,
@@ -12,30 +7,42 @@ const {
   validateObject,
   validateOneOf,
   validateInteger,
-  validateString
-} = require('@fails-components/webtransport-node-backports')
-const { debug } = require('./debug.js')
+  validateString,
+} = require('@fails-components/webtransport-node-backports');
+
+const {
+  // @ts-ignore
+  BigInt,
+  // @ts-ignore
+  Error,
+  // @ts-ignore
+  FunctionPrototypeBind,
+  // @ts-ignore
+  MathCeil,
+  // @ts-ignore
+  Number,
+  // @ts-ignore
+  NumberParseInt,
+  // @ts-ignore
+  PromiseResolve,
+  // @ts-ignore
+  PromiseWithResolvers,
+  // @ts-ignore
+  TypedArrayPrototypeGetByteLength,
+} = primordials;
+
+const { WebTransportCapsules } = require('./parser/webtransportcapsules.js');
+const { FlowController } = require('./quicheport/flowcontroller.js');
+const { StreamIdManager } = require('./quicheport/streamidmanager.js');
+const { createStream } = require('./stream.js');
+const { kSetCapsules, kSetStreamId } = require('./symbols.js');
+const { debug } = require('./debug.js');
 
 /**
  * @typedef {import('http2').Http2Stream} Http2Stream
  * @typedef {import('net').Socket} Socket
  * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
  */
-
-const {
-  // @ts-ignore
-  BigInt,
-  // @ts-ignore
-  Number,
-  // @ts-ignore
-  FunctionPrototypeBind,
-  // @ts-ignore
-  PromiseResolve,
-  // @ts-ignore
-  PromiseWithResolvers,
-  // @ts-ignore
-  TypedArrayPrototypeGetByteLength
-} = primordials
 
 // @ts-ignore
 const {
@@ -46,39 +53,48 @@ const {
   // @ts-ignore
   ERR_INVALID_ARG_VALUE,
   // @ts-ignore
-  ERR_INVALID_STATE
-} = ErrorCodes
+  ERR_INVALID_STATE,
+} = ErrorCodes;
 
 // copied from node.js
-const kEmptyObject = { __proto__: null }
-const kNilDatagramId = 0n
+const kEmptyObject = { __proto__: null };
+const kNilDatagramId = 0n;
 
 /**
- * This interfaces matches a subset of QuicStream properties
- * related to the WebTransport control stream
- * @typedef {Object} NativeWebTransportSessionControl
- * @property {(this: NativeWebTransportSessionControl, error: *) => void} onerror
+ * @typedef {object} NativeWebTransportSessionControl
+ * @property {(this: NativeWebTransportSessionControl, error: *) => void} onerror Callback for session errors.
  * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
- * @property {(this: NativeWebTransportSessionControl, code: number, reason: string | undefined) => void} onwtsessionclose
- * @property {bigint | null} id
- * @property {Promise<void>} closed
+ *   Callback for incoming datagrams.
+ * @property {(this: NativeWebTransportSessionControl, code: number, reason: string | undefined) => void}
+ *   onwtsessionclose Callback for incoming close capsules.
+ * @property {bigint | null} id The session ID, if determined.
+ * @property {Promise<void>} closed Resolves when the session is closed.
  * @property {(code: number, reason: string | undefined) => void} closeWebtransportSessionStream
- * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
+ *   Closes the session control stream.
+ * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram Sends a datagram and resolves with its id.
  */
 
 /**
  * This interfaces matches a subset of QuicSession properties
- * @typedef {Object} NativeWebTransportSessionStreamCreator
- * @property {{ bytesReceived: bigint, bytesSent: bigint, minRtt: bigint, rttVar: bigint, smoothedRtt: bigint, datagramsLost: bigint }} stats
- * @property {{ maxDatagramFrameSize: bigint }} remoteTransportParams
- * @property {(this: NativeWebTransportSessionStreamCreator, error: *) => void} onerror
- * @property {(this: NativeWebTransportSessionStreamCreator) => void} ongoaway
+ * @typedef {object} NativeWebTransportSessionStreamCreator
+ * @property {{ bytesReceived: bigint, bytesSent: bigint, minRtt: bigint, rttVar: bigint, smoothedRtt: bigint,
+ *   datagramsLost: bigint }} stats The session statistics.
+ * @property {{ maxDatagramFrameSize: bigint }} remoteTransportParams Remote transport parameters.
+ * @property {(this: NativeWebTransportSessionStreamCreator, error: *) => void} onerror Callback for session errors.
+ * @property {(this: NativeWebTransportSessionStreamCreator) => void} ongoaway Callback for a received GOAWAY frame.
  * @property {(this: NativeWebTransportSessionStreamCreator, stream: NativeWebTransportStream) => void} onstream
+ *   Callback for incoming streams.
  * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
- * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => NativeWebTransportStream} createBidirectionalStream
- * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint, sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => NativeWebTransportStream} createUnidirectionalStream
- * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
+ *   Callback for incoming datagrams.
+ * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint,
+ *   sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => NativeWebTransportStream}
+ *   createBidirectionalStream Creates a new bidirectional stream.
+ * @property {(option: { incremental: boolean, waitUntilAvailable: boolean, budget: number, sendGroupId: bigint,
+ *   sendOrder: number, webtransportSession: NativeWebTransportSessionControl }) => NativeWebTransportStream}
+ *   createUnidirectionalStream Creates a new unidirectional stream.
+ * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram Sends a datagram and resolves with its id.
  * @property {(option?: { code?: bigint | number, type?: 'transport' | 'application', reason?: string }) => void} close
+ *   Closes the session.
  */
 
 /**
@@ -128,35 +144,38 @@ const kNilDatagramId = 0n
  */
 
 /**
- * @typedef {Object} CapsParserControlable
- * @property {() => void} drainWrites
+ * @typedef {object} CapsParserControlable
+ * @property {() => void} drainWrites Flushes pending writes.
  * @property {(arg: { code: number, reason: string }) => void} closeConnection
- * @property {(arg: { code: number, reason: string }) => void} receiveClose
- * @property {(datagram: Uint8Array) => void} receiveDatagram
- * @property {(error: any) => void} receiveError
- * @property {() => void} receivedGoaway
- * @property {(stream: any) => void} receiveNewStream
- * @property {bigint} receiveWindowSize
- * @property {StreamIdManager} streamIdMngrUni
- * @property {StreamIdManager} streamIdMngrBi
- * @property {FlowController} flowController
- * @property {StreamControlable} streamSessionControl
- * @property {() => void} trySendingUnidirectionalStreams
- * @property {() => void} trySendingBidirectionalStreams
- * @property {boolean} blocked
+ *   Closes the connection with a code and reason.
+ * @property {(arg: { code: number, reason: string }) => void} receiveClose Handles an incoming close capsule.
+ * @property {(datagram: Uint8Array) => void} receiveDatagram Handles an incoming datagram.
+ * @property {(error: any) => void} receiveError Handles an incoming error.
+ * @property {() => void} receivedGoaway Handles a received GOAWAY frame.
+ * @property {(stream: any) => void} receiveNewStream Handles a newly received stream.
+ * @property {bigint} receiveWindowSize The receive window size.
+ * @property {StreamIdManager} streamIdMngrUni The stream id manager for unidirectional streams.
+ * @property {StreamIdManager} streamIdMngrBi The stream id manager for bidirectional streams.
+ * @property {FlowController} flowController The session flow controller.
+ * @property {StreamControlable} streamSessionControl Controls the underlying capsule stream.
+ * @property {() => void} trySendingUnidirectionalStreams Attempts to open pending unidirectional streams.
+ * @property {() => void} trySendingBidirectionalStreams Attempts to open pending bidirectional streams.
+ * @property {boolean} blocked Whether writes are currently blocked.
  */
 
 /**
- * @typedef {Object} StreamControlable
- * @property {boolean} connected
+ * @typedef {object} StreamControlable
+ * @property {boolean} connected Whether the underlying stream is (still) established.
  * @property {(arg: { code: number, reason: string }) => void} closeConnection
- * @property {bigint} smoothedRtt
+ *   Closes the connection with a code and reason.
+ * @property {bigint} smoothedRtt The smoothed round-trip time estimate.
  */
 
 /**
- * @typedef {Object} StreamIdClient
- * @property {() => boolean} canSendMaxStreams
+ * @typedef {object} StreamIdClient
+ * @property {() => boolean} canSendMaxStreams Whether another max streams frame may be sent.
  * @property {(maxStreams: bigint, unidirectional: boolean) => void} sendMaxStreams
+ *   Sends a max streams frame for the given count.
  */
 
 /**
@@ -203,7 +222,7 @@ class CapsuleWebTransportSession {
     orderBiStreams: [],
 
     /** @type {PromiseWithResolvers<void>} */
-    closedPromise: Promise.withResolvers(),
+    closedPromise: PromiseWithResolvers(),
 
     /** @type {NativeWebTransportSessionStreamCreator["stats"]| undefined} */
     stats: undefined,
@@ -221,9 +240,9 @@ class CapsuleWebTransportSession {
     onerror: undefined,
     /** @type {OnGoawayCallback | undefined} */
     ongoaway: undefined,
-    /**@type {OnStreamCallback | undefined} */
-    onstream: undefined
-  }
+    /** @type {OnStreamCallback | undefined} */
+    onstream: undefined,
+  };
   /**
    * @param {{stream?: Http2Stream|Socket, ws?: WebSocket, isclient:boolean,
    * createParser: CreateParserFunction
@@ -235,7 +254,7 @@ class CapsuleWebTransportSession {
    * initialBidirectionalReceiveStreams: bigint,
    * initialUnidirectionalSendStreams: bigint,
    * initialUnidirectionalReceiveStreams: bigint}} args
-   * */
+   */
   constructor({
     stream,
     ws,
@@ -248,39 +267,39 @@ class CapsuleWebTransportSession {
     initialBidirectionalSendStreams,
     initialBidirectionalReceiveStreams,
     initialUnidirectionalSendStreams,
-    initialUnidirectionalReceiveStreams
+    initialUnidirectionalReceiveStreams,
   }) {
-    const inner = this.#inner
+    const inner = this.#inner;
     if (stream) {
-      inner.stream = stream
+      inner.stream = stream;
     } else if (ws) {
-      inner.ws = ws
-    } else throw new Error('Neither stream or websocket supplied')
-    inner.capsParser = createParser(this, this.#capsParserControlable)
-    inner.isclient = isclient
+      inner.ws = ws;
+    } else throw new Error('Neither stream or websocket supplied');
+    inner.capsParser = createParser(this, this.#capsParserControlable);
+    inner.isclient = isclient;
     inner.flowController = new FlowController({
       tocontrol: this.#flowControlable,
       sendWindowOffset,
       receiveWindowOffset,
       shouldAutoTuneReceiveWindow,
-      receiveWindowSizeLimit
-    })
+      receiveWindowSizeLimit,
+    });
     inner.streamIdMngrUni = new StreamIdManager({
       delegate: this.#streamIdClient,
       unidirectional: true,
       isclient,
       maxAllowedIncomingStreams: initialUnidirectionalReceiveStreams,
-      maxAllowedOutgoingStreams: initialUnidirectionalSendStreams
-    })
+      maxAllowedOutgoingStreams: initialUnidirectionalSendStreams,
+    });
     inner.streamIdMngrBi = new StreamIdManager({
       delegate: this.#streamIdClient,
       unidirectional: false,
       isclient,
       maxAllowedIncomingStreams: initialBidirectionalReceiveStreams,
-      maxAllowedOutgoingStreams: initialBidirectionalSendStreams
-    })
+      maxAllowedOutgoingStreams: initialBidirectionalSendStreams,
+    });
 
-    this.#maySendInitialParameters()
+    this.#maySendInitialParameters();
 
     /*
     if (stream) {
@@ -291,20 +310,20 @@ class CapsuleWebTransportSession {
       */
   }
 
-  /** @param {WebTransportCapsules} wtCapsules*/
+  /** @param {WebTransportCapsules} wtCapsules */
   [kSetCapsules](wtCapsules) {
-    this.#inner.wtCapsules = wtCapsules
+    this.#inner.wtCapsules = wtCapsules;
   }
 
   #maySendInitialParameters() {
-    const inner = this.#inner
-    let skip = false //skips the initial parameters at environment with settings
+    const inner = this.#inner;
+    let skip = false; // Skips the initial parameters at environment with settings
     if (typeof process !== 'undefined') {
       if (process.version) {
-        const majorVersion = parseInt(
-          process.version.split('.')[0].substring(1)
-        )
-        if (majorVersion >= 20) skip = true
+        const majorVersion = NumberParseInt(
+          process.version.split('.')[0].substring(1),
+        );
+        if (majorVersion >= 20) skip = true;
       }
     }
     if (
@@ -313,72 +332,71 @@ class CapsuleWebTransportSession {
       !inner.streamIdMngrBi ||
       !inner.streamIdMngrUni
     )
-      throw new Error('No capsParser etc set in sendInitialParameters')
+      throw new Error('No capsParser etc set in sendInitialParameters');
     if (!skip || inner.capsParser.initialParametersMandatory()) {
-      inner.flowController.sendWindowUpdate()
-      inner.streamIdMngrBi.sendMaxStreamsFrameInitial()
-      inner.streamIdMngrUni.sendMaxStreamsFrameInitial()
+      inner.flowController.sendWindowUpdate();
+      inner.streamIdMngrBi.sendMaxStreamsFrameInitial();
+      inner.streamIdMngrUni.sendMaxStreamsFrameInitial();
     }
   }
 
   /**
    * Send a datagram. The id of the sent datagram will be returned.
-   *
    * @param {Uint8Array} datagram
    * @returns {Promise<bigint>}
    */
   sendDatagram(datagram) {
-    const inner = this.#inner
-    if (inner.closed) throw new ERR_INVALID_STATE('Session is closed')
+    const inner = this.#inner;
+    if (inner.closed) throw new ERR_INVALID_STATE('Session is closed');
     if (!inner.capsParser)
-      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams')
+      throw new ERR_INVALID_STATE('No capsParser in writeDatagrams');
     if (!inner.wtCapsules)
-      throw new ERR_INVALID_STATE('No wtCapsule in writeDatagrams')
-    const length = TypedArrayPrototypeGetByteLength(datagram)
+      throw new ERR_INVALID_STATE('No wtCapsule in writeDatagrams');
+    const length = TypedArrayPrototypeGetByteLength(datagram);
     if (length > this.#getMaxDatagramSize())
-      return PromiseResolve(kNilDatagramId)
-    const id = inner.datagramsIdNext++
+      return PromiseResolve(kNilDatagramId);
+    const id = inner.datagramsIdNext++;
     if (inner.capsParser.blocked) {
       /** @type {PromiseWithResolvers<bigint>} */
-      const promise = PromiseWithResolvers()
-      inner.datagramsWaiting.push({ datagram, id, promise })
-      inner.wtCapsules.scheduleDrainWrites()
-      return promise.promise
+      const promise = PromiseWithResolvers();
+      inner.datagramsWaiting.push({ datagram, id, promise });
+      inner.wtCapsules.scheduleDrainWrites();
+      return promise.promise;
     }
     inner.capsParser.writeCapsule({
       type: WebTransportCapsules.DATAGRAM,
       headerVints: [],
-      payload: [datagram]
-    })
-    debug(`datagram ${id} sent with ${length} bytes`)
-    return PromiseResolve(id)
+      payload: [datagram],
+    });
+    debug(`datagram ${id} sent with ${length} bytes`);
+    return PromiseResolve(id);
   }
 
   #trySendingUnidirectionalStreams() {
-    const inner = this.#inner
-    if (!inner.streamIdMngrUni || !inner.capsParser || !inner.wtCapsules) return
+    const inner = this.#inner;
+    if (!inner.streamIdMngrUni || !inner.capsParser || !inner.wtCapsules) return;
     while (
       inner.orderUniStreams.length > 0 &&
       inner.streamIdMngrUni.canOpenNextOutgoingStream()
     ) {
-      const streamid = inner.streamIdMngrUni.getNextOutgoingStreamId()
-      const item = inner.orderUniStreams.pop()
+      const streamid = inner.streamIdMngrUni.getNextOutgoingStreamId();
+      const item = inner.orderUniStreams.pop();
       if (!item) {
-        throw new Error('Expected item in orderUniStreams')
+        throw new Error('Expected item in orderUniStreams');
       }
-      const { priority, stream } = item
-      stream[kSetStreamId](streamid)
+      const { priority, stream } = item;
+      stream[kSetStreamId](streamid);
       inner.capsParser.writeCapsule({
         type: WebTransportCapsules.WT_STREAM_WOFIN,
         headerVints: [streamid],
-        payload: undefined
-      })
+        payload: undefined,
+      });
       inner.wtCapsules.registerNewStream(
         stream,
         streamid,
         priority || { sendGroupId: 0n, sendOrder: 0 },
-        false
-      )
+        false,
+      );
     }
   }
 
@@ -394,12 +412,13 @@ class CapsuleWebTransportSession {
    * @param {boolean} [options.waitUntilAvailable]
    * @param {NativeWebTransportSessionControl} [options.webtransportSession]
    * @param {number} [options.budget]
+   * @returns {CapsuleWebTransportStream}
    */
   // @ts-ignore
   createUnidirectionalStream(options = kEmptyObject) {
-    const inner = this.#inner
+    const inner = this.#inner;
 
-    validateObject(options, 'options')
+    validateObject(options, 'options');
     const {
       sendGroupId = 0n,
       sendOrder = 0,
@@ -407,41 +426,41 @@ class CapsuleWebTransportSession {
       // @ts-ignore
       incremental = false,
       webtransportSession,
-      budget
-    } = options
+      budget,
+    } = options;
 
-    validateBoolean(incremental, 'options.incremental')
-    validateBoolean(waitUntilAvailable, 'options.waitUntilAvailable')
+    validateBoolean(incremental, 'options.incremental');
+    validateBoolean(waitUntilAvailable, 'options.waitUntilAvailable');
     if (typeof sendGroupId !== 'bigint')
       throw new ERR_INVALID_ARG_TYPE(
         'options.sendGroupId',
         'bigint',
-        sendGroupId
-      )
-    validateInteger(sendOrder, 'options.sendOrder')
+        sendGroupId,
+      );
+    validateInteger(sendOrder, 'options.sendOrder');
 
     if (webtransportSession !== this)
       throw new ERR_INVALID_ARG_VALUE(
-        'It is unsupported to create a stream for another session'
-      )
+        'It is unsupported to create a stream for another session',
+      );
     if (!inner.streamIdMngrUni)
       throw new ERR_INVALID_STATE(
-        'streamIdMngrUni not inited, when creating stream'
-      )
+        'streamIdMngrUni not inited, when creating stream',
+      );
     if (!inner.flowController)
       throw new ERR_INVALID_STATE(
-        'flowController not inited, when creating stream'
-      )
+        'flowController not inited, when creating stream',
+      );
     if (!inner.capsParser)
       throw new ERR_INVALID_STATE(
-        'CapsuleParser not inited, when creating stream'
-      )
+        'CapsuleParser not inited, when creating stream',
+      );
     if (!inner.wtCapsules)
       throw new ERR_INVALID_STATE(
-        'WebtransportCapsules not inited, when creating stream'
-      )
-    const canopen = inner.streamIdMngrUni.canOpenNextOutgoingStream()
-    const maxset = inner.streamIdMngrUni.isMaxStreamSet() // we block if the maxsetting did not arrive
+        'WebtransportCapsules not inited, when creating stream',
+      );
+    const canopen = inner.streamIdMngrUni.canOpenNextOutgoingStream();
+    const maxset = inner.streamIdMngrUni.isMaxStreamSet(); // We block if the maxsetting did not arrive
 
     if (canopen || waitUntilAvailable || !maxset) {
       const stream = createStream({
@@ -454,44 +473,44 @@ class CapsuleWebTransportSession {
         sessionFlowController: inner.flowController,
         streamIdManager: inner.streamIdMngrUni,
         sendGroupId: sendGroupId,
-        sendOrder: sendOrder
-      })
+        sendOrder: sendOrder,
+      });
 
       inner.orderUniStreams.push({
         priority: { sendGroupId: sendGroupId, sendOrder: sendOrder },
-        stream
-      })
-      this.#trySendingUnidirectionalStreams()
-      return stream
+        stream,
+      });
+      this.#trySendingUnidirectionalStreams();
+      return stream;
     }
-    throw new ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED()
+    throw new ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED();
   }
 
   #trySendingBidirectionalStreams() {
-    const inner = this.#inner
-    if (!inner.streamIdMngrBi || !inner.capsParser || !inner.wtCapsules) return
+    const inner = this.#inner;
+    if (!inner.streamIdMngrBi || !inner.capsParser || !inner.wtCapsules) return;
     while (
       inner.orderBiStreams.length > 0 &&
       inner.streamIdMngrBi.canOpenNextOutgoingStream()
     ) {
-      const streamid = inner.streamIdMngrBi.getNextOutgoingStreamId()
-      const item = inner.orderBiStreams.pop()
+      const streamid = inner.streamIdMngrBi.getNextOutgoingStreamId();
+      const item = inner.orderBiStreams.pop();
       if (!item) {
-        throw new Error('Expected item in orderBiStreams')
+        throw new Error('Expected item in orderBiStreams');
       }
-      const { priority, stream } = item
+      const { priority, stream } = item;
       inner.capsParser.writeCapsule({
         type: WebTransportCapsules.WT_STREAM_WOFIN,
         headerVints: [streamid],
-        payload: undefined
-      })
-      stream[kSetStreamId](streamid)
+        payload: undefined,
+      });
+      stream[kSetStreamId](streamid);
       inner.wtCapsules.registerNewStream(
         stream,
         streamid,
         priority || { sendGroupId: 0n, sendOrder: 0 },
-        false
-      )
+        false,
+      );
     }
   }
 
@@ -507,12 +526,13 @@ class CapsuleWebTransportSession {
    * @param {boolean} [options.waitUntilAvailable]
    * @param {NativeWebTransportSessionControl} [options.webtransportSession]
    * @param {number} [options.budget]
+   * @returns {CapsuleWebTransportStream}
    */
   // @ts-ignore
   createBidirectionalStream(options = kEmptyObject) {
-    const inner = this.#inner
+    const inner = this.#inner;
 
-    validateObject(options, 'options')
+    validateObject(options, 'options');
     const {
       sendGroupId = 0n,
       sendOrder = 0,
@@ -520,46 +540,46 @@ class CapsuleWebTransportSession {
       // @ts-ignore
       incremental = false,
       webtransportSession,
-      budget
-    } = options
+      budget,
+    } = options;
 
-    validateBoolean(incremental, 'options.incremental')
-    validateBoolean(waitUntilAvailable, 'options.waitUntilAvailable')
+    validateBoolean(incremental, 'options.incremental');
+    validateBoolean(waitUntilAvailable, 'options.waitUntilAvailable');
     if (typeof sendGroupId !== 'bigint')
       throw new ERR_INVALID_ARG_TYPE(
         'options.sendGroupId',
         'bigint',
-        sendGroupId
-      )
-    validateInteger(sendOrder, 'options.sendOrder')
+        sendGroupId,
+      );
+    validateInteger(sendOrder, 'options.sendOrder');
 
     if (webtransportSession !== this)
       throw new ERR_INVALID_ARG_VALUE(
-        'It is unsupported to create a stream for another session'
-      )
+        'It is unsupported to create a stream for another session',
+      );
     if (!inner.streamIdMngrBi)
       throw new ERR_INVALID_STATE(
-        'streamIdMngrBi not inited, when creating stream'
-      )
+        'streamIdMngrBi not inited, when creating stream',
+      );
     if (!inner.flowController)
       throw new ERR_INVALID_STATE(
-        'flowController not inited, when creating stream'
-      )
+        'flowController not inited, when creating stream',
+      );
     if (!inner.capsParser)
       throw new ERR_INVALID_STATE(
-        'CapsuleParser not inited, when creating stream'
-      )
+        'CapsuleParser not inited, when creating stream',
+      );
     if (!inner.wtCapsules)
       throw new ERR_INVALID_STATE(
-        'WebtransportCapsules not inited, when creating stream'
-      )
-    const canopen = inner.streamIdMngrBi.canOpenNextOutgoingStream()
-    const maxset = inner.streamIdMngrBi.isMaxStreamSet() // we block if the maxsetting did not arrive
+        'WebtransportCapsules not inited, when creating stream',
+      );
+    const canopen = inner.streamIdMngrBi.canOpenNextOutgoingStream();
+    const maxset = inner.streamIdMngrBi.isMaxStreamSet(); // We block if the maxsetting did not arrive
 
     if (webtransportSession !== this)
       throw new ERR_INVALID_ARG_VALUE(
-        'It is unsupported to create a stream for another session'
-      )
+        'It is unsupported to create a stream for another session',
+      );
     if (canopen || waitUntilAvailable || !maxset) {
       const stream = createStream({
         unidirectional: false,
@@ -571,21 +591,23 @@ class CapsuleWebTransportSession {
         sessionFlowController: inner.flowController,
         streamIdManager: inner.streamIdMngrBi,
         sendGroupId: sendGroupId ?? 0n,
-        sendOrder: sendOrder ?? 0
-      })
+        sendOrder: sendOrder ?? 0,
+      });
 
       inner.orderBiStreams.push({
         priority: { sendGroupId: sendGroupId ?? 0n, sendOrder: sendOrder ?? 0 },
-        stream
-      })
-      this.#trySendingBidirectionalStreams()
-      return stream
+        stream,
+      });
+      this.#trySendingBidirectionalStreams();
+      return stream;
     }
-    throw new ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED()
+    throw new ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED();
   }
 
   #getMaxDatagramSize() {
-    return 16384 // this completly arbitry, we do not have a real restriction, but we choose more than quiche, to make things interesting
+    // This is completely arbitrary. We do not have a real restriction, but we
+    // choose more than quiche to make things interesting.
+    return 16384;
   }
 
   /**
@@ -596,24 +618,24 @@ class CapsuleWebTransportSession {
    * @param {string|undefined} msg optional error message truncated to 1024 bytes
    */
   closeWebtransportSessionStream(code, msg) {
-    const inner = this.#inner
-    if (!inner.capsParser) return
+    const inner = this.#inner;
+    if (!inner.capsParser) return;
     if (msg !== undefined) {
-      validateString(msg, 'msg')
+      validateString(msg, 'msg');
     }
     if (code !== undefined) {
-      validateInteger(code, 'code')
+      validateInteger(code, 'code');
     }
-    inner.capsParser.sendClose({ code: code ?? 0, reason: msg ?? '' }) // this includes for ws closing the session!
+    inner.capsParser.sendClose({ code: code ?? 0, reason: msg ?? '' }); // This includes for ws closing the session!
     // should also close the stream
     inner.datagramsWaiting.forEach((el) =>
-      el.promise.reject(new Error(msg ?? 'Webtransport Session was closed'))
-    )
-    inner.closed = true
-    inner.closedPromise.resolve()
+      el.promise.reject(new Error(msg ?? 'Webtransport Session was closed')),
+    );
+    inner.closed = true;
+    inner.closedPromise.resolve();
   }
 
-  // this comes from quic session, may be we should also close the underlying stream ?
+  // This comes from quic session, may be we should also close the underlying stream ?
   /**
    * @param {object} [options]
    * @param {bigint|number} [options.code]
@@ -622,65 +644,65 @@ class CapsuleWebTransportSession {
    */
   // @ts-ignore
   close(options = kEmptyObject) {
-    const { code = 0, type = 'transport', reason } = options
-    validateInteger(code, 'options.code')
+    const { code = 0, type = 'transport', reason } = options;
+    validateInteger(code, 'options.code');
     // @ts-ignore
-    validateOneOf(type, 'options.type', ['transport', 'application'])
+    validateOneOf(type, 'options.type', ['transport', 'application']);
     if (reason !== undefined) {
-      validateString(reason, 'options.reason')
+      validateString(reason, 'options.reason');
     }
-    const inner = this.#inner
-    if (inner.closed) return
-    this.closeWebtransportSessionStream(Number(code), reason)
-    inner.closed = true
+    const inner = this.#inner;
+    if (inner.closed) return;
+    this.closeWebtransportSessionStream(Number(code), reason);
+    inner.closed = true;
   }
 
   /**
    * @type {FlowControlable}
    */
   get #flowControlable() {
-    const inner = this.#inner
-    if (inner.flowControlable) return inner.flowControlable
+    const inner = this.#inner;
+    if (inner.flowControlable) return inner.flowControlable;
 
-    const session = this
+    const session = this;
 
     /**
      * @param {bigint} windowOffset
      */
-    const sendBlocked = function (windowOffset) {
-      if (!inner.capsParser) return
+    function sendBlocked(windowOffset) {
+      if (!inner.capsParser) return;
       inner.capsParser.writeCapsule({
         type: WebTransportCapsules.WT_DATA_BLOCKED,
         headerVints: [windowOffset],
-        payload: undefined
-      })
+        payload: undefined,
+      });
     }
 
-    const connected = function () {
-      return !inner.closed
+    function connected() {
+      return !inner.closed;
     }
 
     /**
      * @param {bigint} windowOffset
      */
-    const sendWindowUpdate = function (windowOffset) {
-      if (!inner.capsParser) return
+    function sendWindowUpdate(windowOffset) {
+      if (!inner.capsParser) return;
       inner.capsParser.writeCapsule({
         type: WebTransportCapsules.WT_MAX_DATA,
         headerVints: [windowOffset],
-        payload: undefined
-      })
+        payload: undefined,
+      });
     }
 
     /**
      * @param {{ code: number, reason: string }} arg
      */
-    const closeConnection = function ({ code, reason }) {
-      session.#closeConnection({ code, reason })
+    function closeConnection({ code, reason }) {
+      session.#closeConnection({ code, reason });
     }
 
-    const smoothedRtt = function () {
-      return session.#smoothedRtt()
+    function smoothedRtt() {
+      return session.#smoothedRtt();
     }
 
     inner.flowControlable = {
@@ -688,84 +710,85 @@ class CapsuleWebTransportSession {
       connected,
       sendBlocked,
       sendWindowUpdate,
-      smoothedRtt
-    }
-    return inner.flowControlable
+      smoothedRtt,
+    };
+    return inner.flowControlable;
   }
 
   get #capsParserControlable() {
-    const inner = this.#inner
-    if (inner.capsParserControlable) return inner.capsParserControlable
+    const inner = this.#inner;
+    if (inner.capsParserControlable) return inner.capsParserControlable;
 
-    const session = this
+    const session = this;
 
     /**
      * @param {Uint8Array} datagram
      */
-    const receiveDatagram = function (datagram) {
-      session.ondatagram?.(datagram)
+    function receiveDatagram(datagram) {
+      session.ondatagram?.(datagram);
     }
 
-    const receivedGoaway = function () {
-      session.ongoaway?.()
+    function receivedGoaway() {
+      session.ongoaway?.();
     }
 
     /**
      * @param {CapsuleWebTransportStream} stream
      */
-    const receiveNewStream = function (stream) {
-      inner.onstream?.call(session, stream)
+    function receiveNewStream(stream) {
+      inner.onstream?.call(session, stream);
     }
 
     /**
      * @param {{ code: number, reason: string }} arg
      */
-    const closeConnection = function ({ code, reason }) {
-      session.#closeConnection({ code, reason })
+    function closeConnection({ code, reason }) {
+      session.#closeConnection({ code, reason });
     }
 
     /**
      * @param {{ code: number, reason: string }} arg
      */
-    const receiveClose = function ({ code, reason }) {
-      // called in case of failure in parsing or flowcontrol
-      inner.onwtsessionclose?.call(session, code, reason)
+    function receiveClose({ code, reason }) {
+      // Called in case of failure in parsing or flowcontrol
+      inner.onwtsessionclose?.call(session, code, reason);
     }
 
     /**
      * @param {any} error
-     * @returns
+     * @returns {void}
      */
-    const receiveError = function (error) {
-      inner.onerror?.call(session, error)
+    function receiveError(error) {
+      inner.onerror?.call(session, error);
     }
 
-    const trySendingBidirectionalStreams = function () {
-      session.#trySendingBidirectionalStreams()
-    }
-    const trySendingUnidirectionalStreams = function () {
-      session.#trySendingUnidirectionalStreams()
+    function trySendingBidirectionalStreams() {
+      session.#trySendingBidirectionalStreams();
     }
 
-    const drainWrites = function () {
-      if (!inner.capsParser) return
-      if (!inner.wtCapsules) return
+    function trySendingUnidirectionalStreams() {
+      session.#trySendingUnidirectionalStreams();
+    }
+
+    function drainWrites() {
+      if (!inner.capsParser) return;
+      if (!inner.wtCapsules) return;
       while (!inner.capsParser.blocked && inner.datagramsWaiting.length > 0) {
-        const outChunk = inner.datagramsWaiting.shift()
+        const outChunk = inner.datagramsWaiting.shift();
         if (outChunk?.datagram) {
           inner.capsParser.writeCapsule({
             type: WebTransportCapsules.DATAGRAM,
             headerVints: [],
-            payload: [outChunk.datagram]
-          })
-          outChunk.promise.resolve(outChunk.id)
+            payload: [outChunk.datagram],
+          });
+          outChunk.promise.resolve(outChunk.id);
         } else {
           // should never happen
-          outChunk?.promise.reject(new Error('internal error'))
+          outChunk?.promise.reject(new Error('internal error'));
         }
       }
       if (inner.datagramsWaiting.length > 0) {
-        inner.wtCapsules.scheduleDrainWrites()
+        inner.wtCapsules.scheduleDrainWrites();
       }
     }
 
@@ -780,258 +803,258 @@ class CapsuleWebTransportSession {
       trySendingBidirectionalStreams,
       trySendingUnidirectionalStreams,
       get receiveWindowSize() {
-        return inner.flowController?.receiveWindowSize ?? 0n
+        return inner.flowController?.receiveWindowSize ?? 0n;
       },
       /**
        * @type {StreamIdManager}
        */
       get streamIdMngrBi() {
         // @ts-ignore
-        return inner.streamIdMngrBi
+        return inner.streamIdMngrBi;
       },
       /**
        * @type {StreamIdManager}
        */
       get streamIdMngrUni() {
         // @ts-ignore
-        return inner.streamIdMngrUni
+        return inner.streamIdMngrUni;
       },
       /**
        * @type {FlowController}
        */
       get flowController() {
         // @ts-ignore
-        return inner.flowController
+        return inner.flowController;
       },
       /**
        * @type {StreamControlable}
        */
       get streamSessionControl() {
-        return inner.streamControlable ?? session.#streamControlable
+        return inner.streamControlable ?? session.#streamControlable;
       },
       get blocked() {
-        return inner.capsParser?.blocked ?? true
-      }
-    })
+        return inner.capsParser?.blocked ?? true;
+      },
+    });
 
-    return controlable
+    return controlable;
   }
 
   get #streamControlable() {
-    const inner = this.#inner
-    if (inner.streamControlable) return inner.streamControlable
+    const inner = this.#inner;
+    if (inner.streamControlable) return inner.streamControlable;
 
-    const session = this
+    const session = this;
 
     /**
      * @param {{ code: number, reason: string }} arg
      */
-    const closeConnection = function ({ code, reason }) {
-      session.#closeConnection({ code, reason })
+    function closeConnection({ code, reason }) {
+      session.#closeConnection({ code, reason });
     }
 
     const controlable = (inner.streamControlable = {
       closeConnection,
       get connected() {
-        return !inner.closed
+        return !inner.closed;
       },
       get smoothedRtt() {
-        return BigInt(session.#smoothedRtt())
-      }
-    })
-    return controlable
+        return BigInt(session.#smoothedRtt());
+      },
+    });
+    return controlable;
   }
 
   /**
    * @param {{ code: number, reason: string }} arg
    */
   #closeConnection({ code, reason }) {
-    // called in case of failure in parsing or flowcontrol
-    this.#inner.onwtsessionclose?.call(this, code, reason)
-    this.closeWebtransportSessionStream(code, reason)
+    // Called in case of failure in parsing or flowcontrol
+    this.#inner.onwtsessionclose?.call(this, code, reason);
+    this.closeWebtransportSessionStream(code, reason);
   }
 
   #smoothedRtt() {
-    const inner = this.#inner
-    let toret
+    const inner = this.#inner;
+    let toret;
     if (inner.stream) {
       // we are on node
       // @ts-ignore
-      toret = inner.stream.session?.WTrtt || 25
+      toret = inner.stream.session?.WTrtt || 25;
     } else if (inner.ws) {
-      // we are at the Browser, so we use the connection rtt?
+      // We are at the Browser, so we use the connection rtt?
       // @ts-ignore
-      // eslint-disable-next-line no-undef
-      toret = navigator?.connection?.rtt || 25
+
+      toret = navigator?.connection?.rtt || 25;
     }
-    toret = Math.ceil(toret / 25) * 25 // to do be to accurate!
-    return toret
+    toret = MathCeil(toret / 25) * 25; // To do be to accurate!
+    return toret;
   }
 
   get #streamIdClient() {
-    const inner = this.#inner
-    if (inner.streamIdClient) return inner.streamIdClient
+    const inner = this.#inner;
+    if (inner.streamIdClient) return inner.streamIdClient;
 
-    //const session = this
+    // const session = this
 
     /**
      * @returns {boolean}
      */
-    const canSendMaxStreams = function () {
-      return true
+    function canSendMaxStreams() {
+      return true;
     }
 
     /**
      * @param {bigint} maxStreams
      * @param {boolean} unidirectional
      */
-    const sendMaxStreams = function (maxStreams, unidirectional) {
-      if (!inner.capsParser) return
+    function sendMaxStreams(maxStreams, unidirectional) {
+      if (!inner.capsParser) return;
       inner.capsParser.writeCapsule({
-        type: unidirectional
-          ? WebTransportCapsules.WT_MAX_STREAMS_UNIDI
-          : WebTransportCapsules.WT_MAX_STREAMS_BIDI,
+        type: unidirectional ?
+          WebTransportCapsules.WT_MAX_STREAMS_UNIDI :
+          WebTransportCapsules.WT_MAX_STREAMS_BIDI,
         headerVints: [maxStreams],
-        payload: undefined
-      })
+        payload: undefined,
+      });
     }
 
     const streamIdClient = (inner.streamIdClient = {
       sendMaxStreams,
-      canSendMaxStreams
-    })
-    return streamIdClient
+      canSendMaxStreams,
+    });
+    return streamIdClient;
   }
 
   /** @type {OnDatagramCallback} */
   get ondatagram() {
     // @ts-ignore
-    return this.#inner.ondatagram
+    return this.#inner.ondatagram;
   }
 
   set ondatagram(fn) {
-    const inner = this.#inner
+    const inner = this.#inner;
     if (fn === undefined) {
-      inner.ondatagram = undefined
+      inner.ondatagram = undefined;
     } else {
-      validateFunction(fn, 'ondatagram')
-      inner.ondatagram = FunctionPrototypeBind(fn, this)
+      validateFunction(fn, 'ondatagram');
+      inner.ondatagram = FunctionPrototypeBind(fn, this);
     }
   }
 
   /** @type {OnWTSessionCloseCallback} */
   get onwtsessionclose() {
     // @ts-ignore
-    return this.#inner.onwtsessionclose
+    return this.#inner.onwtsessionclose;
   }
 
   set onwtsessionclose(fn) {
-    const inner = this.#inner
+    const inner = this.#inner;
     if (fn === undefined) {
-      inner.onwtsessionclose = undefined
+      inner.onwtsessionclose = undefined;
     } else {
-      validateFunction(fn, 'onwtsessionclose')
-      inner.onwtsessionclose = FunctionPrototypeBind(fn, this)
+      validateFunction(fn, 'onwtsessionclose');
+      inner.onwtsessionclose = FunctionPrototypeBind(fn, this);
     }
   }
 
   /** @type {OnSessionErrorCallback} */
   get onerror() {
     // @ts-ignore
-    return this.#inner.onerror
+    return this.#inner.onerror;
   }
 
   set onerror(fn) {
-    const inner = this.#inner
+    const inner = this.#inner;
     if (fn === undefined) {
-      inner.onerror = undefined
+      inner.onerror = undefined;
     } else {
-      validateFunction(fn, 'onerror')
-      inner.onerror = FunctionPrototypeBind(fn, this)
+      validateFunction(fn, 'onerror');
+      inner.onerror = FunctionPrototypeBind(fn, this);
     }
   }
 
   /** @type {OnGoawayCallback} */
   get ongoaway() {
     // @ts-ignore
-    return this.#inner.ongoaway
+    return this.#inner.ongoaway;
   }
 
   set ongoaway(fn) {
-    const inner = this.#inner
+    const inner = this.#inner;
     if (fn === undefined) {
-      inner.ongoaway = undefined
+      inner.ongoaway = undefined;
     } else {
-      validateFunction(fn, 'ongoaway')
-      inner.ongoaway = FunctionPrototypeBind(fn, this)
+      validateFunction(fn, 'ongoaway');
+      inner.ongoaway = FunctionPrototypeBind(fn, this);
     }
   }
 
   /** @type {OnStreamCallback} */
   get onstream() {
     // @ts-ignore
-    return this.#inner.onstream
+    return this.#inner.onstream;
   }
 
   set onstream(fn) {
-    const inner = this.#inner
+    const inner = this.#inner;
     if (fn === undefined) {
-      inner.onstream = undefined
+      inner.onstream = undefined;
     } else {
-      validateFunction(fn, 'onstream')
-      inner.onstream = FunctionPrototypeBind(fn, this)
+      validateFunction(fn, 'onstream');
+      inner.onstream = FunctionPrototypeBind(fn, this);
     }
   }
 
   get closed() {
-    return this.#inner.closedPromise.promise
+    return this.#inner.closedPromise.promise;
   }
 
   get id() {
-    return null
+    return null;
   }
 
   /** @type {NativeWebTransportSessionStreamCreator["stats"]} */
   get stats() {
-    const inner = this.#inner
-    if (inner.stats) return inner.stats
-    const session = this
+    const inner = this.#inner;
+    if (inner.stats) return inner.stats;
+    const session = this;
 
     inner.stats = {
       get bytesReceived() {
-        return inner.flowController?.bytesConsumed ?? 0n
+        return inner.flowController?.bytesConsumed ?? 0n;
       },
       get bytesSent() {
-        return inner.flowController?.bytesSent ?? 0n
+        return inner.flowController?.bytesSent ?? 0n;
       },
       get smoothedRtt() {
-        return BigInt(session.#smoothedRtt())
+        return BigInt(session.#smoothedRtt());
       },
       get datagramsLost() {
-        return 0n
+        return 0n;
       },
       get minRtt() {
-        return 0n
+        return 0n;
       },
       get rttVar() {
-        return 0n
-      }
-    }
-    return inner.stats
+        return 0n;
+      },
+    };
+    return inner.stats;
   }
 
   /**  @type {NativeWebTransportSessionStreamCreator["remoteTransportParams"]} */
   get remoteTransportParams() {
-    const inner = this.#inner
-    if (inner.remoteTransportParams) return inner.remoteTransportParams
-    const session = this
+    const inner = this.#inner;
+    if (inner.remoteTransportParams) return inner.remoteTransportParams;
+    const session = this;
     inner.remoteTransportParams = {
       get maxDatagramFrameSize() {
-        return BigInt(session.#getMaxDatagramSize())
-      }
-    }
-    return inner.remoteTransportParams
+        return BigInt(session.#getMaxDatagramSize());
+      },
+    };
+    return inner.remoteTransportParams;
   }
 }
 
-exports.CapsuleWebTransportSession = CapsuleWebTransportSession
+exports.CapsuleWebTransportSession = CapsuleWebTransportSession;
