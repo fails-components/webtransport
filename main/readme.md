@@ -206,6 +206,20 @@ Disable headless mode to watch tests run in Chromium:
 $ npm run test:chromium -- --debug
 ```
 
+#### Using a custom Node.js build and extra flags
+
+Both `test/` (`npm run test:*`) and `main/old_test/` (`npm run oldtest*`) support overriding the Node.js binary and passing extra Node.js CLI flags via environment variables or a gitignored `.env.local` file in the repository root:
+
+- `NODE_BIN`: Path to the Node.js executable to use (defaults to `process.execPath`). Relative paths containing `/` or `\` are resolved relative to the repository root.
+- `NODE_EXTRA_FLAGS`: Space-separated Node.js CLI flags passed to spawned Node.js test and server processes.
+
+Example `.env.local` in the repository root:
+
+```env
+NODE_BIN=..\Release\node.exe
+NODE_EXTRA_FLAGS=--experimental-stream-iter --experimental-quic
+```
+
 ### Logging
 
 This module uses the [debug](https://www.npmjs.com/package/debug) module for logging.
