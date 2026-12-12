@@ -204,39 +204,11 @@ class Http2CapsuleParser extends ParserBaseHttp2 {
     writeVarInt(bufferstate, length);
     for (const ind in headerVints) writeVarInt(bufferstate, headerVints[ind]);
     if (!this.stream) return;
-    // Note it might be illegal to split the write
+    const chunks = payload ? [cdata, ...payload] : [cdata];
     if (!end) {
-      let blocked = !this.stream.write(cdata);
-      if (payload)
-        for (const plchunk of payload) {
-          blocked = !this.stream.write(plchunk) || blocked;
-        }
-      // Do something if blocked
-      if (blocked) this.blocked = true;
-      return blocked;
+      return this.writeStreamChunks(chunks);
     }
-    if (!payload) this.stream.end(cdata, end);
-    else {
-      this.stream.write(cdata);
-      for (let i = 0; i < payload.length; i++) {
-        const plchunk = payload[i];
-        if (i !== payload.length - 1) {
-          this.stream.write(plchunk);
-        } else {
-          this.stream.end(plchunk, end);
-        }
-      }
-    }
-
-  }
-
-  /**
-   * @param {number} code
-   */
-  closeStream(code) {
-    // @ts-ignore
-    if (this.stream.close) this.stream.close(code);
-    this.stream.destroy();
+    this.endStreamChunks(chunks, end);
   }
 
   initialParametersMandatory() {

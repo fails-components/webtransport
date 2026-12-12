@@ -695,18 +695,8 @@ class WebSocketParser extends ParserBaseHttp2 {
         }
       }
     }
-    let blocked = false;
-    if (payload) {
-      blocked = !this.stream.write(cdata);
-      for (const plchunk of payload) {
-        blocked = !this.stream.write(plchunk, end) || blocked;
-      }
-    } else {
-      blocked = !this.stream.write(cdata, end);
-    }
-    // Do something if blocked
-    if (blocked) this.blocked = true;
-    return blocked;
+    const chunks = payload ? [cdata, ...payload] : [cdata];
+    return this.writeStreamChunks(chunks, end);
   }
 
   /**
@@ -769,27 +759,29 @@ class WebSocketParser extends ParserBaseHttp2 {
     if (bufferstate.offset !== headlength)
       throw new Error('Headlength does not match pos');
 
-    let blocked = !this.stream.write(cdata);
     if (maskstate && payload)
       applyMask(maskstate, payload, 0, payload.byteLength);
-    if (payload) blocked = !this.stream.write(payload) || blocked;
-    // Do something if blocked
-    if (blocked) this.blocked = true;
-    return blocked;
+    const chunks = payload ? [cdata, payload] : [cdata];
+    return this.writeStreamChunks(chunks);
   }
 
   /**
    * @param {number} code
    */
-
   closeStream(code) {
-    const stream = this.stream;
+    if (this.isQuic) {
+      this.endStreamChunks([]);
+      return;
+    }
+    const stream = /** @type {Http2Stream | import('node:net').Socket} */ (
+      this.stream
+    );
     // @ts-ignore
     if (stream.close) {
-      stream.setTimeout(1000, () =>
+      stream.setTimeout(1000, function() {
         // @ts-ignore
-        stream.close(0x00 /* aka NGHTTP2_NO_ERROR */),
-      );
+        stream.close(0x00 /* aka NGHTTP2_NO_ERROR */);
+      });
     } else if (stream.end) stream.end();
     else throw new Error('http2:session not close method');
   }
