@@ -36,22 +36,14 @@ async function startServer() {
   return new Promise((resolve, reject) => {
     let foundAddress = false
 
-    const server = execa(
-      '..\\..\\Release\\node.exe',
-      [
-        '--experimental-stream-iter',
-        '--experimental-quic',
-        './fixtures/server.js'
-      ],
-      {
-        stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
-        env: {
-          USE_HTTP2: http2 ? 'true' : 'false',
-          LOCAL_SERVER: localserver ? 'true' : 'false',
-          USE_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false'
-        }
+    const server = execa(nodeBin, [...extraNodeFlags, './fixtures/server.js'], {
+      stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+      env: {
+        USE_HTTP2: http2 ? 'true' : 'false',
+        LOCAL_SERVER: localserver ? 'true' : 'false',
+        USE_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false'
       }
-    )
+    })
     server.on('message', (data) => {
       if (!foundAddress) {
         foundAddress = true
@@ -119,12 +111,12 @@ async function runTests(certificate, serverAddress) {
   let args = []
 
   if (env === 'node') {
-    command = '..\\..\\Release\\node.exe'
+    command = nodeBin
     args = [
+      ...extraNodeFlags,
       '../node_modules/mocha/bin/mocha.js',
       process.env.CI ? '--no-colors' : '--colors',
       './*.spec.js',
-      '--node-option=experimental-stream-iter,experimental-quic',
       ...process.argv.slice(4)
     ]
     const tests = execa(command, args, {
@@ -136,8 +128,7 @@ async function runTests(certificate, serverAddress) {
         USE_HTTP3_NODE_NATIVE: nodenativeClient ? 'true' : 'false',
         SERVER_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false'
       },
-      stdio: ['inherit', 'inherit', 'inherit'],
-      nodeOptions: ['--experimental-quic', '--experimental-stream-iter']
+      stdio: ['inherit', 'inherit', 'inherit']
     })
 
     await tests
@@ -173,7 +164,7 @@ async function runTests(certificate, serverAddress) {
 
     await tests
   } else if (env === 'localserver') {
-    const testserver = execa('node', ['localserver.js'], {
+    const testserver = execa(nodeBin, [...extraNodeFlags, 'localserver.js'], {
       env: {
         CERT_HASH: certificate,
         SERVER_URL: serverAddress,
