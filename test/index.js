@@ -21,6 +21,7 @@ const extraNodeFlags = (process.env.NODE_EXTRA_FLAGS || '')
 
 async function startServer() {
   let nodenativeServer = false
+  let forceCapsules = false
   let http2 = false
   switch (process.argv[3]) {
     case 'http2':
@@ -37,6 +38,10 @@ async function startServer() {
     case 'http3:native':
       nodenativeServer = true
       break
+    case 'http3:native:capsule':
+      nodenativeServer = true
+      forceCapsules = true
+      break
   }
   let localserver = false
   if (process.argv[2] === 'localserver') localserver = true
@@ -49,7 +54,8 @@ async function startServer() {
       env: {
         USE_HTTP2: http2 ? 'true' : 'false',
         LOCAL_SERVER: localserver ? 'true' : 'false',
-        USE_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false'
+        USE_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false',
+        USE_HTTP3_CAPSULE: forceCapsules ? 'true' : 'false'
       }
     })
     server.on('message', (data) => {
@@ -81,6 +87,7 @@ async function runTests(certificate, serverAddress) {
   let http2 = false
   let nodenativeClient = false
   let nodenativeServer = false
+  let forceCapsules = false
   switch (process.argv[3]) {
     case 'http2':
       http2 = true
@@ -97,6 +104,11 @@ async function runTests(certificate, serverAddress) {
     case 'http3:native':
       if (env === 'node') nodenativeClient = true
       nodenativeServer = true
+      break
+    case 'http3:native:capsule':
+      if (env === 'node') nodenativeClient = true
+      nodenativeServer = true
+      forceCapsules = true
       break
   }
 
@@ -134,7 +146,8 @@ async function runTests(certificate, serverAddress) {
         SERVER_URL: serverAddress,
         USE_HTTP2: http2 ? 'true' : 'false',
         USE_HTTP3_NODE_NATIVE: nodenativeClient ? 'true' : 'false',
-        SERVER_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false'
+        SERVER_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false',
+        USE_HTTP3_CAPSULE: forceCapsules ? 'true' : 'false'
       },
       stdio: ['inherit', 'inherit', 'inherit']
     })

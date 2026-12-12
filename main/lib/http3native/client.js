@@ -1,6 +1,7 @@
 // @ts-nocheck not helpful as long as we have no type definitions
 import { connect } from 'node:quic'
 import { isIP } from 'node:net'
+import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
 import { logger } from '../utils.js'
 
 const log = logger(`webtransport:http3:native:client(${process?.pid})`)
@@ -41,6 +42,8 @@ export class Http3WebTransportClientNative {
       args.sessionShouldAutoTuneReceiveWindow || true
     this.sessionFlowControlWindowSizeLimit =
       args?.sessionFlowControlWindowSizeLimit || 15 * 1024 * 1024
+    this.forceCapsules = Boolean(args?.forceCapsules)
+    this.useCapsules = this.forceCapsules
     /** @type {import('../session.js').HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
@@ -89,8 +92,8 @@ export class Http3WebTransportClientNative {
       alpn: 'h3', // it is the default,
       application: {
         enableConnectProtocol: true, // needed to start a webtransport session
-        enableDatagrams: true,
-        enableWebtransport: true,
+        enableDatagrams: !this.forceCapsules,
+        enableWebtransport: !this.forceCapsules,
         maxStreamWindow: this.streamFlowControlWindowSizeLimit,
         maxWindow: this.sessionFlowControlWindowSizeLimit
         // I am wondering, how certificates are verified.
@@ -119,10 +122,16 @@ export class Http3WebTransportClientNative {
 
         session.onapplication = (aopts) => {
           if (
+            !this.forceCapsules &&
             aopts.enableConnectProtocol &&
             aopts.enableDatagrams &&
             aopts.enableWebtransport
           ) {
+            this.useCapsules = false
+            this.jsobj.onClientWebTransportSupport({})
+            session.onapplication = undefined
+          } else if (aopts.enableConnectProtocol) {
+            this.useCapsules = true
             this.jsobj.onClientWebTransportSupport({})
             session.onapplication = undefined
           }
@@ -177,13 +186,15 @@ export class Http3WebTransportClientNative {
     })
 
     try {
-      const stream = this.sessionInt.createBidirectionalStream({
-        body: '',
+      const streamOpts = {
         onheaders(headers) {
           headersReceivedResolve(headers)
         }
-        // webtransport: true
-      })
+      }
+      if (!this.useCapsules) {
+        streamOpts.body = ''
+      }
+      const stream = this.sessionInt.createBidirectionalStream(streamOpts)
 
       const sendHeadersOpts = {
         ':method': 'CONNECT',
@@ -192,6 +203,9 @@ export class Http3WebTransportClientNative {
         ':protocol': 'webtransport',
         ':path': path,
         ':authority': this.hostname + ':' + this.port
+      }
+      if (this.useCapsules) {
+        sendHeadersOpts['capsule-protocol'] = '?1'
       }
       if (this.protocols.length > 0) {
         // @ts-ignore
@@ -202,12 +216,43 @@ export class Http3WebTransportClientNative {
             .join('","') +
           '"'
       }
-      if (!stream.sendHeaders(sendHeadersOpts, { webtransport: true }))
+      if (
+        !stream.sendHeaders(
+          sendHeadersOpts,
+          this.useCapsules ? { terminal: false } : { webtransport: true }
+        )
+      )
         throw new Error('Sending headers failed')
       const responseHeader = await headersReceivedProm
       if (Number(responseHeader[':status']) !== 200) {
         this.jsobj.onHttpWTSessionVisitor(undefined)
         return // this is an error
+      }
+
+      if (this.useCapsules) {
+        const capsuleSession = createCapsuleWebtransportSession({
+          stream,
+          isclient: true,
+          iswebsocket: false,
+          streamFlowControlWindow: this.initialStreamFlowControlWindow,
+          maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+          shouldAutoTuneStreamReceiveWindow:
+            this.streamShouldAutoTuneReceiveWindow,
+          sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+          shouldAutoTuneSessionReceiveWindow:
+            this.sessionShouldAutoTuneReceiveWindow,
+          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit
+        })
+        const retObj = {
+          header: sendHeadersOpts,
+          responseHeader,
+          control: capsuleSession,
+          creator: capsuleSession,
+          reliable: true,
+          sendBudget: this.initialStreamFlowControlWindow
+        }
+        this.jsobj.onHttpWTSessionVisitor(retObj)
+        return
       }
 
       const retObj = {

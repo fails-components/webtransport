@@ -1,5 +1,6 @@
 // @ts-nocheck not helpful as long as we have no type definitions
 import { listen, QuicEndpoint } from 'node:quic'
+import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
 import { logger } from '../utils.js'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
@@ -50,6 +51,7 @@ export class Http3WebTransportServerNative {
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
+    this.forceCapsules = Boolean(args?.forceCapsules)
     this.serverStatus_ = 'unstarted'
   }
 
@@ -91,12 +93,12 @@ export class Http3WebTransportServerNative {
             }
             // what we really want is the client opening a webtransport session
             serverSession.onapplication = (aopts) => {
-              if (!aopts.enableDatagrams) {
-                serverSession.close({
-                  type: 'application',
-                  reason:
-                    'Connection does not support webtransport (no datagrams enabled)'
-                })
+              if (
+                servernative.forceCapsules ||
+                !aopts.enableDatagrams ||
+                !aopts.enableWebtransport
+              ) {
+                serverSession.useCapsules = true
               }
             }
             // eslint-disable-next-line no-unused-vars
@@ -105,11 +107,7 @@ export class Http3WebTransportServerNative {
                 !this?.remoteTransportParams?.maxDatagramFrameSize ||
                 BigInt(this?.remoteTransportParams?.maxDatagramFrameSize) <= 0
               ) {
-                this.close({
-                  type: 'application',
-                  reason:
-                    'Connection does not support webtransport (datagram size not greater than 0)'
-                })
+                this.useCapsules = true
               }
             }
             // eslint-disable-next-line no-unused-vars
@@ -121,8 +119,8 @@ export class Http3WebTransportServerNative {
             sni,
             application: {
               enableConnectProtocol: true, // needed to start a webtransport session
-              enableDatagrams: true,
-              enableWebtransport: true,
+              enableDatagrams: !this.forceCapsules,
+              enableWebtransport: !this.forceCapsules,
               maxStreamWindow: this.streamFlowControlWindowSizeLimit,
               maxWindow: this.sessionFlowControlWindowSizeLimit
             },
@@ -144,7 +142,8 @@ export class Http3WebTransportServerNative {
                 !headers[':path'] ||
                 headers?.[':scheme'] !== 'https' ||
                 headers?.[':method'] !== 'CONNECT' ||
-                headers?.[':protocol'] !== 'webtransport'
+                (headers?.[':protocol'] !== 'webtransport' &&
+                  headers?.[':protocol'] !== 'webtransport-h3')
               ) {
                 // no webtransport no nothing, go away I do not like you
                 this.sendHeaders({ ':status': '404' })
@@ -192,6 +191,12 @@ export class Http3WebTransportServerNative {
               headers[':path'] = path // also adapt it for the middleware
               const session = this.session
               const handshake = session.opened
+              const useCapsules = Boolean(
+                servernative.forceCapsules ||
+                session.useCapsules ||
+                headers['capsule-protocol'] === '?1'
+              )
+              this.useCapsules = useCapsules
               if (servernative.hasrequesthandler) {
                 const retObj = {
                   header: headers,
@@ -202,22 +207,61 @@ export class Http3WebTransportServerNative {
                 }
                 servernative.jsobj.onSessionRequest(retObj)
               } else if (servernative.paths[path]) {
-                const retObj = {
-                  control: this,
-                  creator: session,
-                  path,
-                  header: headers,
-                  peerAddress:
-                    handshake?.remote?.address + ':' + handshake?.remote?.port,
-                  reliable: false,
-                  object: servernative // My server
+                if (useCapsules) {
+                  this.sendHeaders(
+                    { ':status': '200', 'capsule-protocol': '?1' },
+                    { terminal: false }
+                  )
+                  const capsuleSession = createCapsuleWebtransportSession({
+                    stream: this,
+                    isclient: false,
+                    iswebsocket: false,
+                    streamFlowControlWindow:
+                      servernative.initialStreamFlowControlWindow,
+                    maxStreamFlowControlWindow:
+                      servernative.streamFlowControlWindowSizeLimit,
+                    shouldAutoTuneStreamReceiveWindow:
+                      servernative.streamShouldAutoTuneReceiveWindow,
+                    sessionFlowControlWindow:
+                      servernative.initialSessionFlowControlWindow,
+                    shouldAutoTuneSessionReceiveWindow:
+                      servernative.sessionShouldAutoTuneReceiveWindow,
+                    maxSessionFlowControlWindow:
+                      servernative.sessionFlowControlWindowSizeLimit
+                  })
+                  const retObj = {
+                    control: capsuleSession,
+                    creator: capsuleSession,
+                    path,
+                    header: headers,
+                    peerAddress:
+                      handshake?.remote?.address +
+                      ':' +
+                      handshake?.remote?.port,
+                    reliable: true,
+                    object: servernative // My server
+                  }
+                  servernative.jsobj.onHttpWTSessionVisitor(retObj)
+                } else {
+                  const retObj = {
+                    control: this,
+                    creator: session,
+                    path,
+                    header: headers,
+                    peerAddress:
+                      handshake?.remote?.address +
+                      ':' +
+                      handshake?.remote?.port,
+                    reliable: false,
+                    object: servernative // My server
+                  }
+                  this.sendHeaders(
+                    { ':status': '200' },
+                    { terminal: false, webtransport: true }
+                  )
+                  // may be we need another call, see nghttp3 docu
+                  servernative.jsobj.onHttpWTSessionVisitor(retObj)
                 }
-                this.sendHeaders(
-                  { ':status': '200' },
-                  { terminal: false, webtransport: true }
-                )
-                // may be we need another call, see nghttp3 docu
-                servernative.jsobj.onHttpWTSessionVisitor(retObj)
               } else {
                 this.sendHeaders({ ':status': '404' })
                 this.writer.writeSync('Path does not exist')
@@ -314,6 +358,40 @@ export class Http3WebTransportServerNative {
     if (selectedProtocol)
       // @ts-ignore
       resp['wt-protocol'] = '"' + selectedProtocol + '"'
+    const useCapsules = Boolean(
+      this.forceCapsules ||
+      stream.useCapsules ||
+      header?.['capsule-protocol'] === '?1'
+    )
+    if (useCapsules) {
+      resp['capsule-protocol'] = '?1'
+      stream.sendHeaders(resp, { terminal: false })
+      const capsuleSession = createCapsuleWebtransportSession({
+        stream,
+        isclient: false,
+        iswebsocket: false,
+        streamFlowControlWindow: this.initialStreamFlowControlWindow,
+        maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+        shouldAutoTuneStreamReceiveWindow:
+          this.streamShouldAutoTuneReceiveWindow,
+        sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+        shouldAutoTuneSessionReceiveWindow:
+          this.sessionShouldAutoTuneReceiveWindow,
+        maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit
+      })
+      const retObj = {
+        control: capsuleSession,
+        creator: capsuleSession,
+        path,
+        header,
+        peerAddress,
+        userData,
+        reliable: true,
+        object: this // My server
+      }
+      this.jsobj.onHttpWTSessionVisitor(retObj)
+      return
+    }
     const retObj = {
       control: stream,
       creator: stream.session,
