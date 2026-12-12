@@ -1,6 +1,7 @@
-import { BrowserParser } from './parser/browser/browserparser.js'
-import * as capsuleApi from './index.js'
+'use strict'
+const capsuleApi = require('./index.js')
+const { BrowserParser } = require('./parser/browser/browserparser.js')
 
 capsuleApi.setupBrowserParser({ BrowserParser })
 
-export * from './index.js'
+module.exports = { ...require('./index.js') }

@@ -1,25 +1,17 @@
-import { FlowController } from './quicheport/flowcontroller.js'
-import { WebTransportCapsules } from './parser/webtransportcapsules.js'
-import { debug } from './debug.js'
-
-// @ts-ignore
-import {
-  // @ts-ignore
+'use strict'
+const { FlowController } = require('./quicheport/flowcontroller.js')
+const { WebTransportCapsules } = require('./parser/webtransportcapsules.js')
+const { kSetStreamId } = require('./symbols.js')
+const { debug } = require('./debug.js')
+const {
   primordials,
-  // @ts-ignore
-  codes as ErrorCodes,
-  // @ts-ignore
+  codes: ErrorCodes,
   getWriter,
-  // @ts-ignore
   validateFunction,
-  // @ts-ignore
   validateObject,
-  // @ts-ignore
   validateInteger,
-  // @ts-ignore
   validateString
-  // @ts-ignore
-} from '@fails-components/webtransport-node-backports'
+} = require('@fails-components/webtransport-node-backports')
 
 // @ts-ignore
 const {
@@ -61,8 +53,6 @@ const {
   // @ts-ignore
   Uint8Array
 } = primordials
-
-export const kSetStreamId = Symbol('setStreamId')
 
 /**
  * WebTransport stream events
@@ -160,7 +150,7 @@ function handleReaderWake(inner) {
   wait?.resolve()
 }
 
-export class CapsuleWebTransportStream {
+class CapsuleWebTransportStream {
   #inner = {
     __proto__: null,
     /** @type {bigint | undefined} */
@@ -998,3 +988,9 @@ export class CapsuleWebTransportStream {
     return this.#inner.sendOrder
   }
 }
+
+exports.CapsuleWebTransportStream = CapsuleWebTransportStream
+/**
+ * @param {ConstructorParameters<typeof CapsuleWebTransportStream>[0]} options
+ */
+exports.createStream = (options) => new CapsuleWebTransportStream(options)

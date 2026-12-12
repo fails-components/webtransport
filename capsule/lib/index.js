@@ -1,15 +1,22 @@
-import { CapsuleWebTransportSession } from './session.js'
-import {
-  codes as ErrorCodes,
+'use strict'
+const { supportedVersions } = require('./parser/websocketcommon.js')
+// temporary import/export
+const {
+  readVarInt,
+  writeVarInt,
+  lengthVarInt
+} = require('./parser/bufferHelper.js')
+const { CapsuleWebTransportSession } = require('./session.js')
+const { createStream } = require('./stream.js')
+const {
+  codes: ErrorCodes,
   isUint8Array,
   primordials,
   validateBoolean,
   validateFunction,
   validateObject
-} from '@fails-components/webtransport-node-backports'
-import { WebTransportCapsules } from './parser/webtransportcapsules.js'
-
-export { supportedVersions } from './parser/websocketcommon.js'
+} = require('@fails-components/webtransport-node-backports')
+const { WebTransportCapsules } = require('./parser/webtransportcapsules.js')
 
 const {
   // @ts-ignore
@@ -18,14 +25,14 @@ const {
   NumberIsInteger
 } = primordials
 
-export const SETTINGS_WT_ENABLED = 0x2b67
-export const SETTINGS_WT_INITIAL_MAX_DATA = 0x2b61
-export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI = 0x2b62
-export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_LOCAL = 0x2b63
-export const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE = 0x2b66
-export const SETTINGS_WT_INITIAL_MAX_STREAMS_UNI = 0x2b64
-export const SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI = 0x2b65
-export const SETTINGS_WT_SET = [
+const SETTINGS_WT_ENABLED = 0x2b67
+const SETTINGS_WT_INITIAL_MAX_DATA = 0x2b61
+const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI = 0x2b62
+const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_LOCAL = 0x2b63
+const SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE = 0x2b66
+const SETTINGS_WT_INITIAL_MAX_STREAMS_UNI = 0x2b64
+const SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI = 0x2b65
+const SETTINGS_WT_SET = [
   SETTINGS_WT_ENABLED,
   SETTINGS_WT_INITIAL_MAX_DATA,
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
@@ -54,7 +61,7 @@ let WebSocketParser
  * @param {typeof import("./parser/node/websocketparser.js").WebSocketParser} options.WebSocketParser
  */
 
-export function setupNodejsParser({
+function setupNodejsParser({
   Http2CapsuleParser: Http2CapsuleParserImport,
   WebSocketParser: WebSocketParserImport
 }) {
@@ -72,7 +79,7 @@ let BrowserParser
  * @param {typeof import("./parser/browser/browserparser.js").BrowserParser} options.BrowserParser
  */
 
-export function setupBrowserParser({ BrowserParser: BrowserParserImport }) {
+function setupBrowserParser({ BrowserParser: BrowserParserImport }) {
   BrowserParser = BrowserParserImport
 }
 /**
@@ -134,7 +141,7 @@ function validateNumberOrBigIntOrUndefined(value, name) {
  * @param {Uint8Array} [options.head] some initial bytes, that arrived before flow control.
  * @returns  {CapsuleWebTransportSession}
  */
-export function createCapsuleWebtransportSession(options) {
+function createCapsuleWebtransportSession(options) {
   validateObject(options, 'options')
   const {
     ws,
@@ -369,7 +376,8 @@ export function createCapsuleWebtransportSession(options) {
         initialStreamSendWindowOffsetUnidi,
         initialStreamReceiveWindowOffset,
         streamShouldAutoTuneReceiveWindow,
-        streamReceiveWindowSizeLimit
+        streamReceiveWindowSizeLimit,
+        createStream
       })
       session.setCapsuleSink(capsules.capsuleSink)
       if (installCloseHandlers) {
@@ -391,4 +399,21 @@ export function createCapsuleWebtransportSession(options) {
 }
 
 // temporary export
-export { readVarInt, writeVarInt, lengthVarInt } from './parser/bufferHelper.js'
+
+module.exports = {
+  supportedVersions,
+  readVarInt,
+  writeVarInt,
+  lengthVarInt,
+  SETTINGS_WT_ENABLED,
+  SETTINGS_WT_INITIAL_MAX_DATA,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_LOCAL,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
+  SETTINGS_WT_SET,
+  setupNodejsParser,
+  setupBrowserParser,
+  createCapsuleWebtransportSession
+}

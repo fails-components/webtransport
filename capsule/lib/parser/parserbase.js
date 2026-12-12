@@ -1,4 +1,5 @@
-import { WebTransportCapsules } from './webtransportcapsules.js'
+'use strict'
+const { WebTransportCapsules } = require('./webtransportcapsules.js')
 
 /**
  *
@@ -12,7 +13,7 @@ import { WebTransportCapsules } from './webtransportcapsules.js'
  * @typedef {{}} ParserBaseInit
  */
 
-export class ParserBase {
+class ParserBase {
   constructor(/* options */) {
     /** @type  {CapsuleSink|undefined}  */
     this.capsSink = undefined
@@ -81,3 +82,5 @@ export class ParserBase {
     throw new Error('Implement closeHttp2Stream in derived Class')
   }
 }
+
+exports.ParserBase = ParserBase

@@ -1,5 +1,6 @@
-import { ParserBaseHttp2 } from '../parserbasehttp2.js'
-import {
+'use strict'
+const { ParserBaseHttp2 } = require('../parserbasehttp2.js')
+const {
   lengthVarInt,
   readVarInt,
   writeVarInt,
@@ -7,14 +8,11 @@ import {
   getUint8ArraysfromBuffer,
   advanceBufferBy,
   detachReadBuffers
-} from '../bufferHelper.js'
-
-import {
-  // @ts-ignore
+} = require('../bufferHelper.js')
+const {
   primordials,
-  // @ts-ignore
-  codes as ErrorCodes
-} from '@fails-components/webtransport-node-backports'
+  codes: ErrorCodes
+} = require('@fails-components/webtransport-node-backports')
 
 const {
   // @ts-ignore
@@ -34,7 +32,7 @@ const {
   ERR_INVALID_STATE
 } = ErrorCodes
 
-export class Http2CapsuleParser extends ParserBaseHttp2 {
+class Http2CapsuleParser extends ParserBaseHttp2 {
   /**
    * @param {import('../parserbasehttp2.js').ParserHttp2Init} stream
    */
@@ -243,3 +241,5 @@ export class Http2CapsuleParser extends ParserBaseHttp2 {
     return false
   }
 }
+
+exports.Http2CapsuleParser = Http2CapsuleParser

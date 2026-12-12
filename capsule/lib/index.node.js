@@ -1,7 +1,8 @@
-import { Http2CapsuleParser } from './parser/node/capsuleparser.js'
-import { WebSocketParser } from './parser/node/websocketparser.js'
-import { BrowserParser } from './parser/browser/browserparser.js'
-import * as capsuleApi from './index.js'
+'use strict'
+const capsuleApi = require('./index.js')
+const { Http2CapsuleParser } = require('./parser/node/capsuleparser.js')
+const { WebSocketParser } = require('./parser/node/websocketparser.js')
+const { BrowserParser } = require('./parser/browser/browserparser.js')
 
 capsuleApi.setupNodejsParser({
   Http2CapsuleParser,
@@ -9,4 +10,4 @@ capsuleApi.setupNodejsParser({
 })
 capsuleApi.setupBrowserParser({ BrowserParser })
 
-export * from './index.js'
+module.exports = { ...require('./index.js') }
