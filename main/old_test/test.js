@@ -30,9 +30,15 @@ if (process.argv.some((el) => el === 'nodenativeserver')) {
   nodenativequicServer = true
 }
 
+let forceCapsules = false
 if (process.argv.some((el) => el === 'nodenative')) {
   nodenativequicServer = true
   nodenativequicClient = true
+}
+if (process.argv.some((el) => el === 'nodenativecapsule')) {
+  nodenativequicServer = true
+  nodenativequicClient = true
+  forceCapsules = true
 }
 
 async function run() {
@@ -55,7 +61,8 @@ async function run() {
         )
       }
     ],
-    nodenativequic: nodenativequicClient
+    nodenativequic: nodenativequicClient,
+    forceCapsules
   })
   await Promise.all([badClient.ready, badClient.closed])
     .then(() => {
@@ -94,7 +101,8 @@ async function run() {
       secret: 'mysecret',
       cert: certificate.cert, // unclear if it is the correct format
       privKey: certificate.private,
-      nodenativequic: nodenativequicServer
+      nodenativequic: nodenativequicServer,
+      forceCapsules
     })
   } else {
     httpserver = new Http2Server({
@@ -121,7 +129,8 @@ async function run() {
     serverCertificateHashes: [
       { algorithm: 'sha-256', value: certificate.hash }
     ],
-    nodenativequic: nodenativequicClient
+    nodenativequic: nodenativequicClient,
+    forceCapsules
   })
   client.closed
     .then(() => {

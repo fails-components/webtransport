@@ -26,6 +26,7 @@
     "test:node:native:server": "node index.js node http3:native:server",
     "test:node:native:client": "node index.js node http3:native:client",
     "test:node:native": "node index.js node http3:native",
+    "test:node:native:capsule": "node index.js node http3:native:capsule",
     "test:node:http2": "node index.js node http2",
     "test:chromium": "node index.js chromium http3",
     "test:chromium:native": "node index.js chromium http3:native",

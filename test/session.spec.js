@@ -16,6 +16,7 @@ describe('session', function () {
   const browser = process.env.BROWSER
   let nodenativequic = false
   if (process.env.USE_HTTP3_NODE_NATIVE === 'true') nodenativequic = true
+  const forceCapsules = process.env.USE_HTTP3_CAPSULE === 'true'
   const handshakemess =
     (browser !== 'firefox' &&
       (browser !== 'localserver' || !navigator.userAgent.includes('Gecko/'))) ||
@@ -36,7 +37,8 @@ describe('session', function () {
     ],
     // @ts-ignore
     forceReliable,
-    nodenativequic
+    nodenativequic,
+    forceCapsules
   }
 
   if (process.env.NO_CERT_HASHES === 'true')

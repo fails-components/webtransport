@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@fails-components/webtransport",
   "version": "1.6.14",
   "description": "A component to add webtransport support (server and client) to node.js using libquiche",
@@ -24,6 +24,7 @@
     "oldtest": "node old_test/run.js",
     "oldtesthttp2": "node old_test/run.js http2",
     "oldtestnative": "node old_test/run.js nodenative",
+    "oldtestnativecapsule": "node old_test/run.js nodenativecapsule",
     "oldtestnativeclient": "node old_test/run.js nodenativeclient",
     "oldtestnativeserver": "node old_test/run.js nodenativeserver",
     "lint": "eslint lib old_test"

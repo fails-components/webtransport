@@ -50,13 +50,17 @@ export async function createServer() {
       secret: 'mysecret',
       cert: certificate.cert, // unclear if it is the correct format
       privKey: certificate.private,
-      nodenativequic: process.env.USE_HTTP3_NODE_NATIVE === 'true'
+      nodenativequic: process.env.USE_HTTP3_NODE_NATIVE === 'true',
+      forceCapsules: process.env.USE_HTTP3_CAPSULE === 'true'
     })
   }
 
   let adjustlimit = 1
   let adjustlimituni = 1
-  if (process.env.USE_HTTP2 === 'true') {
+  if (
+    process.env.USE_HTTP2 === 'true' ||
+    process.env.USE_HTTP3_CAPSULE === 'true'
+  ) {
     adjustlimit = 0
     adjustlimituni = 0
   }

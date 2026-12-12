@@ -15,6 +15,7 @@ describe('unidirectional streams', function () {
   if (process.env.USE_HTTP2 === 'true') forceReliable = true
   let nodenativequic = false
   if (process.env.USE_HTTP3_NODE_NATIVE === 'true') nodenativequic = true
+  const forceCapsules = process.env.USE_HTTP3_CAPSULE === 'true'
 
   const wtOptions = {
     serverCertificateHashes: [
@@ -25,7 +26,8 @@ describe('unidirectional streams', function () {
     ],
     // @ts-ignore
     forceReliable,
-    nodenativequic
+    nodenativequic,
+    forceCapsules
   }
   if (process.env.NO_CERT_HASHES === 'true')
     // @ts-ignore
