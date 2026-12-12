@@ -1,4 +1,5 @@
 .env
+.env.local
 files
 **/node_modules
 build_*
