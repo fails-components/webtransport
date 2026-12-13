@@ -212,7 +212,8 @@ class Http2CapsuleParser extends ParserBaseHttp2 {
   }
 
   initialParametersMandatory() {
-    return false;
+    // Temporarily set, until support for Settings in node.js is added
+    return this.isQuic;
   }
 }
 
