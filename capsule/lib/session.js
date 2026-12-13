@@ -14,8 +14,6 @@ const {
   // @ts-ignore
   BigInt,
   // @ts-ignore
-  Error,
-  // @ts-ignore
   FunctionPrototypeBind,
   // @ts-ignore
   MathCeil,
@@ -319,7 +317,9 @@ class CapsuleWebTransportSession {
       !inner.streamIdMngrBi ||
       !inner.streamIdMngrUni
     )
-      throw new Error('No capsParser etc set in sendInitialParameters');
+      throw new ERR_INVALID_STATE(
+        'No capsParser etc set in sendInitialParameters',
+      );
     if (!skip || inner.capsParser.initialParametersMandatory()) {
       inner.flowController.sendWindowUpdate();
       inner.streamIdMngrBi.sendMaxStreamsFrameInitial();
@@ -369,7 +369,7 @@ class CapsuleWebTransportSession {
       const streamid = inner.streamIdMngrUni.getNextOutgoingStreamId();
       const item = inner.orderUniStreams.pop();
       if (!item) {
-        throw new Error('Expected item in orderUniStreams');
+        throw new ERR_INVALID_STATE('Expected item in orderUniStreams');
       }
       const { priority, stream } = item;
       stream[kSetStreamId](streamid);
@@ -483,7 +483,7 @@ class CapsuleWebTransportSession {
       const streamid = inner.streamIdMngrBi.getNextOutgoingStreamId();
       const item = inner.orderBiStreams.pop();
       if (!item) {
-        throw new Error('Expected item in orderBiStreams');
+        throw new ERR_INVALID_STATE('Expected item in orderBiStreams');
       }
       const { priority, stream } = item;
       inner.capsParser.writeCapsule({
@@ -616,7 +616,9 @@ class CapsuleWebTransportSession {
     inner.capsParser.sendClose({ code: code ?? 0, reason: msg ?? '' }); // This includes for ws closing the session!
     // should also close the stream
     inner.datagramsWaiting.forEach((el) =>
-      el.promise.reject(new Error(msg ?? 'Webtransport Session was closed')),
+      el.promise.reject(
+        new ERR_INVALID_STATE(msg ?? 'Webtransport Session was closed'),
+      ),
     );
     inner.closed = true;
     inner.closedPromise.resolve();
@@ -771,7 +773,7 @@ class CapsuleWebTransportSession {
           outChunk.promise.resolve(outChunk.id);
         } else {
           // should never happen
-          outChunk?.promise.reject(new Error('internal error'));
+          outChunk?.promise.reject(new ERR_INVALID_STATE('internal error'));
         }
       }
       if (inner.datagramsWaiting.length > 0) {

@@ -25,8 +25,6 @@ const {
   // @ts-ignore
   BigInt,
   // @ts-ignore
-  Error,
-  // @ts-ignore
   FunctionPrototypeBind,
   // @ts-ignore
   Number,
@@ -57,6 +55,8 @@ const { debug } = require('./debug.js');
 const {
   // @ts-ignore
   ERR_INVALID_ARG_TYPE,
+  // @ts-ignore
+  ERR_INVALID_STATE,
 } = ErrorCodes;
 
 /**
@@ -255,7 +255,7 @@ class CapsuleWebTransportStream {
     }
     inner.sessionControl = sessionControl;
     if (typeof sessionControl === 'undefined') {
-      throw new Error('No sessionControl, you crazy person');
+      throw new ERR_INVALID_STATE('No sessionControl, you crazy person');
     }
     inner.unidirectional = unidirectional;
     inner.incoming = incoming;
@@ -296,7 +296,7 @@ class CapsuleWebTransportStream {
   [kSetStreamId](streamid) {
     const inner = this.#inner;
     if (typeof inner.streamid !== 'undefined')
-      throw new Error('Streamid is already set');
+      throw new ERR_INVALID_STATE('Streamid is already set');
     inner.streamid = streamid;
     inner.wtCapsules?.setParserTarget(streamid, this.#parserTarget);
     this.#maySendInitialParameters();
@@ -437,7 +437,7 @@ class CapsuleWebTransportStream {
           if (typeof payload !== 'undefined') {
             let payl = payload;
             if (TypedArrayPrototypeGetByteLength(payl) === 0 && !cur.fin) {
-              throw new Error(
+              throw new ERR_INVALID_STATE(
                 'Trying to send zero length capsule without a fin',
               );
             }
@@ -868,7 +868,7 @@ class CapsuleWebTransportStream {
   async *[Symbol.asyncIterator]() {
     const inner = this.#inner;
     if (inner.iteratorLocked) {
-      throw new Error('Stream is already being read');
+      throw new ERR_INVALID_STATE('Stream is already being read');
     }
     inner.stopReading = false;
     inner.iteratorLocked = true;
