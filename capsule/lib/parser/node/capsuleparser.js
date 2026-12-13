@@ -1,7 +1,10 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
 } = require('@fails-components/webtransport-node-backports');
 
 const {
@@ -17,6 +20,8 @@ const {
   Uint8Array,
 } = primordials;
 
+// === SHARED CAPSULE CODE ===
+
 const { ParserBaseHttp2 } = require('../parserbasehttp2.js');
 const {
   lengthVarInt,
@@ -27,11 +32,6 @@ const {
   advanceBufferBy,
   detachReadBuffers,
 } = require('../bufferHelper.js');
-
-const {
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
 
 class Http2CapsuleParser extends ParserBaseHttp2 {
   /**

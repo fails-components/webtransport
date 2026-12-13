@@ -1,7 +1,16 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED, // TODO backport
+    // @ts-ignore
+    ERR_INVALID_ARG_TYPE,
+    // @ts-ignore
+    ERR_INVALID_ARG_VALUE,
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
   validateBoolean,
   validateFunction,
   validateObject,
@@ -29,28 +38,19 @@ const {
   TypedArrayPrototypeGetByteLength,
 } = primordials;
 
+const { debug } = require('./debug.js');
+
+// === SHARED CAPSULE CODE ===
+
 const { WebTransportCapsules } = require('./parser/webtransportcapsules.js');
 const { FlowController } = require('./quicheport/flowcontroller.js');
 const { StreamIdManager } = require('./quicheport/streamidmanager.js');
 const { createStream } = require('./stream.js');
 const { kSetCapsules, kSetStreamId } = require('./symbols.js');
-const { debug } = require('./debug.js');
 
 /**
  * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase
  */
-
-// @ts-ignore
-const {
-  // @ts-ignore
-  ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED, // TODO backport
-  // @ts-ignore
-  ERR_INVALID_ARG_TYPE,
-  // @ts-ignore
-  ERR_INVALID_ARG_VALUE,
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
 
 // copied from node.js
 const kEmptyObject = { __proto__: null };

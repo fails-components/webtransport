@@ -1,7 +1,11 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    ERR_INVALID_ARG_TYPE,
+    ERR_INVALID_ARG_VALUE,
+    ERR_OUT_OF_RANGE,
+  },
   isUint8Array,
   validateBoolean,
   validateFunction,
@@ -15,7 +19,11 @@ const {
   NumberIsInteger,
   // @ts-ignore
   SymbolAsyncIterator,
+  // @ts-ignore
+  globalThis,
 } = primordials;
+
+// === SHARED CAPSULE CODE ===
 
 const { supportedVersions } = require('./parser/websocketcommon.js');
 // Temporary import/export
@@ -45,9 +53,6 @@ const SETTINGS_WT_SET = [
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
 ];
 
-// @ts-ignore
-const { ERR_INVALID_ARG_TYPE, ERR_OUT_OF_RANGE, ERR_INVALID_ARG_VALUE } =
-  ErrorCodes;
 
 /**
  * @type {typeof import("./parser/node/capsuleparser.js").Http2CapsuleParser}}

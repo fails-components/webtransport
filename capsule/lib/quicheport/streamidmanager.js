@@ -1,7 +1,10 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
 } = require('@fails-components/webtransport-node-backports');
 
 const {
@@ -9,6 +12,8 @@ const {
   BigInt,
   // @ts-ignore
   Number,
+  // @ts-ignore
+  NumberMAX_SAFE_INTEGER,
   // @ts-ignore
   Set,
   // @ts-ignore
@@ -19,12 +24,9 @@ const {
   SetPrototypeHas,
 } = primordials;
 
-const {
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
-
 const { debug } = require('../debug.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * @typedef {object} StreamIdClient
@@ -92,7 +94,7 @@ class StreamIdManager {
     // received, but are nonetheless available to be created.
     this.availableStreams = new Set();
 
-    this.largestPeerCreatedStreamId = BigInt(Number.MAX_SAFE_INTEGER);
+    this.largestPeerCreatedStreamId = BigInt(NumberMAX_SAFE_INTEGER);
 
     // If true, then the stream limit will never be increased.
     this.stopIncreasingIncomingMaxStreams = false;
@@ -277,7 +279,7 @@ class StreamIdManager {
     // Calculate increment of incoming_stream_count_ by creating stream_id.
     const delta = 1n << 2n;
     const leastNewStreamId =
-      this.largestPeerCreatedStreamId === BigInt(Number.MAX_SAFE_INTEGER) ?
+      this.largestPeerCreatedStreamId === BigInt(NumberMAX_SAFE_INTEGER) ?
         this.getFirstIncomingStreamId() :
         this.largestPeerCreatedStreamId + delta;
     const streamCountIncrement = (streamId - leastNewStreamId) / delta + 1n;
@@ -322,7 +324,7 @@ class StreamIdManager {
     }
     // For peer created streams, we also need to consider available streams.
     return (
-      this.largestPeerCreatedStreamId === BigInt(Number.MAX_SAFE_INTEGER) ||
+      this.largestPeerCreatedStreamId === BigInt(NumberMAX_SAFE_INTEGER) ||
       id > this.largestPeerCreatedStreamId ||
       SetPrototypeHas(this.availableStreams, id)
     );

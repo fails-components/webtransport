@@ -1,7 +1,12 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_INVALID_ARG_TYPE,
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
   getWriter,
   validateFunction,
   validateObject,
@@ -33,7 +38,7 @@ const {
   // @ts-ignore
   PromiseWithResolvers,
   // @ts-ignore
-  Symbol,
+  SymbolAsyncIterator,
   // @ts-ignore
   TypedArrayPrototypeGetBuffer,
   // @ts-ignore
@@ -46,18 +51,14 @@ const {
   Uint8Array,
 } = primordials;
 
+const { debug } = require('./debug.js');
+const { setTimeout } = globalThis;
+
+// === SHARED CAPSULE CODE ===
+
 const { FlowController } = require('./quicheport/flowcontroller.js');
 const { WebTransportCapsules } = require('./parser/webtransportcapsules.js');
 const { kSetStreamId } = require('./symbols.js');
-const { debug } = require('./debug.js');
-
-// @ts-ignore
-const {
-  // @ts-ignore
-  ERR_INVALID_ARG_TYPE,
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
 
 /**
  * WebTransport stream events
@@ -143,7 +144,6 @@ const {
  */
 
 let processnextTick = (/** @type {{ (): void;  }} */ func) =>
-  // eslint-disable-next-line no-undef -- setTimeout is a runtime global
   setTimeout(func, 0);
 // @ts-ignore
 if (typeof process !== 'undefined') processnextTick = process.nextTick;
@@ -329,7 +329,6 @@ class CapsuleWebTransportStream {
     function processRead() {
       if (inner.readerWait && !inner.readerWaitTimeOut) {
         inner.readerWaitTimeOut = true;
-        // eslint-disable-next-line no-undef -- setTimeout is a runtime global
         setTimeout(handleReaderWake, 0, inner);
       }
     }
@@ -865,7 +864,7 @@ class CapsuleWebTransportStream {
    * Non-readable streams return an immediately-finished iterator.
    * @yields {Uint8Array[]}
    */
-  async *[Symbol.asyncIterator]() {
+  async *[SymbolAsyncIterator]() {
     const inner = this.#inner;
     if (inner.iteratorLocked) {
       throw new ERR_INVALID_STATE('Stream is already being read');
