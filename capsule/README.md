@@ -10,20 +10,20 @@ WebTransport-over-capsules implementation for Node.js and browsers (supporting `
 npm run lint
 ```
 
-### Syncing with Node.js Core (`lib/internal/capsule`)
+### Syncing with Node.js Core (`lib/internal/capsules`)
 
-This package shares its core implementation with Node.js's `lib/internal/capsule/` directory. Each shared `.js` file keeps its environment-specific imports at the top, followed by the marker comment:
+This package shares its core implementation with Node.js's `lib/internal/capsules/` directory. Each shared `.js` file keeps its environment-specific imports at the top, followed by the marker comment:
 
 ```js
 // === SHARED CAPSULE CODE ===
 ```
 
-Everything from that marker to EOF is kept identical between `lib/` and Node.js's `lib/internal/capsule/`.
+Everything from that marker to EOF is kept identical between `lib/` and Node.js's `lib/internal/capsules/`.
 
 To sync shared code from a Node.js checkout into this package:
 
 ```bash
-node sync.mjs <path/to/node/lib/internal/capsule> [--check] [--dry-run]
+node sync.mjs <path/to/node/lib/internal/capsules> [--check] [--dry-run]
 ```
 
 - `--check`: Verify all shared files are in sync without modifying anything (exits non-zero if out of sync).

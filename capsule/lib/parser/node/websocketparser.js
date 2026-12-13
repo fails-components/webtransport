@@ -36,8 +36,6 @@ const {
 
 const { debug } = require('../../debug.js');
 
-// === SHARED CAPSULE CODE ===
-
 const { randomBytes } = require('node:crypto');
 const {
   advanceBufferToOffset,
@@ -58,6 +56,8 @@ const {
   detachReadBuffers,
 } = require('../bufferHelper.js');
 const { ParserBaseHttp2 } = require('../parserbasehttp2.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream

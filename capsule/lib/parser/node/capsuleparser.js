@@ -20,8 +20,6 @@ const {
   Uint8Array,
 } = primordials;
 
-// === SHARED CAPSULE CODE ===
-
 const { ParserBaseHttp2 } = require('../parserbasehttp2.js');
 const {
   lengthVarInt,
@@ -32,6 +30,8 @@ const {
   advanceBufferBy,
   detachReadBuffers,
 } = require('../bufferHelper.js');
+
+// === SHARED CAPSULE CODE ===
 
 class Http2CapsuleParser extends ParserBaseHttp2 {
   /**

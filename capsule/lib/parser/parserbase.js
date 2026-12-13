@@ -7,9 +7,9 @@ const {
 } = require('@fails-components/webtransport-node-backports');
 const { TextEncoder } = globalThis;
 
-// === SHARED CAPSULE CODE ===
-
 const { WebTransportCapsules } = require('./webtransportcapsules.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  *

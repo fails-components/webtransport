@@ -54,11 +54,11 @@ const {
 const { debug } = require('./debug.js');
 const { setTimeout } = globalThis;
 
-// === SHARED CAPSULE CODE ===
-
 const { FlowController } = require('./quicheport/flowcontroller.js');
 const { WebTransportCapsules } = require('./parser/webtransportcapsules.js');
 const { kSetStreamId } = require('./symbols.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * WebTransport stream events
