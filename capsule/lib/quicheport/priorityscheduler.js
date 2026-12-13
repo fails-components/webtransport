@@ -1,14 +1,20 @@
 'use strict';
-const { primordials } = require('@fails-components/webtransport-node-backports');
+const {
+  primordials,
+  codes: ErrorCodes,
+} = require('@fails-components/webtransport-node-backports');
 
 const {
-  // @ts-ignore
-  Error,
   // @ts-ignore
   ObjectEntries,
   // @ts-ignore
   ObjectKeys,
 } = primordials;
+
+const {
+  // @ts-ignore
+  ERR_INVALID_STATE,
+} = ErrorCodes;
 
 
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++
@@ -206,7 +212,7 @@ class BTreeScheduler {
   ShouldYield(streamId) {
     const stream = this.streams_[streamIdToKey(streamId)];
     if (!stream) {
-      throw new Error('ID not registered');
+      throw new ERR_INVALID_STATE('ID not registered');
     }
 
     if (this.schedule_.length === 0) {
@@ -254,7 +260,7 @@ class BTreeScheduler {
    */
   Register(streamId, priority) {
     if (this.streams_[streamIdToKey(streamId)]) {
-      throw new Error('ID already registered');
+      throw new ERR_INVALID_STATE('ID already registered');
     }
     this.streams_[streamIdToKey(streamId)] = new StreamEntry(priority.sendOrder);
   }
@@ -267,7 +273,7 @@ class BTreeScheduler {
       this.streams_[streamIdToKey(streamId)]
     );
     if (!it) {
-      throw new Error('Stream not registered');
+      throw new ERR_INVALID_STATE('Stream not registered');
     }
 
     if (it.scheduled()) {
@@ -285,7 +291,7 @@ class BTreeScheduler {
   UpdatePriority(streamId, newPriority) {
     const stream = this.streams_[streamIdToKey(streamId)];
     if (!stream) {
-      return new Error('ID not registered');
+      return new ERR_INVALID_STATE('ID not registered');
     }
 
     let sequenceNumber;
@@ -317,7 +323,7 @@ class BTreeScheduler {
   Schedule(streamId) {
     const streamIt = this.streams_[streamIdToKey(streamId)];
     if (!streamIt) {
-      return new Error('ID not registered');
+      return new ERR_INVALID_STATE('ID not registered');
     }
     if (streamIt.scheduled()) {
       return;
@@ -345,11 +351,11 @@ class BTreeScheduler {
   Deschedule(streamId) {
     const stream = this.streams_[streamIdToKey(streamId)];
     if (!stream) {
-      throw new Error('Stream not registered');
+      throw new ERR_INVALID_STATE('Stream not registered');
     }
 
     if (!stream.scheduled()) {
-      throw new Error('Stream not scheduled');
+      throw new ERR_INVALID_STATE('Stream not scheduled');
     }
     this.DescheduleStream(stream);
     stream.currentSequenceNumber = undefined;
@@ -399,7 +405,7 @@ class BTreeScheduler {
     );
 
     if (it === -1) {
-      throw new Error(
+      throw new ERR_INVALID_STATE(
         'Calling DescheduleStream() on an entry that is not in the schedule at ' +
           'the expected key.',
       );
@@ -455,7 +461,7 @@ class PriorityScheduler {
    */
   Register(streamId, priority) {
     if (this.streamToGroupMap_[streamIdToKey(streamId)]) {
-      throw new Error('Provided stream ID already registered');
+      throw new ERR_INVALID_STATE('Provided stream ID already registered');
     }
     if (!this.perGroupSchedulers_[sendGroupIdToKey(priority.sendGroupId)]) {
       this.perGroupSchedulers_[sendGroupIdToKey(priority.sendGroupId)] =
@@ -477,7 +483,7 @@ class PriorityScheduler {
   Unregister(streamId) {
     const stream = this.streamToGroupMap_[streamIdToKey(streamId)];
     if (!stream) {
-      throw new Error('Stream ID not registered');
+      throw new ERR_INVALID_STATE('Stream ID not registered');
     }
     const groupId = stream.sendGroupId;
     const groupScheduler = stream.perGroupScheduler;
@@ -499,7 +505,7 @@ class PriorityScheduler {
   UpdateSendOrder(streamId, newSendOrder) {
     const scheduler = this.SchedulerForStream(streamId);
     if (!scheduler) {
-      throw new Error('Stream ID not registered');
+      throw new ERR_INVALID_STATE('Stream ID not registered');
     }
     return scheduler.UpdatePriority(streamId, newSendOrder);
   }
@@ -511,12 +517,12 @@ class PriorityScheduler {
   UpdateSendGroup(streamId, newSendGroup) {
     const scheduler = this.SchedulerForStream(streamId);
     if (!scheduler) {
-      throw new Error('Stream ID not registered');
+      throw new ERR_INVALID_STATE('Stream ID not registered');
     }
     const isScheduled = scheduler.IsScheduled(streamId);
     const sendOrder = scheduler.GetPriorityFor(streamId);
     if (sendOrder == null) {
-      throw new Error(
+      throw new ERR_INVALID_STATE(
         'Stream registered at the top level scheduler, but not at the per-group one',
       );
     }
@@ -537,7 +543,7 @@ class PriorityScheduler {
   ShouldYield(streamId) {
     const stream = this.streamToGroupMap_[streamIdToKey(streamId)];
     if (!stream) {
-      throw new Error('Stream ID not registered');
+      throw new ERR_INVALID_STATE('Stream ID not registered');
     }
     const { sendGroupId, perGroupScheduler } = stream;
 
@@ -576,7 +582,7 @@ class PriorityScheduler {
 
     const scheduler = this.perGroupSchedulers_[sendGroupIdToKey(groupId)];
     if (!scheduler) {
-      throw new Error('Scheduled a group with no per-group scheduler attached');
+      throw new ERR_INVALID_STATE('Scheduled a group with no per-group scheduler attached');
     }
     const result = scheduler.PopFront();
     if (typeof result === 'undefined') {
@@ -598,7 +604,7 @@ class PriorityScheduler {
   Schedule(streamId) {
     const it = this.streamToGroupMap_[streamIdToKey(streamId)];
     if (!it) {
-      return new Error('Stream ID not registered');
+      return new ERR_INVALID_STATE('Stream ID not registered');
     }
     const { sendGroupId, perGroupScheduler } = it;
     this.activeGroups_.Schedule(sendGroupId);

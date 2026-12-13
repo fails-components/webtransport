@@ -1,10 +1,12 @@
 'use strict';
-const { primordials } = require('@fails-components/webtransport-node-backports');
+const {
+  codes: ErrorCodes,
+} = require('@fails-components/webtransport-node-backports');
 
 const {
   // @ts-ignore
-  Error,
-} = primordials;
+  ERR_METHOD_NOT_IMPLEMENTED,
+} = ErrorCodes;
 
 const { WebTransportCapsules } = require('./webtransportcapsules.js');
 
@@ -37,7 +39,7 @@ class ParserBase {
    */
 
   parseData(data) {
-    throw new Error('Implement parseData in derived Class');
+    throw new ERR_METHOD_NOT_IMPLEMENTED('parseData()');
   }
 
   /**
@@ -46,7 +48,7 @@ class ParserBase {
    */
 
   writeCapsule({ type, headerVints, payload, end }) {
-    throw new Error('Implement writeCapsule in derived Class');
+    throw new ERR_METHOD_NOT_IMPLEMENTED('writeCapsule()');
   }
 
   /**
@@ -54,7 +56,7 @@ class ParserBase {
    * @returns {boolean}
    */
   initialParametersMandatory() {
-    throw new Error('Implement initialParametersMandatory in derived Class');
+    throw new ERR_METHOD_NOT_IMPLEMENTED('initialParametersMandatory()');
   }
 
   /**
@@ -83,7 +85,7 @@ class ParserBase {
    */
 
   closeStream(code) {
-    throw new Error('Implement closeHttp2Stream in derived Class');
+    throw new ERR_METHOD_NOT_IMPLEMENTED('closeStream()');
   }
 
   /**

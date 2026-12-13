@@ -1,11 +1,12 @@
 'use strict';
-const { primordials } = require('@fails-components/webtransport-node-backports');
+const {
+  primordials,
+  codes: ErrorCodes,
+} = require('@fails-components/webtransport-node-backports');
 
 const {
   // @ts-ignore
   BigInt,
-  // @ts-ignore
-  Error,
   // @ts-ignore
   Number,
   // @ts-ignore
@@ -17,6 +18,11 @@ const {
   // @ts-ignore
   SetPrototypeHas,
 } = primordials;
+
+const {
+  // @ts-ignore
+  ERR_INVALID_STATE,
+} = ErrorCodes;
 
 const { debug } = require('../debug.js');
 
@@ -147,7 +153,7 @@ class StreamIdManager {
    */
   setMaxOpenIncomingStreams(maxOpenStreams) {
     if (this.incomingStreamCount > 0)
-      throw new Error(
+      throw new ERR_INVALID_STATE(
         'non-zero incoming stream count ' +
           this.incomingStreamCount +
           +' when setting max incoming stream to ' +
@@ -188,7 +194,7 @@ class StreamIdManager {
 
   sendMaxStreamsFrame() {
     if (this.incomingAdvertisedMaxStreams >= this.incomingActualMaxStreams)
-      throw new Error(
+      throw new ERR_INVALID_STATE(
         'this.incomingAdvertisedMaxStreams >= this.incomingActualMaxStreams' +
           this.incomingAdvertisedMaxStreams +
           'vs.' +
@@ -235,7 +241,7 @@ class StreamIdManager {
 
   getNextOutgoingStreamId() {
     if (this.outgoingStreamCount >= this.outgoingMaxStreams)
-      throw new Error(
+      throw new ERR_INVALID_STATE(
         'Attempt to allocate a new outgoing stream that would exceed the ' +
           'limit (' +
           +Number(this.outgoingMaxStreams) +

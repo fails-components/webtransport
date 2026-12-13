@@ -14,8 +14,6 @@ const {
   // @ts-ignore
   BigUint64Array,
   // @ts-ignore
-  Error,
-  // @ts-ignore
   MathFloor,
   // @ts-ignore
   MathMin,
@@ -757,7 +755,7 @@ class WebSocketParser extends ParserBaseHttp2 {
     const maskstate = this.writeHeader(bufferstate, { opcode, plength, mask });
 
     if (bufferstate.offset !== headlength)
-      throw new Error('Headlength does not match pos');
+      throw new ERR_INVALID_STATE('Headlength does not match pos');
 
     if (maskstate && payload)
       applyMask(maskstate, payload, 0, payload.byteLength);
@@ -783,7 +781,7 @@ class WebSocketParser extends ParserBaseHttp2 {
         stream.close(0x00 /* aka NGHTTP2_NO_ERROR */);
       });
     } else if (stream.end) stream.end();
-    else throw new Error('http2:session not close method');
+    else throw new ERR_INVALID_STATE('http2:session has no close method');
   }
 
   initialParametersMandatory() {

@@ -12,8 +12,6 @@ const {
   // @ts-ignore
   BigInt,
   // @ts-ignore
-  Error,
-  // @ts-ignore
   NumberIsInteger,
   // @ts-ignore
   SymbolAsyncIterator,
@@ -356,7 +354,13 @@ function createCapsuleWebtransportSession(options) {
     );
     initialBidirectionalSendStreams = BigInt(remoteBidirectionalStreams ?? 0);
     initialUnidirectionalSendStreams = BigInt(remoteUnidirectionalStreams ?? 0);
-  } else throw new Error('neighter a Http2Stream or a ws object supplied');
+  } else {
+    throw new ERR_INVALID_ARG_VALUE(
+      'options.ws|options.stream',
+      options,
+      'must supply a stream or ws object',
+    );
+  }
   const capsuleSession = new CapsuleWebTransportSession({
     isclient,
     createParser: (
@@ -380,7 +384,13 @@ function createCapsuleWebtransportSession(options) {
           });
         }
         if (head && head.byteLength > 0) session.parseData([head]);
-      } else throw new Error('neighter a Http2Stream or a ws object supplied');
+      } else {
+        throw new ERR_INVALID_ARG_VALUE(
+          'options.ws|options.stream',
+          options,
+          'must supply a stream or ws object',
+        );
+      }
       const capsules = new WebTransportCapsules({
         capsuleParser: session,
         nativesession,
