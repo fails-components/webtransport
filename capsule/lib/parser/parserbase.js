@@ -1,12 +1,13 @@
 'use strict';
 const {
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_METHOD_NOT_IMPLEMENTED,
+  },
 } = require('@fails-components/webtransport-node-backports');
+const { TextEncoder } = globalThis;
 
-const {
-  // @ts-ignore
-  ERR_METHOD_NOT_IMPLEMENTED,
-} = ErrorCodes;
+// === SHARED CAPSULE CODE ===
 
 const { WebTransportCapsules } = require('./webtransportcapsules.js');
 
@@ -63,7 +64,6 @@ class ParserBase {
    * @param {{code: number, reason: string}} arg
    */
   sendClose({ code, reason }) {
-    // eslint-disable-next-line no-undef -- TextEncoder is a runtime global
     const encoder = new TextEncoder();
     const payload = encoder.encode('AAAA' + reason);
     payload[0] = (code >> 24) & 0xff;

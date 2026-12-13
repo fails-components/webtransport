@@ -1,6 +1,8 @@
 'use strict';
 const { primordials } = require('@fails-components/webtransport-node-backports');
 
+// === SHARED CAPSULE CODE ===
+
 // @ts-ignore
 
 const {

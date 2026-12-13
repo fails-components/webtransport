@@ -1,7 +1,10 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
 } = require('@fails-components/webtransport-node-backports');
 
 const {
@@ -11,10 +14,7 @@ const {
   ObjectKeys,
 } = primordials;
 
-const {
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
+// === SHARED CAPSULE CODE ===
 
 
 // Ported from libquiche, QuicStreamIdManager so their license applies to the original in C++

@@ -1,7 +1,10 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
 } = require('@fails-components/webtransport-node-backports');
 
 const {
@@ -20,6 +23,8 @@ const {
   // @ts-ignore
   Number,
   // @ts-ignore
+  NumberMAX_SAFE_INTEGER,
+  // @ts-ignore
   NumberParseInt,
   // @ts-ignore
   TypedArrayPrototypeGetByteLength,
@@ -28,6 +33,10 @@ const {
   // @ts-ignore
   Uint8Array,
 } = primordials;
+
+const { debug } = require('../../debug.js');
+
+// === SHARED CAPSULE CODE ===
 
 const { randomBytes } = require('node:crypto');
 const {
@@ -49,12 +58,6 @@ const {
   detachReadBuffers,
 } = require('../bufferHelper.js');
 const { ParserBaseHttp2 } = require('../parserbasehttp2.js');
-const { debug } = require('../../debug.js');
-
-const {
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream
@@ -338,7 +341,7 @@ class WebSocketParser extends ParserBaseHttp2 {
 
               if (
                 typeof longlength !== 'undefined' &&
-                longlength <= BigInt(Number.MAX_SAFE_INTEGER)
+                longlength <= BigInt(NumberMAX_SAFE_INTEGER)
               ) {
                 plength = Number(longlength);
               } else {

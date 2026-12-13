@@ -12,6 +12,8 @@ const {
 
 const { debug } = require('../debug.js');
 
+// === SHARED CAPSULE CODE ===
+
 /**
  * @typedef {object} FlowControlable
  * @property {(windowOffset: bigint) => void} sendWindowUpdate Sends a window update for the given offset.

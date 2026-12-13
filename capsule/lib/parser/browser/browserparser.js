@@ -1,7 +1,10 @@
 'use strict';
 const {
   primordials,
-  codes: ErrorCodes,
+  codes: {
+    // @ts-ignore
+    ERR_INVALID_STATE,
+  },
 } = require('@fails-components/webtransport-node-backports');
 
 const {
@@ -19,6 +22,15 @@ const {
   Uint8Array,
 } = primordials;
 
+const { debug } = require('../../debug.js');
+
+function getConnectionRtt() {
+  // @ts-ignore
+  return globalThis.navigator?.connection?.rtt || 25;
+}
+
+// === SHARED CAPSULE CODE ===
+
 const { ParserBase } = require('../parserbase.js');
 const {
   lengthVarInt,
@@ -28,12 +40,6 @@ const {
   advanceBufferToOffset,
   detachReadBuffers,
 } = require('../bufferHelper.js');
-const { debug } = require('../../debug.js');
-
-const {
-  // @ts-ignore
-  ERR_INVALID_STATE,
-} = ErrorCodes;
 
 /**
  * @typedef {{ ws: WebSocket }} ParserWebsocketInit
@@ -175,8 +181,7 @@ class BrowserParser extends ParserBase {
    * @returns {number}
    */
   get smoothedRtt() {
-    // @ts-ignore
-    return navigator?.connection?.rtt || 25;
+    return getConnectionRtt();
   }
 }
 

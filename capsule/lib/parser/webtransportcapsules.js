@@ -19,6 +19,10 @@ const {
 } = primordials;
 
 const { debug } = require('../debug.js');
+const { TextDecoder } = globalThis;
+
+// === SHARED CAPSULE CODE ===
+
 const { PriorityScheduler } = require('../quicheport/priorityscheduler.js');
 const { kSetCapsules } = require('../symbols.js');
 const {
@@ -544,7 +548,6 @@ class WebTransportCapsules {
             )
               return;
             const code = readUint32(wbufferstate) || 0;
-            // eslint-disable-next-line no-undef -- TextDecoder is a runtime global
             const decoder = new TextDecoder();
             const reason =
               wbufferstate.size - wbufferstate.offset > 0 ?
