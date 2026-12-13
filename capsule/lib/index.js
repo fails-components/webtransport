@@ -23,8 +23,6 @@ const {
   globalThis,
 } = primordials;
 
-// === SHARED CAPSULE CODE ===
-
 const { supportedVersions } = require('./parser/websocketcommon.js');
 // Temporary import/export
 const {
@@ -35,6 +33,8 @@ const {
 const { CapsuleWebTransportSession } = require('./session.js');
 const { createStream } = require('./stream.js');
 const { WebTransportCapsules } = require('./parser/webtransportcapsules.js');
+
+// === SHARED CAPSULE CODE ===
 
 const SETTINGS_WT_ENABLED = 0x2b67;
 const SETTINGS_WT_INITIAL_MAX_DATA = 0x2b61;

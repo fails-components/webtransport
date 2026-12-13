@@ -29,8 +29,6 @@ function getConnectionRtt() {
   return globalThis.navigator?.connection?.rtt || 25;
 }
 
-// === SHARED CAPSULE CODE ===
-
 const { ParserBase } = require('../parserbase.js');
 const {
   lengthVarInt,
@@ -40,6 +38,8 @@ const {
   advanceBufferToOffset,
   detachReadBuffers,
 } = require('../bufferHelper.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * @typedef {{ ws: WebSocket }} ParserWebsocketInit

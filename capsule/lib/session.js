@@ -40,13 +40,13 @@ const {
 
 const { debug } = require('./debug.js');
 
-// === SHARED CAPSULE CODE ===
-
 const { WebTransportCapsules } = require('./parser/webtransportcapsules.js');
 const { FlowController } = require('./quicheport/flowcontroller.js');
 const { StreamIdManager } = require('./quicheport/streamidmanager.js');
 const { createStream } = require('./stream.js');
 const { kSetCapsules, kSetStreamId } = require('./symbols.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * @typedef {import('./parser/parserbase.js').ParserBase} ParserBase

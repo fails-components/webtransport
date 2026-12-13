@@ -1,8 +1,6 @@
 'use strict';
 const { primordials } = require('@fails-components/webtransport-node-backports');
 
-// === SHARED CAPSULE CODE ===
-
 const {
   // @ts-ignore
   ArrayPrototypePush,
@@ -19,6 +17,8 @@ const {
 } = primordials;
 
 const { ParserBase } = require('./parserbase.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * @typedef {import('node:http2').Http2Stream} Http2Stream

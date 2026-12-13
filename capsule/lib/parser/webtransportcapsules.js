@@ -21,8 +21,6 @@ const {
 const { debug } = require('../debug.js');
 const { TextDecoder } = globalThis;
 
-// === SHARED CAPSULE CODE ===
-
 const { PriorityScheduler } = require('../quicheport/priorityscheduler.js');
 const { kSetCapsules } = require('../symbols.js');
 const {
@@ -31,6 +29,8 @@ const {
   readUint32,
   getUint8ArrayfromBuffer,
 } = require('./bufferHelper.js');
+
+// === SHARED CAPSULE CODE ===
 
 /**
  * @typedef {import('./parserbase.js').ParserBase} ParserBase
