@@ -120,6 +120,26 @@ describe('session', function () {
       .with.property('message', handshakemess)
   })
 
+  it('should error when connecting to a hostname that does not exist', async () => {
+    client = new WebTransport(`https://nonexistent.invalid:39821`, {
+      quicConnectTimeout: 100,
+      webTransportConnectTimeout: 100,
+      ...wtOptions
+    })
+
+    const [closedResult, readyResult] = await Promise.all([
+      client.closed.catch((err) => err),
+      client.ready.catch((err) => err)
+    ])
+
+    expect(closedResult)
+      .to.be.a('WebTransportError')
+      .with.property('message', handshakemess)
+    expect(readyResult)
+      .to.be.a('WebTransportError')
+      .with.property('message', handshakemess)
+  })
+
   it('should error when connecting to a path that does not exist', async () => {
     client = new WebTransport(
       `${process.env.SERVER_URL}/non_existant`,
