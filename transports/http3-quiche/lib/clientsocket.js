@@ -73,7 +73,7 @@ export class Http3WebTransportClientSocket extends Http3WebTransportSocket {
       // TODO call close on all sessions
       this.cobj.closeClientInt()
       // close socket after sending close frames
-      this.socketInt.close()
+      if (this.socketInt) this.socketInt.close()
       this.closed = true
     })
   }
