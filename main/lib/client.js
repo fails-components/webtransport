@@ -120,6 +120,17 @@ export class HttpClient {
    * @param {import('./types').SessionCloseEvent} args
    */
   onClientError(args) {
+    if (this.quicconnectedProm) {
+      this.quicconnectedProm.reject(
+        new WebTransportError('Opening handshake failed.')
+      )
+      delete this.quicconnectedProm
+    } else if (this.webtransportProm) {
+      this.webtransportProm.reject(
+        new WebTransportError('Opening handshake failed.')
+      )
+      delete this.webtransportProm
+    }
     if (this.sessionobjint != null) {
       this.sessionobjint.onClose(args)
     }

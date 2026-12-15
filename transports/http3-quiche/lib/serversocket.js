@@ -79,7 +79,7 @@ export class Http3WebTransportServerSocket extends Http3WebTransportSocket {
 
   stopServer() {
     this.cobj.destroy()
-    this.socketInt.close()
+    if (this.socketInt) this.socketInt.close()
     this.closed = true
     // TODO call close on all sessions
   }

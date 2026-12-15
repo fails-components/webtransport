@@ -122,7 +122,7 @@ describe('session', function () {
 
   it('should error when connecting to a hostname that does not exist', async () => {
     client = new WebTransport(`https://nonexistent.invalid:39821`, {
-      quicConnectTimeout: 100,
+      quicConnectTimeout: 5000,
       webTransportConnectTimeout: 100,
       ...wtOptions
     })
