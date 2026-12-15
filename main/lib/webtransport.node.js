@@ -113,7 +113,6 @@ export class WebTransport extends WebTransportBase {
     if (!quicheLoadedReady && !args?.forceReliable)
       throw new Error('Lib quiche loading attempt did not end')
     if (checkQuicheInit) {
-      // eslint-disable-next-line no-unused-vars
       createUnreliableClient = function (/** @type {any} */ _client) {
         if (
           // @ts-ignore
@@ -125,9 +124,10 @@ export class WebTransport extends WebTransportBase {
         const uclient = new Http3WebTransportClient(args)
         uclient.closeClientInt = uclient.closeClient
         uclient.closeClient = socket.closeClient.bind(socket)
-        socket.init()
         socket.cobj = uclient
+        socket.jsobj = _client
         uclient.socket = socket
+        socket.init()
         return uclient
       }
     }

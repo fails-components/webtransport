@@ -342,12 +342,12 @@ export class HttpServer {
           socket = new Http3WebTransportServerSocket(this.args)
           this.transportInt = new Http3WebTransportServer(this.args)
           this.transportInt.stopServer = socket.stopServer.bind(socket)
-          socket.init()
           socket.cobj = this.transportInt
           // @ts-ignore
           socket.jsobj = this
           // @ts-ignore
           this.transportInt.socket = socket
+          socket.init()
           break
         case 'reliableOnly':
           // @ts-ignore
@@ -358,11 +358,11 @@ export class HttpServer {
             socket = new Http3WebTransportServerSocket(this.args)
             const server3 = new Http3WebTransportServer(this.args)
             server3.stopServer = socket.stopServer.bind(socket)
-            socket.init()
             server3.socket = socket
             socket.cobj = server3
             // @ts-ignore
             socket.jsobj = this
+            socket.init()
             // @ts-ignore
             const server2 = new Http2WebTransportServer(this.args)
             server2.jsobj = this
