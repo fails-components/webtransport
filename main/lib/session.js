@@ -105,20 +105,30 @@ export class HttpWTSession {
       this.drainingReject = reject
     })
 
+    /** @type {ReadableStreamDefaultController<WebTransportBidirectionalStream> | undefined} */
+    this.incomBiDiController = undefined
     /** @type {ReadableStream<WebTransportBidirectionalStream>} */
     // @ts-ignore
     this.incomingBidirectionalStreams = new ReadableStream({
       /** @param {ReadableStreamDefaultController<WebTransportBidirectionalStream>} controller */
       start: (controller) => {
         this.incomBiDiController = controller
+      },
+      cancel: () => {
+        delete this.incomBiDiController
       }
     })
+    /** @type {ReadableStreamDefaultController<WebTransportReceiveStream> | undefined} */
+    this.incomUniDiController = undefined
     /** @type {ReadableStream<WebTransportReceiveStream>} */
     // @ts-ignore
     this.incomingUnidirectionalStreams = new ReadableStream({
       /** @param {ReadableStreamDefaultController<WebTransportReceiveStream>} controller */
       start: (controller) => {
         this.incomUniDiController = controller
+      },
+      cancel: () => {
+        delete this.incomUniDiController
       }
     })
     /** @type {import("stream/web").ReadableByteStreamController | undefined} */
@@ -141,6 +151,11 @@ export class HttpWTSession {
               controller
             )
         }
+      },
+      cancel: () => {
+        if (this.incomDatagramControllerBytes_)
+          delete this.incomDatagramControllerBytes_
+        if (this.incomDatagramController_) delete this.incomDatagramController_
       },
       /** @type {undefined | 'bytes'} */
       type: undefined
@@ -585,12 +600,15 @@ export class HttpWTSession {
     this.resolveDatagramStats = []
     this.rejectDatagramStats = []
 
-    this.incomBiDiController.close()
-    this.incomUniDiController.close()
-    // @ts-ignore
+    this.incomBiDiController?.close()
+    delete this.incomBiDiController
+    this.incomUniDiController?.close()
+    delete this.incomUniDiController
     ;(
       this.incomDatagramController_ || this.incomDatagramControllerBytes_
-    ).close()
+    )?.close()
+    delete this.incomDatagramController_
+    delete this.incomDatagramControllerBytes_
     // this.outgoDatagramController.error(errorcode)
     this.state = 'closed'
 
@@ -645,9 +663,9 @@ export class HttpWTSession {
     this.addStreamObj(strobj)
     if (args.incoming) {
       if (args.bidirectional) {
-        this.incomBiDiController.enqueue(strobj)
+        this.incomBiDiController?.enqueue(strobj)
       } else {
-        this.incomUniDiController.enqueue(strobj.readable)
+        this.incomUniDiController?.enqueue(strobj.readable)
       }
     } else {
       if (args.bidirectional) {
@@ -717,10 +735,9 @@ export class HttpWTSession {
       destview.set(args.datagram)
       byob.respond(args.datagram.byteLength)
     } else {
-      // @ts-ignore
       ;(
         this.incomDatagramController_ || this.incomDatagramControllerBytes_
-      ).enqueue(new Uint8Array(args.datagram))
+      )?.enqueue(new Uint8Array(args.datagram))
     }
   }
 
