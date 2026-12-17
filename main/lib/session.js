@@ -188,6 +188,9 @@ export class HttpWTSession {
       /** @param {ReadableStreamDefaultController<WebTransportBidirectionalStream>} controller */
       start: (controller) => {
         inner.incomBiDiController = controller
+      },
+      cancel: () => {
+        delete inner.incomBiDiController
       }
     })
     /** @type {ReadableStream<WebTransportReceiveStream>} */
@@ -196,6 +199,9 @@ export class HttpWTSession {
       /** @param {ReadableStreamDefaultController<WebTransportReceiveStream>} controller */
       start: (controller) => {
         inner.incomUniDiController = controller
+      },
+      cancel: () => {
+        delete inner.incomUniDiController
       }
     })
 
@@ -210,6 +216,11 @@ export class HttpWTSession {
           inner.incomDatagramController =
             /** @type {ReadableStreamController<Uint8Array>} */ (controller)
         }
+      },
+      cancel: () => {
+        if (inner.incomDatagramControllerBytes)
+          delete inner.incomDatagramControllerBytes
+        if (inner.incomDatagramController) delete inner.incomDatagramController
       },
       /** @type {undefined | 'bytes'} */
       type: undefined
@@ -786,10 +797,14 @@ export class HttpWTSession {
     inner.promUniDi = []
 
     inner.incomBiDiController?.close()
+    delete inner.incomBiDiController
     inner.incomUniDiController?.close()
+    delete inner.incomUniDiController
 
     inner.incomDatagramController?.close()
+    delete inner.incomDatagramController
     inner.incomDatagramControllerBytes?.close()
+    delete inner.incomDatagramControllerBytes
 
     // this.outgoDatagramController.error(errorcode)
     inner.state = 'closed'
