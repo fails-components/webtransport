@@ -222,9 +222,9 @@ export class HttpWTSession {
         }
       },
       cancel: () => {
-        if (this.incomDatagramControllerBytes_)
-          delete this.incomDatagramControllerBytes_
-        if (this.incomDatagramController_) delete this.incomDatagramController_
+        if (inner.incomDatagramControllerBytes)
+          delete inner.incomDatagramControllerBytes
+        if (inner.incomDatagramController) delete inner.incomDatagramController
       },
       /** @type {undefined | 'bytes'} */
       type: undefined
@@ -801,10 +801,14 @@ export class HttpWTSession {
     inner.promUniDi = []
 
     inner.incomBiDiController?.close()
+    delete inner.incomBiDiController
     inner.incomUniDiController?.close()
+    delete inner.incomUniDiController
 
     inner.incomDatagramController?.close()
+    delete inner.incomDatagramController
     inner.incomDatagramControllerBytes?.close()
+    delete inner.incomDatagramControllerBytes
 
     // this.outgoDatagramController.error(errorcode)
     inner.state = 'closed'
