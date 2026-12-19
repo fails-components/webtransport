@@ -182,8 +182,6 @@ export class HttpWTSession {
 
     inner.datagramsReadableMode = args.datagramsReadableMode
 
-    /** @type {ReadableStreamDefaultController<WebTransportBidirectionalStream> | undefined} */
-    this.incomBiDiController = undefined
     /** @type {ReadableStream<WebTransportBidirectionalStream>} */
     // @ts-ignore
     inner.incomingBidirectionalStreams = new ReadableStream({
@@ -195,8 +193,6 @@ export class HttpWTSession {
         delete inner.incomBiDiController
       }
     })
-    /** @type {ReadableStreamDefaultController<WebTransportReceiveStream> | undefined} */
-    this.incomUniDiController = undefined
     /** @type {ReadableStream<WebTransportReceiveStream>} */
     // @ts-ignore
     inner.incomingUnidirectionalStreams = new ReadableStream({
