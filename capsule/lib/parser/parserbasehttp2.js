@@ -284,6 +284,7 @@ class ParserBaseHttp2 extends ParserBase {
       return;
     }
     const drainSym = getQuicDrainableProtocol();
+    let shouldDrainSink = false;
     try {
       while (inner.quicWriteQueue.length > 0 || writer.canWrite === false) {
         if (inner.quicWriteQueue.length > 0) {
@@ -317,8 +318,7 @@ class ParserBaseHttp2 extends ParserBase {
         }
       }
       if (writer.canWrite === true) {
-        this.blocked = false;
-        this.capsSink?.drainWrites();
+        shouldDrainSink = true;
       }
     } catch (/** @type {any} */ error) {
       inner.quicWriteQueue.length = 0;
@@ -328,6 +328,10 @@ class ParserBaseHttp2 extends ParserBase {
       );
     } finally {
       inner.quicDraining = false;
+    }
+    if (shouldDrainSink) {
+      this.blocked = false;
+      this.capsSink?.drainWrites();
     }
   }
 
