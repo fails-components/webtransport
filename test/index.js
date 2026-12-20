@@ -164,8 +164,8 @@ async function runTests(certificate, serverAddress) {
       env /* the browser */,
       '--runner',
       'mocha',
-      '--test-concurrency',
-      '1',
+      '--test-isolation',
+      'none',
       ...otheropts,
       ...process.argv.slice(slice)
     ]

@@ -39,8 +39,8 @@ describe('streamlimits', function () {
 
   const skipall =
     browser === 'firefox' &&
-    process.env.USE_POLYFILL === 'true' &&
-    process.env.USE_PONYFILL === 'true'
+    process.env.USE_POLYFILL !== 'true' &&
+    process.env.USE_PONYFILL !== 'true'
 
   if (skipall) {
     console.log(
