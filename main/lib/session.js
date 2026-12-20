@@ -234,8 +234,8 @@ export class HttpWTSession {
     }
     const getMaxDatagramSize = function () {
       inner.lastGetMaxDatagramSize = Number(
-        inner.streamCreator?.remoteTransportParams?.maxDatagramFrameSize ||
-          inner.lastGetMaxDatagramSize
+        inner.streamCreator?.connection?.remoteTransportParams
+          ?.maxDatagramFrameSize || inner.lastGetMaxDatagramSize
       )
       return inner.lastGetMaxDatagramSize
     }
@@ -263,7 +263,8 @@ export class HttpWTSession {
             if (chunk instanceof Uint8Array) {
               if (
                 inner.streamCreator &&
-                'applicationOptions' in inner.streamCreator
+                ('settings' in inner.streamCreator ||
+                  'applicationOptions' in inner.streamCreator)
               ) {
                 // workaround to be removed
                 if (chunk.byteLength > getMaxDatagramSize())
@@ -479,13 +480,13 @@ export class HttpWTSession {
           }
         }
 
-      if ('applicationOptions' in creator) {
+      if ('settings' in creator || 'applicationOptions' in creator) {
         /**
          * @param {Uint8Array} datagram
          *
          * */
         creator.ondatagram = (datagram) => {
-          if ('applicationOptions' in creator) {
+          if ('settings' in creator || 'applicationOptions' in creator) {
             // detect a QuicSession for the workaround
             // This is a workaround and will be soon removed
             const buffer = {

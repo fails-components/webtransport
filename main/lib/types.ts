@@ -141,7 +141,9 @@ export interface NativeWebTransportSessionStreamCreator {
   readonly datagramsLost: bigint;
   // readonly streamsIdleTimedOut: bigint;
 };
-  readonly remoteTransportParams: {readonly maxDatagramFrameSize: bigint}
+  readonly connection: {
+    readonly remoteTransportParams: {readonly maxDatagramFrameSize: bigint}
+  }
   onerror:  (this: NativeWebTransportSessionStreamCreator, error: any) => void;
   ongoaway: (this: NativeWebTransportSessionStreamCreator) => void;
   onstream: (this: NativeWebTransportSessionStreamCreator, stream: NativeWebTransportStream ) => void

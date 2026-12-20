@@ -92,7 +92,7 @@ export class Http3WebTransportServerNative {
               log('Unknown serverSession error:', error)
             }
             // what we really want is the client opening a webtransport session
-            serverSession.onapplication = (aopts) => {
+            serverSession.onsettings = (aopts) => {
               if (
                 servernative.forceCapsules ||
                 !aopts.enableDatagrams ||
@@ -102,12 +102,12 @@ export class Http3WebTransportServerNative {
               }
             }
             // eslint-disable-next-line no-unused-vars
-            serverSession.onhandshake = function (info) {
+            serverSession.connection.onhandshake = function (info) {
               if (
                 !this?.remoteTransportParams?.maxDatagramFrameSize ||
                 BigInt(this?.remoteTransportParams?.maxDatagramFrameSize) <= 0
               ) {
-                this.useCapsules = true
+                serverSession.useCapsules = true
               }
             }
             // eslint-disable-next-line no-unused-vars
@@ -116,6 +116,7 @@ export class Http3WebTransportServerNative {
             }
           },
           {
+            alpn: ['h3'],
             sni,
             application: {
               enableConnectProtocol: true, // needed to start a webtransport session

@@ -120,7 +120,7 @@ export class Http3WebTransportClientNative {
         log('http3 client created')
         this.sessionInt = session
 
-        session.onapplication = (aopts) => {
+        session.onsettings = (aopts) => {
           if (
             !this.forceCapsules &&
             aopts.enableConnectProtocol &&
@@ -129,11 +129,11 @@ export class Http3WebTransportClientNative {
           ) {
             this.useCapsules = false
             this.jsobj.onClientWebTransportSupport({})
-            session.onapplication = undefined
+            session.onsettings = undefined
           } else if (aopts.enableConnectProtocol) {
             this.useCapsules = true
             this.jsobj.onClientWebTransportSupport({})
-            session.onapplication = undefined
+            session.onsettings = undefined
           }
         }
 
@@ -142,13 +142,14 @@ export class Http3WebTransportClientNative {
         if (this.serverCertificateHashes) {
           let certVerifiyFailed = true
           if (openresult.validationErrorCode === 0) certVerifiyFailed = false
+          const peerCertificate = session.connection.peerCertificate
           if (
             certVerifiyFailed &&
             this.serverCertificateHashes &&
-            session.peerCertificate
+            peerCertificate
           ) {
             try {
-              if (webTransportVerifier(session.peerCertificate)) {
+              if (webTransportVerifier(peerCertificate)) {
                 log('certificateHash verified')
                 certVerifiyFailed = false
               }

@@ -71,8 +71,8 @@ export class Http3QuicheSession {
     /** @type {PromiseWithResolvers<void>} */
     closedPromise: Promise.withResolvers(),
 
-    /** @type {NativeWebTransportSessionStreamCreator["remoteTransportParams"]| undefined} */
-    remoteTransportParams: undefined,
+    /** @type {NativeWebTransportSessionStreamCreator["connection"]| undefined} */
+    connection: undefined,
     /** @type {NativeWebTransportSessionStreamCreator["stats"]| undefined} */
     stats: undefined,
 
@@ -347,20 +347,22 @@ export class Http3QuicheSession {
     return pend
   }
 
-  /**  @type {NativeWebTransportSessionStreamCreator["remoteTransportParams"]} */
-  get remoteTransportParams() {
+  /**  @type {NativeWebTransportSessionStreamCreator["connection"]} */
+  get connection() {
     const inner = this.#inner
-    if (inner.remoteTransportParams) return inner.remoteTransportParams
-    inner.remoteTransportParams = {
-      get maxDatagramFrameSize() {
-        return (
-          (inner.quicheSession &&
-            BigInt(inner.quicheSession.getMaxDatagramSize())) ||
-          0n
-        )
+    if (inner.connection) return inner.connection
+    inner.connection = {
+      remoteTransportParams: {
+        get maxDatagramFrameSize() {
+          return (
+            (inner.quicheSession &&
+              BigInt(inner.quicheSession.getMaxDatagramSize())) ||
+            0n
+          )
+        }
       }
     }
-    return inner.remoteTransportParams
+    return inner.connection
   }
 
   /** @type {OnDatagramCallback} */
