@@ -79,9 +79,9 @@ if (nodeNativeAvailable) {
 }
 
 /**
- * @typedef {import('./dom').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./dom').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./dom').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
  */
 
 /**

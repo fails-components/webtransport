@@ -2,10 +2,10 @@
 import { drainableProtocol } from '@fails-components/webtransport-node-backports'
 
 /**
- * @typedef {import('../types').OnStreamErrorCallback} OnStreamErrorCallback
+ * @typedef {import('../stream.js').OnStreamErrorCallback} OnStreamErrorCallback
  * @typedef {import('../types').NativeHttpWTStream} NativeHttpWTStream
- * @typedef {import('../types').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('../types').MinimalStreamWriter} MinimalStreamWriter
+ * @typedef {import('../stream.js').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('../stream.js').MinimalStreamWriter} MinimalStreamWriter
  */
 
 /**

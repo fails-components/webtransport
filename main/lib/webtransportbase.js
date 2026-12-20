@@ -1,13 +1,13 @@
 /** @type {WeakMap<WebTransportBase, import('./session.js').HttpWTSession>} */
 
 /**
- * @typedef {import('./dom.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./dom.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./dom.js').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./dom.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./dom.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  * @typedef {import('./session.js').HttpWTSession} HttpWTSession
- * @typedef { import('./session.js').HttpClient} HttpClient
+ * @typedef {import('./session.js').HttpClient} HttpClient
  */
 
 /**

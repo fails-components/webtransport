@@ -72,10 +72,10 @@ const loadNodeNative = async () => {
 }
 
 /**
- * @typedef {import('./dom').WebTransportSession} WebTransportSession
+ * @typedef {import('./session.js').WebTransportSession} WebTransportSession
  * @typedef {import('./types').NativeHttpWTSession} NativeHttpWTSession
- * @typedef {import('./types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('./types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('./types').HttpServerEventHandler} HttpServerEventHandler
  * @typedef {import('./types').HttpWTServerSessionVisitorEvent} HttpWTServerSessionVisitorEvent
  * @typedef {import('./types').HttpServerListeningEvent} HttpServerListeningEvent

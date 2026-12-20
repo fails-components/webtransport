@@ -1,8 +1,8 @@
 import { Http3QuicheStream, kOnSessionId, kSetQuicheStream } from './stream.js'
 /**
- * @typedef {import('../types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('../types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('../types').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('../session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('../session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('../stream.js').NativeWebTransportStream} NativeWebTransportStream
  * @typedef {import('../types').NativeHttpWTStream} NativeHttpWTStream
  * @typedef {import('../types').NativeHttpWTSession} NativeHttpWTSession
  * @typedef {import('../types').SessionStats} SessionStats

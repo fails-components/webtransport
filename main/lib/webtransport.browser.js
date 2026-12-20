@@ -9,12 +9,12 @@ const log = logger(`webtransport:browser()`)
 
 /**
  * @typedef {import('./dom').WebTransport} WebTransport
- * @typedef {import('./dom').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./dom').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./dom').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./dom').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./dom').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./dom').WebTransportSendGroup} WebTransportSendGroup
+ * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./stream.js').WebTransportSendGroup} WebTransportSendGroup
  */
 
 let serverCertificateHashesNotSupported = false
@@ -210,7 +210,7 @@ export class WebTransportPolyfill {
     } else {
       initiateFallback()
     }
-    /** @type {import('./dom').WebTransportDatagramDuplexStream} */
+    /** @type {import('./session.js').WebTransportDatagramDuplexStream} */
     // @ts-ignore
     this.datagrams = {
       // @ts-ignore

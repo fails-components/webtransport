@@ -17,37 +17,172 @@ const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpwtsession(${pid})`)
 
 /**
- * WebTransport session events
- * @typedef {import('./types').SessionReadyEvent} SessionReadyEvent
- * @typedef {import('./types').SessionCloseEvent} SessionCloseEvent
- * @typedef {import('./types').DatagramReceivedEvent} DatagramReceivedEvent
- * @typedef {import('./types').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('./types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('./types').WebTransportSessionState} WebTransportSessionState
- *
- * @typedef {import('./dom').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./dom').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./dom').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./dom').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./dom').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./dom').WebTransportDatagramDuplexStream} WebTransportDatagramDuplexStream
- * @typedef {import('./dom').WebTransportReliabilityMode} WebTransportReliabilityMode
- * @typedef {import('./dom').WebTransportCongestionControl} WebTransportCongestionControl
- * @typedef {import('./dom').WebTransportSendGroup} WebTransportSendGroup
- * @typedef {import('./dom').WebTransportConnectionStats} WebTransportConnectionStats
- * @typedef {import('./dom').WebTransportDatagramStats} WebTransportDatagramStats
- * @typedef {import('./dom').WebTransportSendOptions} WebTransportSendOptions
- * @typedef {import('./dom').WebTransportDatagramsWritable} WebTransportDatagramsWritable
- * @typedef {import('./dom').DatagramsReadableMode} DatagramsReadableMode
- *
- * @typedef {import('./types').NativeHttpWTSession} NativeHttpWTSession
- *
- * Public API
- * @typedef {import('./dom').WebTransportSession} WebTransportSession
+ * @typedef {import('./stream.js').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./stream.js').WebTransportSendGroup} WebTransportSendGroup
  *
  * @typedef {import('./server').HttpServer} HttpServer
  * @typedef {import('./client').HttpClient} HttpClient
+ */
+
+/**
+ * @typedef {Object} SessionCloseEvent
+ * @property {number} errorcode
+ * @property {string} error
+ */
+
+/**
+ * This interface matches a subset of QuicSession properties
+ * @typedef {Object} NativeWebTransportSessionStreamCreator
+ * @property {{
+ *   readonly bytesReceived: bigint,
+ *   readonly bytesSent: bigint,
+ *   readonly minRtt: bigint,
+ *   readonly rttVar: bigint,
+ *   readonly smoothedRtt: bigint,
+ *   readonly datagramsLost: bigint
+ * }} stats
+ * @property {{
+ *   readonly remoteTransportParams: { readonly maxDatagramFrameSize: bigint }
+ * }} connection
+ * @property {(this: NativeWebTransportSessionStreamCreator, error: any) => void} onerror
+ * @property {(this: NativeWebTransportSessionStreamCreator) => void} ongoaway
+ * @property {(this: NativeWebTransportSessionStreamCreator, stream: NativeWebTransportStream) => void} onstream
+ * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
+ * @property {(option: {
+ *   incremental: boolean,
+ *   waitUntilAvailable: boolean,
+ *   budget: number,
+ *   sendGroupId: bigint,
+ *   sendOrder: number,
+ *   webtransportSession: NativeWebTransportSessionControl
+ * }) => NativeWebTransportStream} createBidirectionalStream
+ * @property {(option: {
+ *   incremental: boolean,
+ *   waitUntilAvailable: boolean,
+ *   budget: number,
+ *   sendGroupId: bigint,
+ *   sendOrder: number,
+ *   webtransportSession: NativeWebTransportSessionControl
+ * }) => NativeWebTransportStream} createUnidirectionalStream
+ * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
+ * @property {(option?: {
+ *   code?: bigint | number,
+ *   type?: 'transport' | 'application',
+ *   reason?: string
+ * }) => void} close
+ */
+
+/**
+ * This interface matches a subset of QuicStream properties
+ * related to the WebTransport control stream
+ * @typedef {Object} NativeWebTransportSessionControl
+ * @property {(this: NativeWebTransportSessionControl, error: any) => void} onerror
+ * @property {(this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void} ondatagram
+ * @property {(this: NativeWebTransportSessionControl, code: number, reason: string | undefined) => void} onwtsessionclose
+ * @property {bigint | null} id
+ * @property {Promise<void>} closed
+ * @property {(code: number, reason: string | undefined) => void} closeWebtransportSessionStream
+ * @property {(datagram: Uint8Array) => Promise<bigint>} sendDatagram
+ */
+
+/**
+ * @see https://www.w3.org/TR/webtransport/#dom-webtransport-state-slot
+ * @typedef {'connecting' | 'connected' | 'draining' | 'closed' | 'failed'} WebTransportSessionState
+ */
+
+/**
+ * @typedef {'pending' | 'reliable-only' | 'supports-unreliable'} WebTransportReliabilityMode
+ */
+
+/**
+ * @typedef {'default' | 'throughput' | 'low-latency'} WebTransportCongestionControl
+ */
+
+/**
+ * @typedef {'bytes'} DatagramsReadableMode
+ */
+
+/**
+ * @typedef {Object} WebTransportCloseInfo
+ * @property {number} closeCode
+ * @property {string} reason
+ */
+
+/**
+ * @typedef {Object} WebTransportDatagramStats
+ * @property {bigint} expiredIncoming
+ * @property {bigint} expiredOutgoing
+ * @property {bigint} droppedIncoming
+ * @property {bigint} lostOutgoing
+ */
+
+/**
+ * @typedef {Object} WebTransportConnectionStats
+ * @property {bigint} bytesSent
+ * @property {bigint} [bytesSentOverhead]
+ * @property {bigint} [bytesAcknowledged]
+ * @property {bigint} [packetsSent]
+ * @property {bigint} [bytesLost]
+ * @property {bigint} [packetsLost]
+ * @property {bigint} bytesReceived
+ * @property {bigint} [packetsReceived]
+ * @property {number} smoothedRtt
+ * @property {number} rttVariation
+ * @property {number} minRtt
+ * @property {WebTransportDatagramStats} datagrams
+ * @property {bigint} [estimatedSendRate]
+ * @property {boolean} atSendCapacity
+ */
+
+/**
+ * @typedef {WritableStream & {
+ *   sendGroup?: WebTransportSendGroup,
+ *   sendOrder: number
+ * }} WebTransportDatagramsWritable
+ */
+
+/**
+ * @typedef {Object} WebTransportSendOptions
+ * @property {WebTransportSendGroup} [sendGroup]
+ * @property {number} sendOrder
+ */
+
+/**
+ * @typedef {Object} WebTransportDatagramDuplexStream
+ * @property {(options?: WebTransportSendOptions) => WebTransportDatagramsWritable} createWritable
+ * @property {ReadableStream<Uint8Array>} readable
+ * @property {number} maxDatagramSize
+ */
+
+/**
+ * @typedef {Object} WebTransportBidirectionalStream
+ * @property {WebTransportReceiveStream} readable
+ * @property {WebTransportSendStream} writable
+ */
+
+/**
+ * @typedef {Object} WebTransportSendStreamOptions
+ * @property {WebTransportSendGroup | null} sendGroup
+ * @property {number} [sendOrder]
+ * @property {boolean} [waitUntilAvailable]
+ */
+
+/**
+ * @typedef {Object} WebTransportSession
+ * @property {() => Promise<WebTransportConnectionStats>} getStats
+ * @property {Promise<void>} ready
+ * @property {WebTransportReliabilityMode} reliability
+ * @property {WebTransportCongestionControl} congestionControl
+ * @property {Promise<WebTransportCloseInfo>} closed
+ * @property {Promise<void>} draining
+ * @property {(closeInfo?: WebTransportCloseInfo) => void} close
+ * @property {WebTransportDatagramDuplexStream} datagrams
+ * @property {(opts?: WebTransportSendStreamOptions) => Promise<WebTransportBidirectionalStream>} createBidirectionalStream
+ * @property {ReadableStream<WebTransportBidirectionalStream>} incomingBidirectionalStreams
+ * @property {(opts?: WebTransportSendStreamOptions) => Promise<WebTransportSendStream>} createUnidirectionalStream
+ * @property {ReadableStream<WebTransportReceiveStream>} incomingUnidirectionalStreams
  */
 
 /**
@@ -56,7 +191,7 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  * @property {(streamobj: HttpWTStream) => void} removeSendStream
  * @property {(streamobj: HttpWTStream) => void} addReceiveStream
  * @property {(streamobj: HttpWTStream) => void} removeReceiveStream
- * @property {import('./types').WebTransportSessionState} state
+ * @property {WebTransportSessionState} state
  */
 
 export const konClose = Symbol('konClose')
@@ -149,7 +284,6 @@ export class HttpWTSession {
 
   /**
    * @param {object} args
-   * @param {import('./types').NativeHttpWTSession} [args.object]
    * @param {NativeWebTransportSessionStreamCreator} [args.creator]
    * @param {NativeWebTransportSessionControl} [args.control]
    * @param {HttpServer | HttpClient} args.parentobj
@@ -245,7 +379,7 @@ export class HttpWTSession {
       readable: new ReadableStream(readableopts),
       /**
        *  @param {WebTransportSendOptions|undefined} [options]
-       *  @return {import('./dom').WebTransportDatagramsWritable}
+       *  @return {WebTransportDatagramsWritable}
        */
       createWritable: (options) => {
         let sendOrder = options?.sendOrder ?? 0

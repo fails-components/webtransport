@@ -16,8 +16,8 @@ const log = logger(`webtransport:httpclient(${pid})`)
  * @typedef {import('./types').ClientConnectedEvent} ClientConnectedEvent
  * @typedef {import('./types').ClientWebtransportSupportEvent} ClientWebtransportSupportEvent
  * @typedef {import('./types').HttpWTClientSessionVisitorEvent} HttpWTClientSessionVisitorEvent
- * @typedef {import('./types').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('./types').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  */
 
 /**
@@ -122,7 +122,7 @@ export class HttpClient {
   }
 
   /**
-   * @param {import('./types').SessionCloseEvent} args
+   * @param {import('./session.js').SessionCloseEvent} args
    */
   onClientError(args) {
     if (this.quicconnectedProm) {

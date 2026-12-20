@@ -12,20 +12,82 @@ export const kErrorReceiveStream = Symbol('kErrorReceiveStream')
 export const kErrorSendStream = Symbol('kErrorReceiveStream')
 
 /**
- * WebTransport stream events
- *
- * @typedef {import('./types').NativeHttpWTStream} NativeHttpWTStream
- * @typedef {import('./types').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('./types').StreamWriter} StreamWriter
- * @typedef {import('./types').MinimalStreamWriter} MinimalStreamWriter
- * @typedef {import('./types').ReadBuffer} ReadBuffer
- *
- * @typedef {import('./dom').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./dom').WebTransportSendStream} WebTransportSendStream
- *
- * @typedef {import('./dom').WebTransportSendGroup} WebTransportSendGroup
- *
- * @typedef {import('./session').StreamControl} StreamControl
+ * @typedef {(this: NativeWebTransportStream, error: any) => void} OnStreamErrorCallback
+ */
+
+/**
+ * @typedef {Object} MinimalStreamWriter
+ * @property {(chunk: any) => boolean} writeSync
+ * @property {(arg0: { errorcode: number }) => unknown} fail
+ * @property {() => number} endSync
+ * @property {() => number} end
+ */
+
+/**
+ * @typedef {Object} StreamWriter
+ * @property {(chunk: any) => boolean} writeSync
+ * @property {(arg0: { errorcode: number }) => unknown} fail
+ * @property {(chunk: Uint8Array[] | Uint8Array | string, options?: { signal?: AbortSignal }) => Promise<void>} write
+ * @property {(options?: { signal?: AbortSignal }) => Promise<number>} end
+ * @property {() => number} endSync
+ */
+
+/**
+ * Native NativeWebTransportStream
+ * matches node.js QuicStream in properties
+ * @typedef {Object} NativeWebTransportStream
+ * @property {StreamWriter | MinimalStreamWriter} writer
+ * @property {'bidi' | 'uni'} direction
+ * @property {boolean} pending
+ * @property {Promise<void>} opened
+ * @property {bigint} [sendGroupId]
+ * @property {number} [sendOrder]
+ * @property {bigint | undefined} [id]
+ * @property {(args: { sendOrder: number, sendGroupId: bigint }) => void} updateSendOrderAndGroup
+ * @property {(code: number) => void} stopSending
+ * @property {(code: number) => void} resetStream
+ * @property {OnStreamErrorCallback} onreset
+ * @property {OnStreamErrorCallback} onstopsending
+ * @property {(this: NativeWebTransportStream, sessionid: bigint | null) => void} [onsessionid]
+ * @property {(this: NativeWebTransportStream, headers: object) => void} [onheaders]
+ * @property {(option?: { reason?: string, code?: number }) => void} destroy
+ */
+
+/**
+ * @typedef {Object} WebTransportSendStreamStats
+ * @property {number} bytesWritten
+ * @property {number} bytesSent
+ * @property {number} bytesAcknowledged
+ */
+
+/**
+ * @typedef {Object} WebTransportSendGroup
+ * @property {() => Promise<WebTransportSendStreamStats>} getStats
+ */
+
+/**
+ * @typedef {WritableStream<Uint8Array> & {
+ *   sendGroup?: WebTransportSendGroup,
+ *   sendOrder: number,
+ *   getStats: () => Promise<WebTransportSendStreamStats>
+ * }} WebTransportSendStream
+ */
+
+/**
+ * @typedef {Object} WebTransportReceiveStreamStats
+ * @property {number} timestamp
+ * @property {bigint} bytesReceived
+ * @property {bigint} bytesRead
+ */
+
+/**
+ * @typedef {ReadableStream<Uint8Array> & {
+ *   getStats: () => Promise<WebTransportReceiveStreamStats>
+ * }} WebTransportReceiveStream
+ */
+
+/**
+ * @typedef {import('./session.js').StreamControl} StreamControl
  */
 
 export class HttpWTStream {

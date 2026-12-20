@@ -1,12 +1,17 @@
 import type {
   WebTransportHash,
-  WebTransportOptions,
-  DatagramsReadableMode
+  WebTransportOptions
 } from './dom'
 import type { IncomingHttpHeaders, ServerHttp2Stream } from 'http2'
 import { HttpClient } from './client'
 import { SocketOptions } from 'dgram'
 import { MessageReceiverStream } from './http3quiche/stream.js'
+import type { NativeWebTransportStream } from './stream.js'
+import type {
+  DatagramsReadableMode,
+  NativeWebTransportSessionStreamCreator,
+  NativeWebTransportSessionControl
+} from './session.js'
 
 
 type NativeWriteDatagramResult = { 
@@ -55,135 +60,7 @@ export interface NativeHttpWTStream {
 }
 
 
-export type OnStreamErrorCallback = (this: NativeWebTransportStream, error: any) => void;
-
-export interface MinimalStreamWriter {
-  writeSync(chunk: any): boolean
-  fail(arg0: { errorcode: number }): unknown
-  endSync(): number;
-  end(): number; // to have it compatible, endSync never fails
-};
-
-
-export interface StreamWriter {
-  writeSync(chunk: any): boolean
-  fail(arg0: { errorcode: number }): unknown
-  write(
-    chunk: Uint8Array[] | Uint8Array | string,
-    options?: {
-      signal?: AbortSignal;
-    }
-  ): Promise<void>;
-
-  end(options?: {
-    signal?: AbortSignal;
-  }): Promise<number>;
-
-  endSync(): number;
-};
-
-/**
- * Native NativeWebTransportStream 
- * matches node.js QuicStream in properties
- */
-export interface NativeWebTransportStream {
-  readonly writer: StreamWriter | MinimalStreamWriter
-  readonly direction: 'bidi' | 'uni'
-  readonly pending: boolean
-  readonly opened: Promise<void>
-  readonly sendGroupId?: bigint
-  readonly sendOrder?: number
-  readonly id?: bigint | undefined
-  updateSendOrderAndGroup: (args :{
-    sendOrder: number,
-    sendGroupId: bigint
-  }) => void
-  stopSending: (code: number) => void
-  resetStream: (code: number) => void
-  onreset: OnStreamErrorCallback 
-  onstopsending: OnStreamErrorCallback
-  onsessionid?: (this: NativeWebTransportStream, sessionid: bigint|null) => void
-  onheaders?: (this: NativeWebTransportStream, headers: object) => void
-  destroy(option?:{reason?: string, code?: number} ) : void
-};
-
 export type OnSessionIdCallback = (this: NativeWebTransportStream, error: any) => void;
-
-
-
-/**
- * This interfaces matches a subset of QuicSession properties
- */
-export interface NativeWebTransportSessionStreamCreator {
-  readonly stats: {
-  // readonly createdAt: bigint;
-  // readonly closingAt: bigint;
-  // readonly handshakeCompletedAt: bigint;
-  // readonly handshakeConfirmedAt: bigint;
-  readonly bytesReceived: bigint;
-  readonly bytesSent: bigint;
-  // readonly bidiInStreamCount: bigint;
-  // readonly bidiOutStreamCount: bigint;
-  // readonly uniInStreamCount: bigint;
-  // readonly uniOutStreamCount: bigint;
-  // readonly maxBytesInFlight: bigint;
-  // readonly bytesInFlight: bigint;
-  // readonly blockCount: bigint;
-  // readonly cwnd: bigint;
-  // readonly latestRtt: bigint;
-  readonly minRtt: bigint;
-  readonly rttVar: bigint;
-  readonly smoothedRtt: bigint;
-  // readonly ssthresh: bigint;
-  // readonly datagramsReceived: bigint;
-  // readonly datagramsSent: bigint;
-  //readonly datagramsAcknowledged: bigint;
-  readonly datagramsLost: bigint;
-  // readonly streamsIdleTimedOut: bigint;
-};
-  readonly connection: {
-    readonly remoteTransportParams: {readonly maxDatagramFrameSize: bigint}
-  }
-  onerror:  (this: NativeWebTransportSessionStreamCreator, error: any) => void;
-  ongoaway: (this: NativeWebTransportSessionStreamCreator) => void;
-  onstream: (this: NativeWebTransportSessionStreamCreator, stream: NativeWebTransportStream ) => void
-  ondatagram: (this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void
-  createBidirectionalStream(option: {incremental: boolean,
-    waitUntilAvailable: boolean,
-    budget: number,
-    sendGroupId: bigint,
-    sendOrder: number
-    webtransportSession: NativeWebTransportSessionControl
-  }) : NativeWebTransportStream
-  createUnidirectionalStream(option: {incremental: boolean,
-    waitUntilAvailable: boolean,
-    budget: number,
-    sendGroupId: bigint,
-    sendOrder: number
-    webtransportSession: NativeWebTransportSessionControl
-  }) : NativeWebTransportStream
-  sendDatagram(datagram: Uint8Array) : Promise<bigint>
-  close(option?: {
-    code?: bigint | number
-    type?: 'transport' | 'application'
-    reason?: string
-  }): void
-};
-
-/**
- * This interfaces matches a subset of QuicStream properties
- * related to the WebTransport control stream
- */
-export interface NativeWebTransportSessionControl {
-  onerror: (this: NativeWebTransportSessionControl, error: any) => void
-  ondatagram: (this: NativeWebTransportSessionStreamCreator, datagram: Uint8Array) => void
-  onwtsessionclose: (this: NativeWebTransportSessionControl, code: number, reason: string|undefined) => void
-  readonly id: bigint|null
-  closed: Promise<void>
-
-  closeWebtransportSessionStream(code: number, reason: string|undefined): void
-  sendDatagram(datagram: Uint8Array) : Promise<bigint>
-};
 
 
 export interface NativeServerOptions {
@@ -255,11 +132,6 @@ export interface StreamResetEvent {}
 export interface SessionReadyEvent {
   object: NativeHttpWTSession
   protocol?: string
-}
-
-export interface SessionCloseEvent {
-  errorcode: number
-  error: string
 }
 
 export interface SessionStats {
@@ -373,14 +245,6 @@ export interface Deferred<T = unknown> {
   resolve: (value?: T) => void
   reject: (reason?: any) => void
 }
-
-// https://www.w3.org/TR/webtransport/#dom-webtransport-state-slot
-export type WebTransportSessionState =
-  | 'connecting'
-  | 'connected'
-  | 'draining'
-  | 'closed'
-  | 'failed'
 
 export type QUICHE_LOG_OFF = -1
 export type QUICHE_LOG_INFO = 0
