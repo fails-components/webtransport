@@ -7,6 +7,8 @@ const {
   // @ts-ignore
   ArrayPrototypeShift,
   // @ts-ignore
+  MathMax,
+  // @ts-ignore
   Number,
   // @ts-ignore
   PromisePrototypeThen,
@@ -16,6 +18,7 @@ const {
   SymbolFor,
 } = primordials;
 
+const { setTimeout, clearTimeout } = require('timers');
 const { ParserBase } = require('./parserbase.js');
 
 // === SHARED CAPSULE CODE ===
@@ -107,6 +110,8 @@ class ParserBaseHttp2 extends ParserBase {
     quicReadStarted: false,
     quicClosedNotified: false,
     quicWriteEnded: false,
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    quicCloseTimer: undefined,
   };
 
   /**
@@ -217,6 +222,10 @@ class ParserBaseHttp2 extends ParserBase {
    */
   #notifyQuicClose(code, reason) {
     const inner = this.#inner;
+    if (inner.quicCloseTimer !== undefined) {
+      clearTimeout(inner.quicCloseTimer);
+      inner.quicCloseTimer = undefined;
+    }
     if (inner.quicClosedNotified) return;
     inner.quicClosedNotified = true;
     this.capsSink?.receiveClose(code, reason);
@@ -446,12 +455,22 @@ class ParserBaseHttp2 extends ParserBase {
   closeStream(code) {
     if (!this.stream) return;
     if (this.isQuic) {
+      const inner = this.#inner;
       const qstream = /** @type {QuicStreamLike} */ (this.stream);
       if (qstream.destroyed) return;
-      if (code) {
-        qstream.destroy(undefined, { code });
-      } else {
-        qstream.destroy();
+      if (!inner.quicWriteEnded) {
+        this.endStreamChunks([]);
+      }
+      if (inner.quicCloseTimer === undefined) {
+        const graceMs = MathMax(4 * this.smoothedRtt, 1000);
+        const timer = setTimeout(function() {
+          inner.quicCloseTimer = undefined;
+          if (!qstream.destroyed) {
+            qstream.destroy();
+          }
+        }, graceMs);
+        timer.unref?.();
+        inner.quicCloseTimer = timer;
       }
       return;
     }
