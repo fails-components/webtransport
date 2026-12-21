@@ -4,19 +4,19 @@
 
 /**
  * // Spec
- * @typedef {import('./session.js').WebTransportDatagramStats} WebTransportDatagramStats
- * @typedef {import('./session.js').WebTransportConnectionStats} WebTransportConnectionStats
- * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./session.js').WebTransportDatagramDuplexStream} WebTransportDatagramDuplexStream
- * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./stream.js').WebTransportSendStreamStats} WebTransportSendStreamStats
- * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./stream.js').WebTransportReceiveStreamStats} WebTransportReceiveStreamStats
- * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./common/session.js').WebTransportDatagramStats} WebTransportDatagramStats
+ * @typedef {import('./common/session.js').WebTransportConnectionStats} WebTransportConnectionStats
+ * @typedef {import('./common/session.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./common/session.js').WebTransportDatagramDuplexStream} WebTransportDatagramDuplexStream
+ * @typedef {import('./common/session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./common/stream.js').WebTransportSendStreamStats} WebTransportSendStreamStats
+ * @typedef {import('./common/stream.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./common/stream.js').WebTransportReceiveStreamStats} WebTransportReceiveStreamStats
+ * @typedef {import('./common/stream.js').WebTransportReceiveStream} WebTransportReceiveStream
  * @typedef {import('./webtransportbase.js').WebTransportHash} WebTransportHash
  * @typedef {import('./webtransportbase.js').WebTransportOptions} WebTransportOptions
- * @typedef {import('./session.js').WebTransportReliabilityMode} WebTransportReliabilityMode
- * @typedef {import('./session.js').WebTransportSession} WebTransportSession
+ * @typedef {import('./common/session.js').WebTransportReliabilityMode} WebTransportReliabilityMode
+ * @typedef {import('./common/session.js').WebTransportSession} WebTransportSession
  *
  * Public API
  * @typedef {import('./server.js').HttpServerInit} HttpServerInit

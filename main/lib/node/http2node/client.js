@@ -1,5 +1,5 @@
 import { connect, constants as http2constants } from 'node:http2'
-import { logger } from '../utils.js'
+import { logger } from '../../common/utils.js'
 import {
   createCapsuleWebtransportSession,
   SETTINGS_WT_INITIAL_MAX_DATA,
@@ -19,7 +19,7 @@ const log = logger(`webtransport:http2:node:client(${process?.pid})`)
 
 export class Http2WebTransportClient {
   /**
-   * @param {import('../client.js').NativeClientOptions} args
+   * @param {import('../../common/client.js').NativeClientOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -50,7 +50,7 @@ export class Http2WebTransportClient {
       args.sessionShouldAutoTuneReceiveWindow || true
     this.sessionFlowControlWindowSizeLimit =
       args?.sessionFlowControlWindowSizeLimit || 15 * 1024 * 1024
-    /** @type {import('../session.js').HttpClient} */
+    /** @type {import('../../common/session.js').HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
     this.connected = false

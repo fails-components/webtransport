@@ -1,4 +1,4 @@
-import { ReadableStream, WritableStream } from './webstreams.js'
+import { ReadableStream, WritableStream } from '../webstreams.js'
 import { logger } from './utils.js'
 import {
   WebTransportError,

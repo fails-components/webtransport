@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { WebTransportError } from './error.js'
-import { Http3QuicheSession } from './http3quiche/index.js'
+import { Http3QuicheSession } from '../http3quiche/index.js'
 import { konClose, kSetCloseHook } from './session.js'
 import { logger } from './utils.js'
 
@@ -13,8 +13,8 @@ const log = logger(`webtransport:httpclient(${pid})`)
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('./session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
  * @typedef {import('./session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
- * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
- * @typedef {import('./webtransportbase.js').WebTransportHash} WebTransportHash
+ * @typedef {import('../webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('../webtransportbase.js').WebTransportHash} WebTransportHash
  */
 
 /**

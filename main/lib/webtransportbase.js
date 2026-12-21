@@ -1,13 +1,13 @@
 /**
- * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./session.js').WebTransportCongestionControl} WebTransportCongestionControl
- * @typedef {import('./session.js').WebTransportSession} WebTransportSession
- * @typedef {import('./session.js').HttpWTSession} HttpWTSession
- * @typedef {import('./session.js').HttpClient} HttpClient
+ * @typedef {import('./common/session.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./common/session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./common/stream.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./common/stream.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./common/session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('./common/session.js').WebTransportCongestionControl} WebTransportCongestionControl
+ * @typedef {import('./common/session.js').WebTransportSession} WebTransportSession
+ * @typedef {import('./common/session.js').HttpWTSession} HttpWTSession
+ * @typedef {import('./common/session.js').HttpClient} HttpClient
  */
 
 /**

@@ -1,7 +1,7 @@
 // @ts-nocheck not helpful as long as we have no type definitions
 import { listen, QuicEndpoint } from 'node:quic'
 import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
-import { logger } from '../utils.js'
+import { logger } from '../../common/utils.js'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { createPrivateKey } from 'node:crypto'
@@ -10,7 +10,7 @@ const log = logger(`webtransport:http3:native:server(${process?.pid})`)
 
 export class Http3WebTransportServerNative {
   /**
-   * @param {import('../server.js').NativeServerOptions} args
+   * @param {import('../../server.js').NativeServerOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -47,7 +47,7 @@ export class Http3WebTransportServerNative {
     /** @type {Record<string, boolean>} */
     this.paths = {}
     this.hasrequesthandler = false
-    /** @type {import('../session.js').HttpServer} */
+    /** @type {import('../../common/session.js').HttpServer} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
@@ -337,7 +337,7 @@ export class Http3WebTransportServerNative {
   }
 
   /**
-   * @param {import('../server.js').NativeFinishSessionRequest} args
+   * @param {import('../../server.js').NativeFinishSessionRequest} args
    */
   finishSessionRequest({
     header,

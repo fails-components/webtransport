@@ -1,8 +1,8 @@
-import { HttpWTSession, konInitialError } from './session.js'
+import { HttpWTSession, konInitialError } from './common/session.js'
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpClient } from './client.js'
-import { Http2WebTransportClient } from './http2node/index.js'
-import { logger } from './utils.js'
+import { HttpClient } from './common/client.js'
+import { Http2WebTransportClient } from './node/http2node/index.js'
+import { logger } from './common/utils.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
 
@@ -61,13 +61,13 @@ const nodeNativeAvailable =
   !!process?.features?.quic &&
   parseInt(process?.versions?.node?.split?.('.')?.[0], 10) >= 27
 
-/** @type {typeof import('./http3native/index.js').Http3WebTransportClientNative} */
+/** @type {typeof import('./node/http3native/index.js').Http3WebTransportClientNative} */
 let Http3WebTransportClientNative
 let nodeNativeLoaded = false
 const loadNodeNative = async () => {
   if (nodeNativeAvailable && !nodeNativeLoaded) {
     try {
-      const module = await import('./http3native/index.js')
+      const module = await import('./node/http3native/index.js')
       // Use the module here
       Http3WebTransportClientNative = module.Http3WebTransportClientNative
       nodeNativeLoaded = true

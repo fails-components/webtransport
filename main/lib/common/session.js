@@ -1,4 +1,4 @@
-import { ReadableStream, WritableStream } from './webstreams.js'
+import { ReadableStream, WritableStream } from '../webstreams.js'
 import {
   HttpWTStream,
   kErrorReceiveStream,
@@ -60,9 +60,9 @@ function copyBufferSource(source, name) {
  * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
  * @typedef {import('./stream.js').WebTransportSendGroup} WebTransportSendGroup
  *
- * @typedef {import('./server').HttpServer} HttpServer
- * @typedef {import('./client').HttpClient} HttpClient
- * @typedef {import('./http3quiche/session.js').NativeHttpWTSession} NativeHttpWTSession
+ * @typedef {import('../server.js').HttpServer} HttpServer
+ * @typedef {import('./client.js').HttpClient} HttpClient
+ * @typedef {import('../http3quiche/session.js').NativeHttpWTSession} NativeHttpWTSession
  */
 
 /**

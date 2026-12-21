@@ -2,13 +2,13 @@
 import { connect } from 'node:quic'
 import { isIP } from 'node:net'
 import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
-import { logger } from '../utils.js'
+import { logger } from '../../common/utils.js'
 
 const log = logger(`webtransport:http3:native:client(${process?.pid})`)
 
 export class Http3WebTransportClientNative {
   /**
-   * @param {import('../client.js').NativeClientOptions} args
+   * @param {import('../../common/client.js').NativeClientOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -44,7 +44,7 @@ export class Http3WebTransportClientNative {
       args?.sessionFlowControlWindowSizeLimit || 15 * 1024 * 1024
     this.forceCapsules = Boolean(args?.forceCapsules)
     this.useCapsules = this.forceCapsules
-    /** @type {import('../session.js').HttpClient} */
+    /** @type {import('../../common/session.js').HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
   }

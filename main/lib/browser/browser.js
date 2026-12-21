@@ -1,5 +1,5 @@
-import { logger } from '../utils.js'
-import { kState } from '../session.js'
+import { logger } from '../common/utils.js'
+import { kState } from '../common/session.js'
 import {
   createCapsuleWebtransportSession,
   supportedVersions
@@ -13,7 +13,7 @@ const log = logger(`webtransport:http2:browser`)
 
 export class Http2WebTransportBrowser {
   /**
-   * @param {import('../client.js').NativeClientOptions} args
+   * @param {import('../common/client.js').NativeClientOptions} args
    */
   constructor(args) {
     this.port = args?.port || 443
@@ -38,7 +38,7 @@ export class Http2WebTransportBrowser {
       args.sessionShouldAutoTuneReceiveWindow ?? true
     this.sessionFlowControlWindowSizeLimit =
       args?.sessionFlowControlWindowSizeLimit ?? 15 * 1024 * 1024
-    /** @type {import('../session.js').HttpClient} */
+    /** @type {import('../common/session.js').HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
     /** @type {WebSocket} */

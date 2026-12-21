@@ -1,9 +1,9 @@
 import { ReadableStream } from 'node:stream/web'
-import { HttpWTSession } from './session.js'
-import { WebTransportError } from './error.js'
-import { Http2WebTransportServer } from './http2node/index.js'
+import { HttpWTSession } from './common/session.js'
+import { WebTransportError } from './common/error.js'
+import { Http2WebTransportServer } from './node/http2node/index.js'
 import { isIPv4 } from 'net'
-import { logger } from './utils.js'
+import { logger } from './common/utils.js'
 import { Http3QuicheSession } from './http3quiche/index.js'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
@@ -57,13 +57,13 @@ const nodeNativeAvailable =
   !!process?.features?.quic &&
   parseInt(process?.versions?.node?.split?.('.')?.[0], 10) >= 27
 
-/** @type {typeof import('./http3native/index.js').Http3WebTransportServerNative} */
+/** @type {typeof import('./node/http3native/index.js').Http3WebTransportServerNative} */
 let Http3WebTransportServerNative
 let nodeNativeLoaded = false
 const loadNodeNative = async () => {
   if (nodeNativeAvailable && !nodeNativeLoaded) {
     try {
-      const module = await import('./http3native/index.js')
+      const module = await import('./node/http3native/index.js')
       // Use the module here
       Http3WebTransportServerNative = module.Http3WebTransportServerNative
       nodeNativeLoaded = true
@@ -76,11 +76,11 @@ const loadNodeNative = async () => {
 }
 
 /**
- * @typedef {import('./session.js').WebTransportSession} WebTransportSession
- * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
- * @typedef {import('./session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('./common/session.js').WebTransportSession} WebTransportSession
+ * @typedef {import('./common/session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('./common/session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('./common/session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
+ * @typedef {import('./common/session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
  * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
  */
 

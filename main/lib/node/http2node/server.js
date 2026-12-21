@@ -20,7 +20,7 @@ import {
 
 export class Http2WebTransportServer {
   /**
-   * @param {import('../server.js').NativeServerOptions} args
+   * @param {import('../../server.js').NativeServerOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -56,7 +56,7 @@ export class Http2WebTransportServer {
     /** @type {Record<string, boolean>} */
     this.paths = {}
     this.hasrequesthandler = false
-    /** @type {import('../session.js').HttpServer} */
+    /** @type {import('../../common/session.js').HttpServer} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
@@ -453,7 +453,7 @@ export class Http2WebTransportServer {
   }
 
   /**
-   * @param {import('../server.js').NativeFinishSessionRequest} args
+   * @param {import('../../server.js').NativeFinishSessionRequest} args
    */
   finishSessionRequest({
     header,

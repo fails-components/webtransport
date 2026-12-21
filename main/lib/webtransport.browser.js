@@ -1,19 +1,19 @@
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpWTSession, konInitialError } from './session.js'
-import { HttpClient } from './client.js'
-import { Http2WebTransportBrowser } from './browserpolyfill/browser.js'
-import { logger } from './utils.js'
-import { WebTransportError } from './error.js'
+import { HttpWTSession, konInitialError } from './common/session.js'
+import { HttpClient } from './common/client.js'
+import { Http2WebTransportBrowser } from './browser/browser.js'
+import { logger } from './common/utils.js'
+import { WebTransportError } from './common/error.js'
 
 const log = logger(`webtransport:browser()`)
 
 /**
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransport
- * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./stream.js').WebTransportSendGroup} WebTransportSendGroup
+ * @typedef {import('./common/session.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./common/session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./common/stream.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./common/session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('./common/stream.js').WebTransportSendGroup} WebTransportSendGroup
  */
 
 let serverCertificateHashesNotSupported = false
@@ -222,7 +222,7 @@ export class WebTransportPolyfill {
     } else {
       initiateFallback()
     }
-    /** @type {import('./session.js').WebTransportDatagramDuplexStream} */
+    /** @type {import('./common/session.js').WebTransportDatagramDuplexStream} */
     // @ts-ignore
     this.datagrams = {
       // @ts-ignore
