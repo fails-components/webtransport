@@ -8,16 +8,50 @@ const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpclient(${pid})`)
 
 /**
- * @typedef {import('./session').HttpWTSession} HttpWTSession
- * @typedef {import('./types').HttpClientInit} HttpClientInit
- *
- * Http3Client events
- * @typedef {import('./types').HttpClientEventHandler} HttpClientEventHandler
- * @typedef {import('./types').ClientConnectedEvent} ClientConnectedEvent
- * @typedef {import('./types').ClientWebtransportSupportEvent} ClientWebtransportSupportEvent
- * @typedef {import('./types').HttpWTClientSessionVisitorEvent} HttpWTClientSessionVisitorEvent
+ * @typedef {import('./session.js').HttpWTSession} HttpWTSession
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('./types.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('./types.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
+ * @typedef {import('./types.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ */
+
+/**
+ * @typedef {Object} ClientConnectedEvent
+ * @property {boolean} success
+ */
+
+/**
+ * @typedef {Object} ClientWebtransportSupportEvent
+ */
+
+/**
+ * @typedef {HttpWTSessionVisitorEventLegacy & { responseHeader: Object }} HttpWTClientSessionVisitorEventLegacy
+ * @typedef {HttpWTSessionVisitorEventCurrent & { responseHeader: Object }} HttpWTClientSessionVisitorEventCurrent
+ * @typedef {HttpWTClientSessionVisitorEventLegacy | HttpWTClientSessionVisitorEventCurrent} HttpWTClientSessionVisitorEvent
+ */
+
+/**
+ * @typedef {Object} HttpClientEventHandler
+ * @property {(evt: ClientConnectedEvent) => void} onClientConnected
+ * @property {(evt: ClientWebtransportSupportEvent) => void} onClientWebTransportSupport
+ * @property {(evt: HttpWTClientSessionVisitorEvent | undefined) => void} onHttpWTSessionVisitor
+ */
+
+/**
+ * @typedef {HttpWebTransportInit & {
+ *   forceReliable?: any,
+ *   forceIpv6?: boolean,
+ *   localPort?: number,
+ *   initialStreamFlowControlWindow?: number,
+ *   streamShouldAutoTuneReceiveWindow?: boolean,
+ *   streamFlowControlWindowSizeLimit?: number,
+ *   initialSessionFlowControlWindow?: number,
+ *   sessionShouldAutoTuneReceiveWindow?: boolean,
+ *   sessionFlowControlWindowSizeLimit?: number,
+ *   createReliableClient?: (client: HttpClient) => any,
+ *   createUnreliableClient?: (client: HttpClient) => any
+ * }} HttpClientInit
  */
 
 /**
@@ -70,7 +104,9 @@ export class HttpClient {
       if (this.quicconnectedProm) {
         log.error('quic connection timeout for path:', path)
         this.quicconnectedProm.reject(
-          new WebTransportError('Opening handshake failed.')
+          new WebTransportError('Opening handshake failed.', {
+            source: 'session'
+          })
         )
         delete this.quicconnectedProm
       }
@@ -93,13 +129,18 @@ export class HttpClient {
       if (this.webtransportProm) {
         log.error('webtransport connection timeout')
         this.webtransportProm.reject(
-          new WebTransportError('Opening handshake failed.')
+          new WebTransportError('Opening handshake failed.', {
+            source: 'session'
+          })
         )
         delete this.webtransportProm
       }
     }, this._webTransportConnectTimeout)
-    await this.webtransport // wait for webtransport support
-    clearTimeout(timeout)
+    try {
+      await this.webtransport // wait for webtransport support
+    } finally {
+      clearTimeout(timeout)
+    }
 
     // ok now we open the session
     this.sessionobjint = sessionobj
@@ -127,12 +168,16 @@ export class HttpClient {
   onClientError(args) {
     if (this.quicconnectedProm) {
       this.quicconnectedProm.reject(
-        new WebTransportError('Opening handshake failed.')
+        new WebTransportError('Opening handshake failed.', {
+          source: 'session'
+        })
       )
       delete this.quicconnectedProm
     } else if (this.webtransportProm) {
       this.webtransportProm.reject(
-        new WebTransportError('Opening handshake failed.')
+        new WebTransportError('Opening handshake failed.', {
+          source: 'session'
+        })
       )
       delete this.webtransportProm
     }
@@ -150,11 +195,15 @@ export class HttpClient {
       if (args.success) this.quicconnectedProm.resolve()
       else
         this.quicconnectedProm.reject(
-          new WebTransportError('Opening handshake failed.')
+          new WebTransportError('Opening handshake failed.', {
+            source: 'session'
+          })
         )
       delete this.quicconnectedProm
     } else if (args.success)
-      throw new WebTransportError('Client connected with no pending promise')
+      throw new WebTransportError('Client connected with no pending promise', {
+        source: 'session'
+      })
   }
 
   /**

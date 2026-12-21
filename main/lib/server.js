@@ -3,7 +3,7 @@ import { HttpWTSession } from './session.js'
 import { WebTransportError } from './error.js'
 import { Http2WebTransportServer } from './http2node/index.js'
 import { isIPv4 } from 'net'
-import { defer, logger } from './utils.js'
+import { logger } from './utils.js'
 import { Http3QuicheSession } from './http3quiche/index.js'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
@@ -13,11 +13,11 @@ const log = logger(`webtransport:httpserver(${process?.pid})`)
  */
 let checkQuicheInit
 /**
- * @type {new (arg: import("./types").HttpServerInit) => any}
+ * @type {new (arg: HttpServerInit) => any}
  */
 let Http3WebTransportServer
 /**
- * @type {new (arg: import("./types").HttpServerInit) => any}
+ * @type {new (arg: HttpServerInit) => any}
  */
 let Http3WebTransportServerSocket
 const quicheLoaded = new Promise((resolve, reject) => {
@@ -73,14 +73,78 @@ const loadNodeNative = async () => {
 
 /**
  * @typedef {import('./session.js').WebTransportSession} WebTransportSession
- * @typedef {import('./types').NativeHttpWTSession} NativeHttpWTSession
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./types').HttpServerEventHandler} HttpServerEventHandler
- * @typedef {import('./types').HttpWTServerSessionVisitorEvent} HttpWTServerSessionVisitorEvent
- * @typedef {import('./types').HttpServerListeningEvent} HttpServerListeningEvent
- * @typedef {import('./types').ServerSessionRequestEvent} ServerSessionRequestEvent
- * @typedef {import('./types').HttpServerInit} HttpServerInit
+ * @typedef {import('./types.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('./types.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
+ * @typedef {import('./types.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ */
+
+/**
+ * @typedef {'unreliableOnly' | 'reliableOnly' | 'both'} WebTransportServerReliability
+ */
+
+/**
+ * @typedef {HttpWTSessionVisitorEventLegacy & {
+ *   path: string,
+ *   header: Object,
+ *   peerAddress: string,
+ *   userData?: Object | undefined
+ * }} HttpWTServerSessionVisitorEventLegacy
+ * @typedef {HttpWTSessionVisitorEventCurrent & {
+ *   path: string,
+ *   header: Object,
+ *   peerAddress: string,
+ *   userData?: Object | undefined
+ * }} HttpWTServerSessionVisitorEventCurrent
+ * @typedef {HttpWTServerSessionVisitorEventLegacy | HttpWTServerSessionVisitorEventCurrent} HttpWTServerSessionVisitorEvent
+ */
+
+/**
+ * @typedef {Object} ServerSessionRequestEvent
+ * @property {Object} header
+ * @property {Buffer | undefined} [head]
+ * @property {any} [promise]
+ * @property {any} session
+ * @property {any} [object]
+ * @property {string} peerAddress
+ * @property {string} protocol
+ * @property {Object} [transportPrivate]
+ */
+
+/**
+ * The Http server is listening on the specified port
+ * @typedef {Object} HttpServerListeningEvent
+ * @property {number | undefined} port
+ * @property {string | undefined} host
+ */
+
+/**
+ * @typedef {Object} HttpServerEventHandler
+ * @property {(evt: HttpWTServerSessionVisitorEvent) => void} onHttpWTSessionVisitor
+ * @property {(error?: Error) => void} onServerError
+ * @property {(evt: HttpServerListeningEvent) => void} onServerListening
+ * @property {() => void} onServerClose
+ */
+
+/**
+ * @typedef {HttpWebTransportInit & {
+ *   port: string | number,
+ *   host: string,
+ *   secret: string,
+ *   cert: string | string[],
+ *   privKey: string | string[],
+ *   maxConnections?: number,
+ *   initialStreamFlowControlWindow?: number,
+ *   streamShouldAutoTuneReceiveWindow?: boolean,
+ *   streamFlowControlWindowSizeLimit?: number,
+ *   initialSessionFlowControlWindow?: number,
+ *   sessionShouldAutoTuneReceiveWindow?: boolean,
+ *   sessionFlowControlWindowSizeLimit?: number,
+ *   reliability?: WebTransportServerReliability,
+ *   defaultDatagramsReadableMode: ReadableStreamType,
+ *   quicheNodeSocketOptions?: import('dgram').SocketOptions
+ * }} HttpServerInit
  */
 
 // @ts-ignore
@@ -173,10 +237,12 @@ export class HttpServer {
     /** @type {any} */
     this.requestHandler = null
 
-    this._ready = defer()
+    /** @type {PromiseWithResolvers<void>} */
+    this._ready = Promise.withResolvers()
     this.ready = this._ready.promise
 
-    this._closed = defer()
+    /** @type {PromiseWithResolvers<void>} */
+    this._closed = Promise.withResolvers()
     this.closed = this._closed.promise
     /**
      * @type {string[]}

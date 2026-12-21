@@ -3,8 +3,8 @@ import type {
   WebTransportOptions
 } from './webtransportbase.js'
 import type { IncomingHttpHeaders, ServerHttp2Stream } from 'http2'
-import { HttpClient } from './client'
-import { SocketOptions } from 'dgram'
+import type { SocketOptions } from 'dgram'
+import type { HttpServerInit } from './server.js'
 import { MessageReceiverStream } from './http3quiche/stream.js'
 import type { NativeWebTransportStream } from './stream.js'
 import type {
@@ -104,14 +104,6 @@ export interface NativeClientOptions {
   protocols?: string[]
 }
 
-export interface ReadBuffer {
-  buffer?: Uint8Array
-  readBytes?: number
-  byob?: ReadableStreamBYOBRequest
-  drained?: boolean
-  fin: boolean
-}
-
 export interface NativeFinishSessionRequest {
   path: string
   header: IncomingHttpHeaders
@@ -126,13 +118,6 @@ export interface NativeFinishSessionRequest {
 }
 
 
-export interface StreamResetEvent {}
-
-export interface SessionReadyEvent {
-  object: NativeHttpWTSession
-  protocol?: string
-}
-
 export interface SessionStats {
   timestamp: number
   expiredOutgoing: number
@@ -146,18 +131,6 @@ export interface SessionStats {
   applicationBytesAcknowledge: number
 }
 
-export interface DatagramReceivedEvent {
-  datagram: Uint8Array
-}
-
-export interface GoawayReceivedEvent {}
-
-export interface ClientConnectedEvent {
-  success: boolean
-}
-
-export interface ClientWebtransportSupportEvent {}
-
 export interface HttpWTSessionVisitorEventBase {
   reliable?: boolean
   sendBudget: number
@@ -170,79 +143,6 @@ export interface HttpWTSessionVisitorEventLegacy extends HttpWTSessionVisitorEve
 export interface HttpWTSessionVisitorEventCurrent extends HttpWTSessionVisitorEventBase {
   control: NativeWebTransportSessionControl
   creator: NativeWebTransportSessionStreamCreator
-}
-
-export type HttpWTSessionVisitorEvent = HttpWTSessionVisitorEventLegacy | HttpWTSessionVisitorEventCurrent
-
-export interface HttpWTClientSessionVisitorEventLegacy
-  extends HttpWTSessionVisitorEventLegacy { 
-    responseHeader: Object
-  }
-
-export interface HttpWTClientSessionVisitorEventCurrent
-  extends HttpWTSessionVisitorEventCurrent { 
-    responseHeader: Object
-  }
-
-export type HttpWTClientSessionVisitorEvent = HttpWTClientSessionVisitorEventLegacy | HttpWTClientSessionVisitorEventCurrent
-
-export interface HttpClientEventHandler {
-  onClientConnected: (evt: ClientConnectedEvent) => void
-  onClientWebTransportSupport: (evt: ClientWebtransportSupportEvent) => void
-  onHttpWTSessionVisitor: (evt: HttpWTClientSessionVisitorEvent|undefined) => void
-}
-
-export interface HttpWTServerSessionVisitorEventLegacy
-  extends HttpWTSessionVisitorEventLegacy {
-  path: string
-  header: Object
-  peerAddress: string
-  userData?: Object | undefined
-}
-
-export interface HttpWTServerSessionVisitorEventCurrent
-  extends HttpWTSessionVisitorEventCurrent {
-  path: string
-  header: Object
-  peerAddress: string
-  userData?: Object | undefined
-}
-
-export type HttpWTServerSessionVisitorEvent = HttpWTServerSessionVisitorEventLegacy | HttpWTServerSessionVisitorEventCurrent
-
-export interface ServerSessionRequestEvent {
-  header: Object
-  head?: Buffer | undefined
-  promise?: any
-  session: any
-  object?: any // the actual transport object itself, actually present on all messages, but required here
-  peerAddress: string
-  protocol: string //'capsule' | 'websocket' | 'http3'
-  transportPrivate?: Object //private information from the transport object
-}
-
-/**
- * The Http server is listening on the specified port
- */
-export interface HttpServerListeningEvent {
-  port: number | undefined
-  host: string | undefined
-}
-
-export interface HttpServerEventHandler {
-  onHttpWTSessionVisitor: (evt: HttpWTServerSessionVisitorEvent) => void
-  onServerError: (error?: Error) => void
-  onServerListening: (evt: HttpServerListeningEvent) => void
-  onServerClose: () => void
-}
-
-/**
- * A defered promise with the value T
- */
-export interface Deferred<T = unknown> {
-  promise: Promise<T>
-  resolve: (value?: T) => void
-  reject: (reason?: any) => void
 }
 
 export type QUICHE_LOG_OFF = -1
@@ -266,59 +166,9 @@ export interface Http3QuicheServerWebTransportInit extends HttpWebTransportInit 
   quicheNodeSocketOptions?: SocketOptions
 }
 
-export type WebTransportServerReliability =
-  | 'unreliableOnly'
-  | 'reliableOnly'
-  | 'both'
-
-// see HttpServerJS C++ type
-export interface HttpServerInit extends HttpWebTransportInit {
-  port: string | number
-  host: string
-  secret: string
-  cert: string | string[]
-  privKey: string | string[]
-  maxConnections?: number
-  initialStreamFlowControlWindow?: number
-  streamShouldAutoTuneReceiveWindow?: boolean
-  streamFlowControlWindowSizeLimit?: number
-  initialSessionFlowControlWindow?: number
-  sessionShouldAutoTuneReceiveWindow?: boolean
-  sessionFlowControlWindowSizeLimit?: number
-  reliability?: WebTransportServerReliability
-  defaultDatagramsReadableMode: ReadableStreamType
-  quicheNodeSocketOptions?: SocketOptions // options only for quiche and node
-}
-
-// see HttpClientJS C++ type
-export interface HttpClientInit extends HttpWebTransportInit {
-  forceReliable?: any
-  forceIpv6?: boolean
-  localPort?: number
-  initialStreamFlowControlWindow?: number
-  streamShouldAutoTuneReceiveWindow?: boolean
-  streamFlowControlWindowSizeLimit?: number
-  initialSessionFlowControlWindow?: number
-  sessionShouldAutoTuneReceiveWindow?: boolean
-  sessionFlowControlWindowSizeLimit?: number
-  createReliableClient?: (cklient: HttpClient) => any
-  createUnreliableClient?: (client: HttpClient) => any
-}
-
 export interface TransportHttp3Quiche {
   checkQuicheInit: () => void
 
   Http3WebTransportServer: new (init: HttpServerInit) => any
   Http3WebTransportServerSocket: new (init: HttpServerInit) => any
-}
-
-export interface Logger {
-  (formatter: any, ...args: any[]): void
-  error: (formatter: any, ...args: any[]) => void
-  trace: (formatter: any, ...args: any[]) => void
-}
-
-export interface ReadDataInt {
-  data: Uint8Array|undefined
-  fin: boolean
 }

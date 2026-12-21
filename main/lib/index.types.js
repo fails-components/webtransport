@@ -19,7 +19,7 @@
  * @typedef {import('./session.js').WebTransportSession} WebTransportSession
  *
  * Public API
- * @typedef {import('./types').HttpServerInit} HttpServerInit
+ * @typedef {import('./server.js').HttpServerInit} HttpServerInit
  */
 
 // both imports from the browser side and for nodes to generate a joint type file
