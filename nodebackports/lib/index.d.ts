@@ -35,7 +35,19 @@ export declare function validateBoolean(
   name: string
 ): asserts value is boolean
 
+export declare function validateDictionary(
+  value: unknown,
+  name: string
+): void
+
 export declare function validateInteger(
+  value: unknown,
+  name: string,
+  min?: number,
+  max?: number
+): asserts value is number
+
+export declare function validateNumber(
   value: unknown,
   name: string,
   min?: number,

@@ -1,3 +1,5 @@
+import { validateDictionary } from '@fails-components/webtransport-node-backports'
+
 /**
  * @typedef {import('./common/session.js').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('./common/session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
@@ -64,6 +66,7 @@ export class WebTransportBase {
    * @param {WebTransportOptions} [args]
    */
   constructor(url, args) {
+    validateDictionary(args, 'options')
     if (!url) throw new DOMException('No URL supplied', 'SyntaxError')
 
     let ourl

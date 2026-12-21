@@ -17,7 +17,12 @@ import {
   writeVarInt,
   lengthVarInt
 } from '@fails-components/webtransport-capsules'
-import { primordials } from '@fails-components/webtransport-node-backports'
+import {
+  primordials,
+  validateDictionary,
+  validateInteger,
+  validateNumber
+} from '@fails-components/webtransport-node-backports'
 
 const {
   ArrayBuffer,
@@ -38,7 +43,6 @@ const {
   MathTrunc,
   Number,
   NumberIsFinite,
-  NumberIsInteger,
   NumberIsNaN,
   ObjectDefineProperties,
   ObjectEntries,
@@ -559,6 +563,7 @@ export class HttpWTSession {
        *  @return {WebTransportDatagramsWritable}
        */
       createWritable: (options) => {
+        validateDictionary(options, 'options')
         let sendGroup = options?.sendGroup ?? null
         if (sendGroup !== null && !this.#hasSendGroup(sendGroup)) {
           throw new TypeError(
@@ -714,9 +719,7 @@ export class HttpWTSession {
           return
         }
         const num = Number(value)
-        if (NumberIsNaN(num) || num < 0) {
-          throw new RangeError('incomingMaxAge must be non-negative or null')
-        }
+        validateNumber(num, 'incomingMaxAge', 0)
         inner.incomingMaxAge = num === 0 ? null : num
       },
       get outgoingMaxAge() {
@@ -1025,9 +1028,7 @@ export class HttpWTSession {
       throw new RangeError('context byte length must not exceed 255')
     }
     const len = Number(outputLength)
-    if (!NumberIsInteger(len) || len <= 0 || len > 4096) {
-      throw new RangeError('outputLength must be an integer between 1 and 4096')
-    }
+    validateInteger(len, 'outputLength', 1, 4096)
     if (inner.state === 'closed' || inner.state === 'failed') {
       throw new DOMException('Session is closed or failed', 'InvalidStateError')
     }
@@ -1210,6 +1211,7 @@ export class HttpWTSession {
    * @returns {Promise<WebTransportBidirectionalStream>}
    */
   async createBidirectionalStream(opts) {
+    validateDictionary(opts, 'options')
     const inner = this.#inner
     const sendGroup = opts?.sendGroup ?? null
     await this.#ensureCanCreateStream(sendGroup)
@@ -1265,6 +1267,7 @@ export class HttpWTSession {
    * @returns {Promise<WebTransportSendStream>}
    */
   async createUnidirectionalStream(opts) {
+    validateDictionary(opts, 'options')
     const inner = this.#inner
     const sendGroup = opts?.sendGroup ?? null
     await this.#ensureCanCreateStream(sendGroup)
@@ -1321,6 +1324,7 @@ export class HttpWTSession {
    * @returns {void}
    */
   close(closeInfo) {
+    validateDictionary(closeInfo, 'closeInfo')
     const inner = this.#inner
     log('closeinfo', closeInfo)
     if (inner.state === 'closed' || inner.state === 'failed') return

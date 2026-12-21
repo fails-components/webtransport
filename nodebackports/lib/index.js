@@ -5,7 +5,9 @@ const { isUint8Array } = require('./utiltypes.cjs');
 const { getWriter } = require('./writer.cjs');
 const {
   validateBoolean,
+  validateDictionary,
   validateInteger,
+  validateNumber,
   validateObject,
   validateOneOf,
   validateFunction,
@@ -19,7 +21,9 @@ module.exports = {
   isUint8Array,
   getWriter,
   validateBoolean,
+  validateDictionary,
   validateInteger,
+  validateNumber,
   validateObject,
   validateOneOf,
   validateFunction,

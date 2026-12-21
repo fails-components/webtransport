@@ -125,6 +125,17 @@ describe('validation', function () {
           'SyntaxError'
         )
       })
+
+      it('throws TypeError for non-dictionary options', () => {
+        // @ts-ignore
+        expect(() => new WebTransport('https://example.com/wt', 42)).to.throw(
+          TypeError
+        )
+        expect(
+          // @ts-ignore
+          () => new WebTransport('https://example.com/wt', 'invalid')
+        ).to.throw(TypeError)
+      })
     })
   }
 
@@ -176,6 +187,20 @@ describe('validation', function () {
       const nullCode = new WebTransportError('null', { streamErrorCode: null })
       expect(nullCode).to.have.property('streamErrorCode', null)
     })
+
+    if (isOurImpl) {
+      it('throws TypeError for non-dictionary options or invalid source', () => {
+        // @ts-ignore
+        expect(() => new WebTransportError('bad', 'not-an-object')).to.throw(
+          TypeError
+        )
+        expect(
+          // @ts-ignore
+          () => new WebTransportError('bad', { source: 'invalid' })
+        ).to.throw(TypeError)
+        expect(() => new WebTransportError('ok', null)).to.not.throw()
+      })
+    }
   })
 
   if (isOurImpl) {
@@ -383,6 +408,29 @@ describe('validation', function () {
           // @ts-ignore
           writer.write('not a BufferSource')
         ).to.be.rejectedWith(TypeError)
+      })
+
+      it('throws TypeError for non-dictionary stream and close options', async () => {
+        client = new WebTransport(
+          `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+          wtOptions
+        )
+        await client.ready
+
+        await expect(
+          // @ts-ignore
+          client.createBidirectionalStream('invalid')
+        ).to.be.rejectedWith(TypeError)
+        await expect(
+          // @ts-ignore
+          client.createUnidirectionalStream(123)
+        ).to.be.rejectedWith(TypeError)
+        expect(() =>
+          // @ts-ignore
+          client.datagrams.createWritable(true)
+        ).to.throw(TypeError)
+        // @ts-ignore
+        expect(() => client.close('invalid')).to.throw(TypeError)
       })
     })
   }

@@ -1,4 +1,8 @@
-import { primordials } from '@fails-components/webtransport-node-backports'
+import {
+  primordials,
+  validateDictionary,
+  validateOneOf
+} from '@fails-components/webtransport-node-backports'
 
 const {
   MathTrunc,
@@ -33,9 +37,12 @@ export class WebTransportError extends DOMException {
    * @param {WebTransportErrorOptions} [options]
    */
   constructor(message = '', options = {}) {
+    validateDictionary(options, 'options')
     super(message, 'WebTransportError')
 
-    this.#source = options?.source ?? 'stream'
+    const source = options?.source ?? 'stream'
+    validateOneOf(source, 'options.source', ['stream', 'session'])
+    this.#source = source
     if (
       options?.streamErrorCode !== undefined &&
       options?.streamErrorCode !== null
