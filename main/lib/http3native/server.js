@@ -10,7 +10,7 @@ const log = logger(`webtransport:http3:native:server(${process?.pid})`)
 
 export class Http3WebTransportServerNative {
   /**
-   * @param {import('../types.js').NativeServerOptions} args
+   * @param {import('../server.js').NativeServerOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -337,7 +337,7 @@ export class Http3WebTransportServerNative {
   }
 
   /**
-   * @param {import('../types.js').NativeFinishSessionRequest} args
+   * @param {import('../server.js').NativeFinishSessionRequest} args
    */
   finishSessionRequest({
     header,

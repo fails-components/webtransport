@@ -20,7 +20,7 @@ import {
 
 export class Http2WebTransportServer {
   /**
-   * @param {import('../types.js').NativeServerOptions} args
+   * @param {import('../server.js').NativeServerOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -453,7 +453,7 @@ export class Http2WebTransportServer {
   }
 
   /**
-   * @param {import('../types.js').NativeFinishSessionRequest} args
+   * @param {import('../server.js').NativeFinishSessionRequest} args
    */
   finishSessionRequest({
     header,

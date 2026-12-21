@@ -3,9 +3,22 @@ import { drainableProtocol } from '@fails-components/webtransport-node-backports
 
 /**
  * @typedef {import('../stream.js').OnStreamErrorCallback} OnStreamErrorCallback
- * @typedef {import('../types').NativeHttpWTStream} NativeHttpWTStream
  * @typedef {import('../stream.js').NativeWebTransportStream} NativeWebTransportStream
  * @typedef {import('../stream.js').MinimalStreamWriter} MinimalStreamWriter
+ */
+
+/**
+ * Native HttpWTStream counterpart
+ * @typedef {Object} NativeHttpWTStream
+ * @property {MessageReceiverStream} jsobj
+ * @property {ArrayBuffer | undefined} readbuffer
+ * @property {() => { data: (Uint8Array | undefined), fin: boolean }} pullData
+ * @property {(code: number) => void} stopSending
+ * @property {(code: number) => void} resetStream
+ * @property {(buf: Uint8Array[]) => boolean} writeChunks
+ * @property {() => void} streamFinal
+ * @property {(args: { sendOrder: number, sendGroupId: bigint }) => void} updateSendOrderAndGroup
+ * @property {MessageReceiverStream} messageReceiver
  */
 
 /**

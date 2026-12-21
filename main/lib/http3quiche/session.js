@@ -3,9 +3,53 @@ import { Http3QuicheStream, kOnSessionId, kSetQuicheStream } from './stream.js'
  * @typedef {import('../session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('../session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('../stream.js').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('../types').NativeHttpWTStream} NativeHttpWTStream
- * @typedef {import('../types').NativeHttpWTSession} NativeHttpWTSession
- * @typedef {import('../types').SessionStats} SessionStats
+ * @typedef {import('./stream.js').NativeHttpWTStream} NativeHttpWTStream
+ * @typedef {import('../server.js').HttpServerInit} HttpServerInit
+ */
+
+/**
+ * @typedef {{ code: 'success' | 'blocked' | 'internalError' | 'tooBig', message?: string }} NativeWriteDatagramResult
+ */
+
+/**
+ * @typedef {Object} OrderStreamOptions
+ * @property {bigint | undefined} sendGroupId
+ * @property {number} [sendOrder]
+ * @property {boolean} [waitUntilAvailable]
+ */
+
+/**
+ * @typedef {Object} SessionStats
+ * @property {number} timestamp
+ * @property {number} expiredOutgoing
+ * @property {number} lostOutgoing
+ * @property {number} minRtt
+ * @property {number} smoothedRtt
+ * @property {number} rttVariation
+ * @property {number} estimatedSendRateBps
+ * @property {number} applicationBytesAcknowledge
+ */
+
+/**
+ * Native HttpWTSession counterpart
+ * @typedef {Object} NativeHttpWTSession
+ * @property {() => void} [sendInitialParameters]
+ * @property {(chunk: Uint8Array) => NativeWriteDatagramResult | Promise<NativeWriteDatagramResult>} writeDatagram
+ * @property {(opts: OrderStreamOptions) => boolean} [orderUnidiStream]
+ * @property {(opts: OrderStreamOptions) => Promise<NativeHttpWTStream>} [orderUnidiStreamAsync]
+ * @property {(opts: OrderStreamOptions) => boolean} [orderBidiStream]
+ * @property {(opts: OrderStreamOptions) => Promise<NativeHttpWTStream>} [orderBidiStreamAsync]
+ * @property {() => SessionStats} getSessionStats
+ * @property {() => void} notifySessionDraining
+ * @property {() => number} getMaxDatagramSize
+ * @property {(arg: { code: number, reason: string }) => void} close
+ */
+
+/**
+ * @typedef {Object} TransportHttp3Quiche
+ * @property {() => void} checkQuicheInit
+ * @property {new (init: HttpServerInit) => any} Http3WebTransportServer
+ * @property {new (init: HttpServerInit) => any} Http3WebTransportServerSocket
  */
 
 // next typeddef partially copied from node.js, c.f. the applicable license in backports LICENSE.nodejs

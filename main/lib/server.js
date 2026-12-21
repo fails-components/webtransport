@@ -23,14 +23,18 @@ let Http3WebTransportServerSocket
 const quicheLoaded = new Promise((resolve, reject) => {
   // @ts-ignore
   import('@fails-components/webtransport-transport-http3-quiche')
-    .then((/** @type {import("./types").TransportHttp3Quiche} */ http3lib) => {
-      ;({
-        checkQuicheInit,
-        Http3WebTransportServer,
-        Http3WebTransportServerSocket
-      } = http3lib)
-      resolve(undefined)
-    })
+    .then(
+      (
+        /** @type {import("./http3quiche/session.js").TransportHttp3Quiche} */ http3lib
+      ) => {
+        ;({
+          checkQuicheInit,
+          Http3WebTransportServer,
+          Http3WebTransportServerSocket
+        } = http3lib)
+        resolve(undefined)
+      }
+    )
     .catch((error) => {
       console.error('Problem loading http3-quiche transport')
       console.error(
@@ -75,9 +79,46 @@ const loadNodeNative = async () => {
  * @typedef {import('./session.js').WebTransportSession} WebTransportSession
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./types.js').HttpWebTransportInit} HttpWebTransportInit
- * @typedef {import('./types.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
- * @typedef {import('./types.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('./session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
+ * @typedef {import('./session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
+ */
+
+/**
+ * @typedef {Object} NativeServerOptions
+ * @property {string | number | 443} port
+ * @property {string} [secret]
+ * @property {string} host
+ * @property {string | string[]} cert
+ * @property {string} [certhttp2]
+ * @property {string | string[]} privKey
+ * @property {string} [privKeyhttp2]
+ * @property {number} [initialBidirectionalSendStreams]
+ * @property {number} [initialBidirectionalReceiveStreams]
+ * @property {number} [initialUnidirectionalSendStreams]
+ * @property {number} [initialUnidirectionalReceiveStreams]
+ * @property {number} [initialStreamFlowControlWindow]
+ * @property {boolean} [streamShouldAutoTuneReceiveWindow]
+ * @property {number} [streamFlowControlWindowSizeLimit]
+ * @property {number} [initialSessionFlowControlWindow]
+ * @property {boolean} [sessionShouldAutoTuneReceiveWindow]
+ * @property {number} [sessionFlowControlWindowSizeLimit]
+ * @property {number} [initialBidirectionalStreams]
+ * @property {number} [initialUnidirectionalStreams]
+ */
+
+/**
+ * @typedef {Object} NativeFinishSessionRequest
+ * @property {string} path
+ * @property {import('http2').IncomingHttpHeaders} header
+ * @property {string} peerAddress
+ * @property {import('http2').ServerHttp2Stream} session
+ * @property {number} status
+ * @property {'capsule' | 'websocket' | 'websocketoverhttp1' | 'http3'} protocol
+ * @property {Buffer} [head]
+ * @property {object} [userData]
+ * @property {object} [transportPrivate]
+ * @property {string} [selectedProtocol]
  */
 
 /**

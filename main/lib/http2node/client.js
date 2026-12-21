@@ -19,7 +19,7 @@ const log = logger(`webtransport:http2:node:client(${process?.pid})`)
 
 export class Http2WebTransportClient {
   /**
-   * @param {import('../types.js').NativeClientOptions} args
+   * @param {import('../client.js').NativeClientOptions} args
    */
   constructor(args) {
     let port = args?.port

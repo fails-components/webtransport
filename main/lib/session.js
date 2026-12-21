@@ -62,6 +62,21 @@ function copyBufferSource(source, name) {
  *
  * @typedef {import('./server').HttpServer} HttpServer
  * @typedef {import('./client').HttpClient} HttpClient
+ * @typedef {import('./http3quiche/session.js').NativeHttpWTSession} NativeHttpWTSession
+ */
+
+/**
+ * @typedef {Object} HttpWTSessionVisitorEventBase
+ * @property {boolean} [reliable]
+ * @property {number} sendBudget
+ */
+
+/**
+ * @typedef {HttpWTSessionVisitorEventBase & { session: NativeHttpWTSession }} HttpWTSessionVisitorEventLegacy
+ * @typedef {HttpWTSessionVisitorEventBase & {
+ *   control: NativeWebTransportSessionControl,
+ *   creator: NativeWebTransportSessionStreamCreator
+ * }} HttpWTSessionVisitorEventCurrent
  */
 
 /**

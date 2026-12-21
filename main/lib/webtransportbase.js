@@ -31,6 +31,27 @@
  */
 
 /**
+ * @typedef {-1} QUICHE_LOG_OFF
+ * @typedef {0} QUICHE_LOG_INFO
+ * @typedef {1} QUICHE_LOG_WARNING
+ * @typedef {2} QUICHE_LOG_ERROR
+ * @typedef {3} QUICHE_LOG_FATAL
+ * @typedef {QUICHE_LOG_OFF | QUICHE_LOG_INFO | QUICHE_LOG_WARNING | QUICHE_LOG_ERROR | QUICHE_LOG_FATAL} QUICHE_LOG
+ */
+
+/**
+ * @typedef {WebTransportOptions & {
+ *   host: string,
+ *   port: string | number,
+ *   quicheLogVerbose?: QUICHE_LOG,
+ *   forceIpv6?: boolean,
+ *   localPort?: number,
+ *   nodenativequic?: boolean,
+ *   sendBudget?: number
+ * }} HttpWebTransportInit
+ */
+
+/**
  * @typedef {WebTransportSession} WebTransport
  */
 
@@ -116,7 +137,7 @@ export class WebTransportBase {
   }
 
   /**
-   * @param{import('./types.js').HttpWebTransportInit} args
+   * @param {HttpWebTransportInit} args
    * @return {{sessionint: HttpWTSession, client: HttpClient}}
    * @abstract
    */

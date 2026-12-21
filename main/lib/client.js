@@ -11,9 +11,31 @@ const log = logger(`webtransport:httpclient(${pid})`)
  * @typedef {import('./session.js').HttpWTSession} HttpWTSession
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./types.js').HttpWebTransportInit} HttpWebTransportInit
- * @typedef {import('./types.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
- * @typedef {import('./types.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('./session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
+ * @typedef {import('./session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('./webtransportbase.js').WebTransportHash} WebTransportHash
+ */
+
+/**
+ * @typedef {Object} NativeClientOptions
+ * @property {number | string} port
+ * @property {string} host
+ * @property {WebTransportHash[]} [serverCertificateHashes]
+ * @property {number} [localPort]
+ * @property {boolean} [allowPooling]
+ * @property {boolean} [forceIpv6]
+ * @property {number} [initialBidirectionalSendStreams]
+ * @property {number} [initialBidirectionalReceiveStreams]
+ * @property {number} [initialUnidirectionalSendStreams]
+ * @property {number} [initialUnidirectionalReceiveStreams]
+ * @property {number} [initialStreamFlowControlWindow]
+ * @property {boolean} [streamShouldAutoTuneReceiveWindow]
+ * @property {number} [streamFlowControlWindowSizeLimit]
+ * @property {number} [initialSessionFlowControlWindow]
+ * @property {boolean} [sessionShouldAutoTuneReceiveWindow]
+ * @property {number} [sessionFlowControlWindowSizeLimit]
+ * @property {string[]} [protocols]
  */
 
 /**

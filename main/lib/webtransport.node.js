@@ -7,15 +7,15 @@ import { logger } from './utils.js'
 const log = logger(`webtransportnode(${process?.pid})`)
 
 /**
- * @type {(arg0: import("./types").HttpWebTransportInit) => void}
+ * @type {(arg0: import("./webtransportbase.js").HttpWebTransportInit) => void}
  */
 let checkQuicheInit
 /**
- * @type {new (arg0: import("./types").HttpWebTransportInit) => any}
+ * @type {new (arg0: import("./webtransportbase.js").HttpWebTransportInit) => any}
  */
 let Http3WebTransportClientSocket
 /**
- * @type {new (arg0: import("./types").HttpWebTransportInit) => any}
+ * @type {new (arg0: import("./webtransportbase.js").HttpWebTransportInit) => any}
  */
 let Http3WebTransportClient
 /**
@@ -26,19 +26,23 @@ let quicheLoadedReady
 export const quicheLoaded = new Promise((resolve, reject) => {
   // @ts-ignore
   import('@fails-components/webtransport-transport-http3-quiche')
-    .then((/** @type {import("./types").TransportHttp3Quiche} */ http3lib) => {
-      /**
-       * @type {import("./types").TransportHttp3Quiche}
-       */
-      ;({
-        checkQuicheInit,
-        // @ts-ignore
-        Http3WebTransportClientSocket,
-        // @ts-ignore
-        Http3WebTransportClient
-      } = http3lib)
-      resolve(undefined)
-    })
+    .then(
+      (
+        /** @type {import("./http3quiche/session.js").TransportHttp3Quiche} */ http3lib
+      ) => {
+        /**
+         * @type {import("./http3quiche/session.js").TransportHttp3Quiche}
+         */
+        ;({
+          checkQuicheInit,
+          // @ts-ignore
+          Http3WebTransportClientSocket,
+          // @ts-ignore
+          Http3WebTransportClient
+        } = http3lib)
+        resolve(undefined)
+      }
+    )
     .finally(() => {
       quicheLoadedReady = true
     })
@@ -116,7 +120,7 @@ export class WebTransport extends WebTransportBase {
   }
 
   /**
-   * @param{import('./types.js').HttpWebTransportInit} args
+   * @param {import('./webtransportbase.js').HttpWebTransportInit} args
    * @return {{sessionint: HttpWTSession, client: HttpClient}}
    */
   createClient(args) {

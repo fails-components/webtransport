@@ -72,7 +72,7 @@ export class WebTransportPonyfill extends WebTransportBase {
   }
 
   /**
-   * @param{import('./types.js').HttpWebTransportInit} args
+   * @param{import('./webtransportbase.js').HttpWebTransportInit} args
    * @return {{sessionint: HttpWTSession, client: HttpClient}}
    */
   createClient(args) {

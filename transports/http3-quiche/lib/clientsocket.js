@@ -8,7 +8,7 @@ const log = logger(`webtransport:Http3WebTransportClientSocket(${process.pid})`)
 
 export class Http3WebTransportClientSocket extends Http3WebTransportSocket {
   /**
-   * @param {import('../../../main/lib/types.js').HttpWebTransportInit} args
+   * @param {import('../../../main/lib/webtransportbase.js').HttpWebTransportInit} args
    */
   constructor(args) {
     super(args)

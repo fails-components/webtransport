@@ -13,7 +13,7 @@ const log = logger(`webtransport:http2:browser`)
 
 export class Http2WebTransportBrowser {
   /**
-   * @param {import('../types.js').NativeClientOptions} args
+   * @param {import('../client.js').NativeClientOptions} args
    */
   constructor(args) {
     this.port = args?.port || 443

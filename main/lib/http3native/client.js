@@ -8,7 +8,7 @@ const log = logger(`webtransport:http3:native:client(${process?.pid})`)
 
 export class Http3WebTransportClientNative {
   /**
-   * @param {import('../types.js').NativeClientOptions} args
+   * @param {import('../client.js').NativeClientOptions} args
    */
   constructor(args) {
     let port = args?.port

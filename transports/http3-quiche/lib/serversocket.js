@@ -6,9 +6,15 @@ import { Http3WebTransportSocket } from './socket.js'
 
 const log = logger(`webtransport:Http3WebTransportServerSocket(${process.pid})`)
 
+/**
+ * @typedef {import('../../../main/lib/webtransportbase.js').HttpWebTransportInit & {
+ *   quicheNodeSocketOptions?: import('node:dgram').SocketOptions
+ * }} Http3QuicheServerWebTransportInit
+ */
+
 export class Http3WebTransportServerSocket extends Http3WebTransportSocket {
   /**
-   * @param {import('../../../main/lib/types.js').Http3QuicheServerWebTransportInit|undefined} args
+   * @param {Http3QuicheServerWebTransportInit|undefined} args
    */
   constructor(args) {
     super(args)
