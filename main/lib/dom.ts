@@ -32,7 +32,5 @@ export interface WebTransportOptions {
   protocols?: string[] 
 }
 
-export interface WebTransport extends WebTransportSession {
-  readonly supportsReliableOnly: boolean
-}
+export interface WebTransport extends WebTransportSession {}
 

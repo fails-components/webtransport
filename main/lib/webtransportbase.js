@@ -1,5 +1,3 @@
-/** @type {WeakMap<WebTransportBase, import('./session.js').HttpWTSession>} */
-
 /**
  * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
@@ -21,12 +19,56 @@ export class WebTransportBase {
    * @param {import('./dom.js').WebTransportOptions} [args]
    */
   constructor(url, args) {
-    if (!url) throw new Error('no URL supplied')
+    if (!url) throw new DOMException('No URL supplied', 'SyntaxError')
 
-    const ourl = new URL(url)
+    let ourl
+    try {
+      ourl = new URL(url)
+    } catch {
+      throw new DOMException(`Invalid URL: ${url}`, 'SyntaxError')
+    }
 
     if (ourl.protocol !== 'https:') {
-      throw new Error('URL is not supported for webtransport')
+      throw new DOMException(
+        'URL scheme must be https for WebTransport',
+        'SyntaxError'
+      )
+    }
+
+    if (ourl.hash !== '') {
+      throw new DOMException(
+        'URL must not contain a fragment for WebTransport',
+        'SyntaxError'
+      )
+    }
+
+    if (
+      args?.allowPooling &&
+      Array.isArray(args?.serverCertificateHashes) &&
+      args.serverCertificateHashes.length > 0
+    ) {
+      throw new DOMException(
+        'allowPooling cannot be used with serverCertificateHashes',
+        'NotSupportedError'
+      )
+    }
+
+    if (Array.isArray(args?.protocols)) {
+      const seen = new Set()
+      for (const proto of args.protocols) {
+        if (
+          typeof proto !== 'string' ||
+          proto.length === 0 ||
+          proto.length > 512 ||
+          seen.has(proto)
+        ) {
+          throw new DOMException(
+            'Invalid or duplicate protocol in WebTransportOptions.protocols',
+            'SyntaxError'
+          )
+        }
+        seen.add(proto)
+      }
     }
 
     const host = ourl.hostname
@@ -86,12 +128,6 @@ export class WebTransportBase {
       throw new Error('Http3WTSession was undefined')
     }
     return session.congestionControl
-  }
-
-  get supportsReliableOnly() {
-    throw new Error('Implement supportsReliableOnly')
-    // eslint-disable-next-line no-unreachable
-    return false
   }
 
   getStats() {

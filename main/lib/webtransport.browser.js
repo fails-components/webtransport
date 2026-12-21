@@ -13,7 +13,6 @@ const log = logger(`webtransport:browser()`)
  * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
  * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('./session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
  * @typedef {import('./stream.js').WebTransportSendGroup} WebTransportSendGroup
  */
 
@@ -68,7 +67,7 @@ export class WebTransportPonyfill extends WebTransportBase {
       })
   }
 
-  get supportsReliableOnly() {
+  static get supportsReliableOnly() {
     return true
   }
 
@@ -154,7 +153,10 @@ export class WebTransportPolyfill {
         if (this.allowFallback && !this.closeset) {
           if (
             !this.initiatedFallback &&
-            !this.curtransport?.supportsReliableOnly // way how browser signals support for http/2, no polyfill needed in this cases
+            !(
+              /** @type {any} */ (this.curtransport?.constructor)
+                ?.supportsReliableOnly
+            ) // way how browser signals support for http/2, no polyfill needed in this cases
           ) {
             const oldtransport = this.curtransport
             if (oldtransport)
@@ -177,7 +179,10 @@ export class WebTransportPolyfill {
           if (this.allowFallback && !this.closeset) {
             if (
               !this.initiatedFallback &&
-              !this.curtransport?.supportsReliableOnly // way how browser signals support for http/2, no polyfill needed in this cases
+              !(
+                /** @type {any} */ (this.curtransport?.constructor)
+                  ?.supportsReliableOnly
+              ) // way how browser signals support for http/2, no polyfill needed in this cases
             ) {
               initiateFallback()
             }
@@ -193,7 +198,10 @@ export class WebTransportPolyfill {
           if (this.allowFallback && !this.closeset) {
             if (
               !this.initiatedFallback &&
-              !this.curtransport?.supportsReliableOnly // way how browser signals support for http/2, no polyfill needed in this cases
+              !(
+                /** @type {any} */ (this.curtransport?.constructor)
+                  ?.supportsReliableOnly
+              ) // way how browser signals support for http/2, no polyfill needed in this cases
             ) {
               initiateFallback()
             }
@@ -232,6 +240,42 @@ export class WebTransportPolyfill {
         get: () => {
           return this.curtransport.datagrams.maxDatagramSize
         }
+      },
+      incomingMaxAge: {
+        get: () => {
+          return this.curtransport.datagrams.incomingMaxAge
+        },
+        /** @param {number | null} value */
+        set: (value) => {
+          this.curtransport.datagrams.incomingMaxAge = value
+        }
+      },
+      outgoingMaxAge: {
+        get: () => {
+          return this.curtransport.datagrams.outgoingMaxAge
+        },
+        /** @param {number} value */
+        set: (value) => {
+          this.curtransport.datagrams.outgoingMaxAge = value
+        }
+      },
+      incomingMaxBufferedDatagrams: {
+        get: () => {
+          return this.curtransport.datagrams.incomingMaxBufferedDatagrams
+        },
+        /** @param {number} value */
+        set: (value) => {
+          this.curtransport.datagrams.incomingMaxBufferedDatagrams = value
+        }
+      },
+      outgoingMaxBufferedDatagrams: {
+        get: () => {
+          return this.curtransport.datagrams.outgoingMaxBufferedDatagrams
+        },
+        /** @param {number} value */
+        set: (value) => {
+          this.curtransport.datagrams.outgoingMaxBufferedDatagrams = value
+        }
       }
     })
     // @ts-ignore
@@ -261,8 +305,8 @@ export class WebTransportPolyfill {
       if (!this.curtransport.datagrams.writable) {
         throw new WebTransportError('No way to send out datagrams')
       }
-      let sendOrder = options?.sendOrder
-      let sendGroup = options?.sendGroup
+      let sendOrder = options?.sendOrder ?? 0
+      let sendGroup = options?.sendGroup ?? null
       const retWritable = new WritableStream({
         // eslint-disable-next-line no-unused-vars
         start: async (controller) => {
@@ -301,7 +345,7 @@ export class WebTransportPolyfill {
             return sendGroup
           },
           /**
-           * @param {WebTransportSendGroup} value
+           * @param {WebTransportSendGroup | null} value
            */
           set: (value) => {
             if (value !== sendGroup) {
@@ -350,20 +394,58 @@ export class WebTransportPolyfill {
 
   get congestionControl() {
     // @ts-ignore
-    return this.curtransport?.congestionControl || undefined
+    return this.curtransport?.congestionControl || 'default'
   }
 
   get reliability() {
     // @ts-ignore
-    return this.curtransport?.reliability || undefined
+    return this.curtransport?.reliability || 'pending'
   }
 
-  get supportsReliableOnly() {
+  static get supportsReliableOnly() {
     return true
   }
 
   get protocol() {
     return this.curtransport?.protocol || ''
+  }
+
+  get responseHeaders() {
+    return this.curtransport?.responseHeaders ?? null
+  }
+
+  get anticipatedConcurrentIncomingUnidirectionalStreams() {
+    return (
+      this.curtransport?.anticipatedConcurrentIncomingUnidirectionalStreams ??
+      null
+    )
+  }
+
+  /** @param {number | null} value */
+  set anticipatedConcurrentIncomingUnidirectionalStreams(value) {
+    if (this.curtransport) {
+      this.curtransport.anticipatedConcurrentIncomingUnidirectionalStreams =
+        value
+    }
+  }
+
+  get anticipatedConcurrentIncomingBidirectionalStreams() {
+    return (
+      this.curtransport?.anticipatedConcurrentIncomingBidirectionalStreams ??
+      null
+    )
+  }
+
+  /** @param {number | null} value */
+  set anticipatedConcurrentIncomingBidirectionalStreams(value) {
+    if (this.curtransport) {
+      this.curtransport.anticipatedConcurrentIncomingBidirectionalStreams =
+        value
+    }
+  }
+
+  createSendGroup() {
+    return this.curtransport.createSendGroup()
   }
 
   getStats() {

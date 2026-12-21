@@ -79,12 +79,6 @@ if (nodeNativeAvailable) {
 }
 
 /**
- * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
- */
-
-/**
  * @typedef {import('./dom').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
@@ -117,7 +111,7 @@ export class WebTransport extends WebTransportBase {
       })
   }
 
-  get supportsReliableOnly() {
+  static get supportsReliableOnly() {
     return true
   }
 
