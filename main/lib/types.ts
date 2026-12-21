@@ -1,7 +1,7 @@
 import type {
   WebTransportHash,
   WebTransportOptions
-} from './dom'
+} from './webtransportbase.js'
 import type { IncomingHttpHeaders, ServerHttp2Stream } from 'http2'
 import { HttpClient } from './client'
 import { SocketOptions } from 'dgram'

@@ -79,7 +79,7 @@ if (nodeNativeAvailable) {
 }
 
 /**
- * @typedef {import('./dom').WebTransport} WebTransportInterface
+ * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */

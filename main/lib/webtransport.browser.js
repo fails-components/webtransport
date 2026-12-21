@@ -8,7 +8,7 @@ import { WebTransportError } from './error.js'
 const log = logger(`webtransport:browser()`)
 
 /**
- * @typedef {import('./dom').WebTransport} WebTransport
+ * @typedef {import('./webtransportbase.js').WebTransport} WebTransport
  * @typedef {import('./session.js').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('./session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
  * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
@@ -48,7 +48,7 @@ if (globalThis.WebTransport) {
 }
 
 /**
- * @typedef {import('./dom').WebTransport} WebTransportInterface
+ * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */
@@ -102,7 +102,7 @@ export class WebTransportPonyfill extends WebTransportBase {
 export class WebTransportPolyfill {
   /**
    * @param {string} url
-   * @param {import('./dom.js').WebTransportOptions} [args]
+   * @param {import('./webtransportbase.js').WebTransportOptions} [args]
    */
   constructor(url, args) {
     this.curtype = 'native'

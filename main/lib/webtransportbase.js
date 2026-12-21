@@ -4,19 +4,43 @@
  * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
  * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('./session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('./session.js').WebTransportCongestionControl} WebTransportCongestionControl
+ * @typedef {import('./session.js').WebTransportSession} WebTransportSession
  * @typedef {import('./session.js').HttpWTSession} HttpWTSession
  * @typedef {import('./session.js').HttpClient} HttpClient
  */
 
 /**
- * @typedef {import('./dom.js').WebTransport} WebTransportInterface
- *
- * @implements {WebTransportInterface}
+ * @typedef {Object} WebTransportHash
+ * @property {string} algorithm
+ * @property {BufferSource} value
+ */
+
+/**
+ * @typedef {Object} WebTransportOptions
+ * @property {boolean} [allowPooling]
+ * @property {boolean} [requireUnreliable]
+ * @property {WebTransportHash[]} [serverCertificateHashes]
+ * @property {ReadableStreamType} [datagramsReadableType]
+ * @property {number} [quicConnectTimeout] Nonstandard option - when a new connection is opened, how long to wait for the quic handshake to complete in ms before rejecting or switching to http2
+ * @property {number} [webTransportConnectTimeout] Nonstandard option - when a new connection is opened, how long to wait for the webtransport handshake to complete in ms before rejecting or switching to http2
+ * @property {WebTransportCongestionControl} [congestionControl]
+ * @property {number | null} [anticipatedConcurrentIncomingUnidirectionalStreams]
+ * @property {number | null} [anticipatedConcurrentIncomingBidirectionalStreams]
+ * @property {string[]} [protocols]
+ */
+
+/**
+ * @typedef {WebTransportSession} WebTransport
+ */
+
+/**
+ * @implements {WebTransport}
  */
 export class WebTransportBase {
   /**
    * @param {string} url
-   * @param {import('./dom.js').WebTransportOptions} [args]
+   * @param {WebTransportOptions} [args]
    */
   constructor(url, args) {
     if (!url) throw new DOMException('No URL supplied', 'SyntaxError')
