@@ -4,7 +4,6 @@ import { WebTransportError } from './common/error.js'
 import { Http2WebTransportServer } from './node/http2node/index.js'
 import { isIPv4 } from 'net'
 import { logger } from './common/utils.js'
-import { Http3QuicheSession } from './http3quiche/index.js'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
 
@@ -23,18 +22,14 @@ let Http3WebTransportServerSocket
 const quicheLoaded = new Promise((resolve, reject) => {
   // @ts-ignore
   import('@fails-components/webtransport-transport-http3-quiche')
-    .then(
-      (
-        /** @type {import("./http3quiche/session.js").TransportHttp3Quiche} */ http3lib
-      ) => {
-        ;({
-          checkQuicheInit,
-          Http3WebTransportServer,
-          Http3WebTransportServerSocket
-        } = http3lib)
-        resolve(undefined)
-      }
-    )
+    .then((/** @type {any} */ http3lib) => {
+      ;({
+        checkQuicheInit,
+        Http3WebTransportServer,
+        Http3WebTransportServerSocket
+      } = http3lib)
+      resolve(undefined)
+    })
     .catch((error) => {
       console.error('Problem loading http3-quiche transport')
       console.error(
@@ -79,7 +74,6 @@ const loadNodeNative = async () => {
  * @typedef {import('./common/session.js').WebTransportSession} WebTransportSession
  * @typedef {import('./common/session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./common/session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./common/session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
  * @typedef {import('./common/session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
  * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
  */
@@ -126,19 +120,13 @@ const loadNodeNative = async () => {
  */
 
 /**
- * @typedef {HttpWTSessionVisitorEventLegacy & {
- *   path: string,
- *   header: Object,
- *   peerAddress: string,
- *   userData?: Object | undefined
- * }} HttpWTServerSessionVisitorEventLegacy
  * @typedef {HttpWTSessionVisitorEventCurrent & {
  *   path: string,
  *   header: Object,
  *   peerAddress: string,
  *   userData?: Object | undefined
  * }} HttpWTServerSessionVisitorEventCurrent
- * @typedef {HttpWTServerSessionVisitorEventLegacy | HttpWTServerSessionVisitorEventCurrent} HttpWTServerSessionVisitorEvent
+ * @typedef {HttpWTServerSessionVisitorEventCurrent} HttpWTServerSessionVisitorEvent
  */
 
 /**
@@ -428,19 +416,6 @@ export class HttpServer {
       datagramsReadableType: this.defaultDatagramsReadableMode_,
       parentobj: this,
       sendBudget: args.sendBudget
-    }
-    if ('session' in args) {
-      const wrappedQuiche = new Http3QuicheSession(
-        args.session,
-        /** @type {((protocol: string) => void)}  */
-        // eslint-disable-next-line no-unused-vars
-        (protocol) => {
-          // no protocol handling for server?
-          sesobj.onReady()
-        }
-      )
-      sessOpts.control = wrappedQuiche
-      sessOpts.creator = wrappedQuiche
     }
     if ('control' in args && 'creator' in args) {
       sessOpts.control = args.control

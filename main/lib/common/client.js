@@ -1,16 +1,10 @@
 /// <reference types="node" />
 import { primordials } from '@fails-components/webtransport-node-backports'
 import { WebTransportError } from './error.js'
-import { Http3QuicheSession } from '../http3quiche/index.js'
 import { konClose, kSetCloseHook } from './session.js'
 import { logger } from './utils.js'
 
-const {
-  FunctionPrototypeBind,
-  ObjectDefineProperties,
-  Promise,
-  PromisePrototypeCatch
-} = primordials
+const { FunctionPrototypeBind, Promise, PromisePrototypeCatch } = primordials
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpclient(${pid})`)
@@ -19,7 +13,6 @@ const log = logger(`webtransport:httpclient(${pid})`)
  * @typedef {import('./session.js').HttpWTSession} HttpWTSession
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./session.js').HttpWTSessionVisitorEventLegacy} HttpWTSessionVisitorEventLegacy
  * @typedef {import('./session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
  * @typedef {import('../webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
  * @typedef {import('../webtransportbase.js').WebTransportHash} WebTransportHash
@@ -56,9 +49,8 @@ const log = logger(`webtransport:httpclient(${pid})`)
  */
 
 /**
- * @typedef {HttpWTSessionVisitorEventLegacy & { responseHeader: Object }} HttpWTClientSessionVisitorEventLegacy
  * @typedef {HttpWTSessionVisitorEventCurrent & { responseHeader: Object }} HttpWTClientSessionVisitorEventCurrent
- * @typedef {HttpWTClientSessionVisitorEventLegacy | HttpWTClientSessionVisitorEventCurrent} HttpWTClientSessionVisitorEvent
+ * @typedef {HttpWTClientSessionVisitorEventCurrent} HttpWTClientSessionVisitorEvent
  */
 
 /**
@@ -203,11 +195,11 @@ export class HttpClient {
   }
 
   closeHookSession() {
+    if (this.stopped) return
+    this.stopped = true
     if (this.transportInt != null) {
       this.transportInt.closeClient()
     }
-
-    this.stopped = true
   }
 
   /**
@@ -275,13 +267,13 @@ export class HttpClient {
           errorcode: 0,
           error: 'Session stream errored'
         })
+      this.closeHookSession()
       return
     }
     /** @type {NativeWebTransportSessionControl|undefined} */
     let control
     /** @type {NativeWebTransportSessionStreamCreator|undefined} */
     let creator
-    let callonReady = true
     if (
       args &&
       'control' in args &&
@@ -291,34 +283,11 @@ export class HttpClient {
     ) {
       control = args.control
       creator = args.creator
-    } else if (args && 'session' in args && args.session) {
-      /** @type {string} */
-      let selprotocol
-      callonReady = false
-      let intsessobj = this.sessionobjint
-      control = creator = new Http3QuicheSession(
-        args.session,
-        /** @type {((protocol: string) => void)}  */
-        (protocol) => {
-          selprotocol = protocol
-          intsessobj?.onReady()
-          intsessobj = undefined
-        }
-      )
-      args.responseHeader = args.responseHeader || {}
-      ObjectDefineProperties(args.responseHeader, {
-        ['wt-protocol']: {
-          get: () => {
-            return selprotocol && '"' + selprotocol + '"'
-          }
-        }
-      })
     } else {
       return
     }
 
     if (this.sessionProm && this.sessionobjint) {
-      // non legacy mode
       this.sessionobjint.setSessionObj({
         control: control,
         creator: creator,
@@ -328,11 +297,9 @@ export class HttpClient {
         sendBudget: args.sendBudget
       })
       const sessobj = this.sessionobjint
-      if (callonReady) {
-        process.nextTick(() => {
-          sessobj.onReady()
-        })
-      }
+      process.nextTick(() => {
+        sessobj.onReady()
+      })
       this.sessionobjint[kSetCloseHook](this.closeHookSession)
       delete this.sessionobjint
       this.sessionProm.resolve(this.sessionobjint)

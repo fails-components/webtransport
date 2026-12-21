@@ -26,23 +26,16 @@ let quicheLoadedReady
 export const quicheLoaded = new Promise((resolve, reject) => {
   // @ts-ignore
   import('@fails-components/webtransport-transport-http3-quiche')
-    .then(
-      (
-        /** @type {import("./http3quiche/session.js").TransportHttp3Quiche} */ http3lib
-      ) => {
-        /**
-         * @type {import("./http3quiche/session.js").TransportHttp3Quiche}
-         */
-        ;({
-          checkQuicheInit,
-          // @ts-ignore
-          Http3WebTransportClientSocket,
-          // @ts-ignore
-          Http3WebTransportClient
-        } = http3lib)
-        resolve(undefined)
-      }
-    )
+    .then((/** @type {any} */ http3lib) => {
+      ;({
+        checkQuicheInit,
+        // @ts-ignore
+        Http3WebTransportClientSocket,
+        // @ts-ignore
+        Http3WebTransportClient
+      } = http3lib)
+      resolve(undefined)
+    })
     .finally(() => {
       quicheLoadedReady = true
     })

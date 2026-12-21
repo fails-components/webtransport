@@ -35,6 +35,7 @@
   },
   "homepage": "https://github.com/fails-components/webtransport#readme",
   "dependencies": {
+    "@fails-components/webtransport-node-backports": "=1.6.8",
     "@types/debug": "^4.1.7",
     "bindings": "^1.5.0",
     "cmake-js": "^9.0.0",
