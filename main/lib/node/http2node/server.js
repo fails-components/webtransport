@@ -13,6 +13,30 @@ import {
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
 } from '@fails-components/webtransport-capsules'
+import { primordials } from '@fails-components/webtransport-node-backports'
+
+const {
+  ArrayFrom,
+  ArrayIsArray,
+  ArrayPrototypeFilter,
+  ArrayPrototypeIncludes,
+  ArrayPrototypeJoin,
+  ArrayPrototypeMap,
+  ArrayPrototypeSlice,
+  ArrayPrototypeSome,
+  Error,
+  Number,
+  NumberPrototypeToString,
+  PromisePrototypeCatch,
+  PromisePrototypeThen,
+  RegExpPrototypeTest,
+  SafeSet,
+  StringPrototypeAt,
+  StringPrototypeReplace,
+  StringPrototypeSlice,
+  StringPrototypeSplit,
+  StringPrototypeTrim
+} = primordials
 
 /**
  * @typedef {import('@fails-components/webtransport-capsules').CapsParserControlable} CapsParserControlable
@@ -149,7 +173,7 @@ export class Http2WebTransportServer {
           return
         }
         while (path.length > 1 && path[0] === '/' && path[1] === '/') {
-          path = path?.slice(1)
+          path = StringPrototypeSlice(path, 1)
         }
         const header = { ...request.headers, ':path': path }
         const { websocketProt, webtransportProt } =
@@ -174,40 +198,49 @@ export class Http2WebTransportServer {
           }
           this.jsobj.onSessionRequest(retObj)
         } else if (this.paths[path]) {
-          this.sendHttp1Headers({ stream, header, protocol: websocketProt })
-            .then(() => {
-              const capsuleSession = createCapsuleWebtransportSession({
+          PromisePrototypeCatch(
+            PromisePrototypeThen(
+              this.sendHttp1Headers({
                 stream,
-                isclient: false,
-                iswebsocket: true,
-                streamFlowControlWindow: this.initialStreamFlowControlWindow,
-                maxStreamFlowControlWindow:
-                  this.streamFlowControlWindowSizeLimit,
-                shouldAutoTuneStreamReceiveWindow:
-                  this.streamShouldAutoTuneReceiveWindow,
-                sessionFlowControlWindow: this.initialSessionFlowControlWindow,
-                shouldAutoTuneSessionReceiveWindow:
-                  this.sessionShouldAutoTuneReceiveWindow,
-                maxSessionFlowControlWindow:
-                  this.sessionFlowControlWindowSizeLimit,
-                head
-              })
-              const retObj = {
-                control: capsuleSession,
-                creator: capsuleSession,
-                path,
                 header,
-                peerAddress: stream.remoteAddress + ':' + stream.remotePort,
-                reliable: true,
-                sendBudget: this.streamFlowControlWindowSizeLimit,
-                object: this // My server
+                protocol: websocketProt
+              }),
+              () => {
+                const capsuleSession = createCapsuleWebtransportSession({
+                  stream,
+                  isclient: false,
+                  iswebsocket: true,
+                  streamFlowControlWindow: this.initialStreamFlowControlWindow,
+                  maxStreamFlowControlWindow:
+                    this.streamFlowControlWindowSizeLimit,
+                  shouldAutoTuneStreamReceiveWindow:
+                    this.streamShouldAutoTuneReceiveWindow,
+                  sessionFlowControlWindow:
+                    this.initialSessionFlowControlWindow,
+                  shouldAutoTuneSessionReceiveWindow:
+                    this.sessionShouldAutoTuneReceiveWindow,
+                  maxSessionFlowControlWindow:
+                    this.sessionFlowControlWindowSizeLimit,
+                  head
+                })
+                const retObj = {
+                  control: capsuleSession,
+                  creator: capsuleSession,
+                  path,
+                  header,
+                  peerAddress: stream.remoteAddress + ':' + stream.remotePort,
+                  reliable: true,
+                  sendBudget: this.streamFlowControlWindowSizeLimit,
+                  object: this // My server
+                }
+                this.jsobj.onHttpWTSessionVisitor(retObj)
               }
-              this.jsobj.onHttpWTSessionVisitor(retObj)
-            })
-            .catch((error) => {
+            ),
+            (/** @type {any} */ error) => {
               log('Problem sendHttp1Header', error)
               stream.destroy()
-            })
+            }
+          )
         } else {
           stream.destroy()
         }
@@ -244,17 +277,22 @@ export class Http2WebTransportServer {
         header[':protocol'] === 'webtransport' &&
         header['wt-available-protocols']
       ) {
-        let splitted = header['wt-available-protocols']
-          // @ts-ignore
-          .split(',')
-          .map((/** @type {string} */ el) => el.trim())
+        let splitted = ArrayPrototypeMap(
+          StringPrototypeSplit(
+            // @ts-ignore
+            header['wt-available-protocols'],
+            ','
+          ),
+          (/** @type {string} */ el) => StringPrototypeTrim(el)
+        )
         if (
-          splitted.some(
+          ArrayPrototypeSome(
+            splitted,
             (/** @type {string} */ el) =>
               typeof el !== 'string' ||
               el.length < 2 ||
               el[0] !== '"' ||
-              el.at(-1) !== '"'
+              StringPrototypeAt(el, -1) !== '"'
           )
         ) {
           stream.respond({
@@ -263,15 +301,21 @@ export class Http2WebTransportServer {
           stream.close(constants.NGHTTP2_REFUSED_STREAM)
           return
         }
-        splitted = splitted.map((/** @type {string} */ el) => el.slice(1, -1))
+        splitted = ArrayPrototypeMap(splitted, (/** @type {string} */ el) =>
+          StringPrototypeSlice(el, 1, -1)
+        )
         if (
-          splitted.some((/** @type {string} */ el) => /\\([^"\\])/.test(el))
+          ArrayPrototypeSome(splitted, (/** @type {string} */ el) =>
+            RegExpPrototypeTest(/\\([^"\\])/, el)
+          )
         ) {
           stream.close(constants.NGHTTP2_REFUSED_STREAM)
           return
         }
-        header['wt-available-protocols'] = splitted.map(
-          (/** @type {string} */ el) => el.replace(/\\(["\\])/g, '$1')
+        header['wt-available-protocols'] = ArrayPrototypeMap(
+          splitted,
+          (/** @type {string} */ el) =>
+            StringPrototypeReplace(el, /\\(["\\])/g, '$1')
         )
       }
       if (header[':protocol'] !== 'webtransport' && !websocketProt) {
@@ -358,31 +402,62 @@ export class Http2WebTransportServer {
    * @return {{websocketProt: string|undefined, webtransportProt?: string}}
    */
   checkProtocolHeader(header) {
-    const sechead = header['sec-websocket-protocol']
-      ?.split?.(',')
-      ?.map?.((el) => el.trim())
+    const rawHeader = header['sec-websocket-protocol']
+    const sechead =
+      typeof rawHeader === 'string'
+        ? ArrayPrototypeMap(
+            StringPrototypeSplit(rawHeader, ','),
+            (/** @type {string} */ el) => StringPrototypeTrim(el)
+          )
+        : undefined
     let prots
-    if (!Array.isArray(sechead)) {
+    if (!ArrayIsArray(sechead)) {
       prots = [sechead]
     } else {
       prots = sechead
     }
-    prots = prots
-      .map((el) => (el ? el.split('_') : [undefined, undefined]))
-      .filter((el) => el[0] === 'webtransport')
-      .filter((el) => (el[1] ? supportedVersions.includes(el[1]) : false))
+    prots = ArrayPrototypeFilter(
+      ArrayPrototypeFilter(
+        ArrayPrototypeMap(prots, (/** @type {string | undefined} */ el) =>
+          el ? StringPrototypeSplit(el, '_') : [undefined, undefined]
+        ),
+        (/** @type {(string | undefined)[]} */ el) => el[0] === 'webtransport'
+      ),
+      (/** @type {(string | undefined)[]} */ el) =>
+        el[1] ? ArrayPrototypeIncludes(supportedVersions, el[1]) : false
+    )
     if (prots.length > 0) {
       const selWtVersion = prots[0][1]
-      prots = prots.filter((el) => el[1] === selWtVersion)
+      prots = ArrayPrototypeFilter(
+        prots,
+        (/** @type {(string | undefined)[]} */ el) => el[1] === selWtVersion
+      )
       /** @type {{websocketProt: string|undefined, webtransportProt?: string}} */
-      const retObj = { websocketProt: prots[0].slice(0, 2).join('_') }
-      if (prots.some((el) => el[2])) {
+      const retObj = {
+        websocketProt: ArrayPrototypeJoin(
+          ArrayPrototypeSlice(prots[0], 0, 2),
+          '_'
+        )
+      }
+      if (
+        ArrayPrototypeSome(
+          prots,
+          (/** @type {(string | undefined)[]} */ el) => el[2]
+        )
+      ) {
         // @ts-ignore
-        retObj.webtransportProt = [
-          ...new Set(
-            prots.filter((el) => el[2]).map((el) => el.slice(2).join('_'))
+        retObj.webtransportProt = ArrayFrom(
+          new SafeSet(
+            ArrayPrototypeMap(
+              ArrayPrototypeFilter(
+                prots,
+                (/** @type {(string | undefined)[]} */ el) => el[2]
+              ),
+              (/** @type {(string | undefined)[]} */ el) =>
+                ArrayPrototypeJoin(ArrayPrototypeSlice(el, 2), '_')
+            )
           )
-        ]
+        )
       }
       return retObj
     } else return { websocketProt: undefined }
@@ -472,53 +547,58 @@ export class Http2WebTransportServer {
         stream.destroy()
       } else {
         stream.respond({
-          ':status': status.toString()
+          ':status': NumberPrototypeToString(status)
         })
         stream.end()
         stream.close()
       }
     } else {
       if (protocol === 'websocketoverhttp1') {
-        this.sendHttp1Headers({
-          // @ts-ignore
-          stream,
-          header,
-          protocol: selectedProtocol
-            ? // @ts-ignore
-              transportPrivate.websocketProt + '_' + selectedProtocol
-            : // @ts-ignore
-              transportPrivate.websocketProt
-        })
-          .then(() => {
-            const capsuleSession = createCapsuleWebtransportSession({
+        PromisePrototypeCatch(
+          PromisePrototypeThen(
+            this.sendHttp1Headers({
+              // @ts-ignore
               stream,
-              isclient: false,
-              iswebsocket: true,
-              streamFlowControlWindow: this.initialStreamFlowControlWindow,
-              maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
-              shouldAutoTuneStreamReceiveWindow:
-                this.streamShouldAutoTuneReceiveWindow,
-              sessionFlowControlWindow: this.initialSessionFlowControlWindow,
-              shouldAutoTuneSessionReceiveWindow:
-                this.sessionShouldAutoTuneReceiveWindow,
-              maxSessionFlowControlWindow:
-                this.sessionFlowControlWindowSizeLimit,
-              head
-            })
-            const retObj = {
-              creator: capsuleSession,
-              control: capsuleSession,
-              path,
               header,
-              peerAddress,
-              sendBudget: this.streamFlowControlWindowSizeLimit,
-              userData
+              protocol: selectedProtocol
+                ? // @ts-ignore
+                  transportPrivate.websocketProt + '_' + selectedProtocol
+                : // @ts-ignore
+                  transportPrivate.websocketProt
+            }),
+            () => {
+              const capsuleSession = createCapsuleWebtransportSession({
+                stream,
+                isclient: false,
+                iswebsocket: true,
+                streamFlowControlWindow: this.initialStreamFlowControlWindow,
+                maxStreamFlowControlWindow:
+                  this.streamFlowControlWindowSizeLimit,
+                shouldAutoTuneStreamReceiveWindow:
+                  this.streamShouldAutoTuneReceiveWindow,
+                sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+                shouldAutoTuneSessionReceiveWindow:
+                  this.sessionShouldAutoTuneReceiveWindow,
+                maxSessionFlowControlWindow:
+                  this.sessionFlowControlWindowSizeLimit,
+                head
+              })
+              const retObj = {
+                creator: capsuleSession,
+                control: capsuleSession,
+                path,
+                header,
+                peerAddress,
+                sendBudget: this.streamFlowControlWindowSizeLimit,
+                userData
+              }
+              this.jsobj.onHttpWTSessionVisitor(retObj)
             }
-            this.jsobj.onHttpWTSessionVisitor(retObj)
-          })
-          .catch((error) => {
+          ),
+          (/** @type {any} */ error) => {
             log('sendHttp1Headers error', error)
-          })
+          }
+        )
       } else {
         const resp = {
           ':status': '200'

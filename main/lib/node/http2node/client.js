@@ -10,6 +10,29 @@ import {
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
   SETTINGS_WT_SET
 } from '@fails-components/webtransport-capsules'
+import { primordials } from '@fails-components/webtransport-node-backports'
+
+const {
+  ArrayBufferIsView,
+  ArrayPrototypeJoin,
+  ArrayPrototypeMap,
+  ArrayPrototypeSome,
+  DataView,
+  DataViewPrototypeGetBuffer,
+  DataViewPrototypeGetByteLength,
+  DataViewPrototypeGetByteOffset,
+  Date,
+  DatePrototypeGetTime,
+  Error,
+  Number,
+  NumberParseInt,
+  StringPrototypeReplace,
+  StringPrototypeSplit,
+  TypedArrayPrototypeGetBuffer,
+  TypedArrayPrototypeGetByteLength,
+  TypedArrayPrototypeGetByteOffset,
+  Uint8Array
+} = primordials
 
 const log = logger(`webtransport:http2:node:client(${process?.pid})`)
 
@@ -64,34 +87,56 @@ export class Http2WebTransportClient {
     const webTransportVerifier = (hostname, cert) => {
       if (
         this.serverCertificateHashes &&
-        this.serverCertificateHashes.some((el) => {
-          if (el.algorithm !== 'sha-256') return false
-          const cbytes = cert.fingerprint256
-            .split(':')
-            .map((el) => parseInt(el, 16))
-          const val = Buffer.isBuffer(el.value)
-            ? el.value
-            : new Uint8Array(
-                ArrayBuffer.isView(el.value) ? el.value.buffer : el.value
-              )
-          if (cbytes.length !== val.byteLength) return false
-          for (let i = 0; i < val.byteLength; i++) {
-            if (val[i] !== cbytes[i]) return false
+        ArrayPrototypeSome(
+          this.serverCertificateHashes,
+          (
+            /** @type {import('../../webtransportbase.js').WebTransportHash} */ el
+          ) => {
+            if (el.algorithm !== 'sha-256') return false
+            const cbytes = ArrayPrototypeMap(
+              StringPrototypeSplit(cert.fingerprint256, ':'),
+              (/** @type {string} */ part) => NumberParseInt(part, 16)
+            )
+            let val
+            if (Buffer.isBuffer(el.value)) {
+              val = el.value
+            } else if (ArrayBufferIsView(el.value)) {
+              if (el.value instanceof DataView) {
+                val = new Uint8Array(
+                  DataViewPrototypeGetBuffer(el.value),
+                  DataViewPrototypeGetByteOffset(el.value),
+                  DataViewPrototypeGetByteLength(el.value)
+                )
+              } else {
+                val = new Uint8Array(
+                  TypedArrayPrototypeGetBuffer(el.value),
+                  TypedArrayPrototypeGetByteOffset(el.value),
+                  TypedArrayPrototypeGetByteLength(el.value)
+                )
+              }
+            } else {
+              val = new Uint8Array(el.value)
+            }
+            const valLen = TypedArrayPrototypeGetByteLength(val)
+            if (cbytes.length !== valLen) return false
+            for (let i = 0; i < valLen; i++) {
+              if (val[i] !== cbytes[i]) return false
+            }
+            const curdate = new Date()
+
+            if (
+              new Date(cert.valid_from) > curdate ||
+              new Date(cert.valid_to) < curdate
+            )
+              return false
+
+            const difference =
+              DatePrototypeGetTime(new Date(cert.valid_to)) -
+              DatePrototypeGetTime(new Date(cert.valid_from))
+            if (difference > 1000 * 60 * 60 * 24 * 14) return false // no more than 14 days spec says.
+            return true
           }
-          const curdate = new Date()
-
-          if (
-            new Date(cert.valid_from) > curdate ||
-            new Date(cert.valid_to) < curdate
-          )
-            return false
-
-          const difference =
-            new Date(cert.valid_to).getTime() -
-            new Date(cert.valid_from).getTime()
-          if (difference > 1000 * 60 * 60 * 24 * 14) return false // no more than 14 days spec says.
-          return true
-        })
+        )
       )
         return true
       else return false
@@ -244,9 +289,16 @@ export class Http2WebTransportClient {
       // @ts-ignore
       requestOpts['wt-available-protocols'] =
         '"' +
-        this.protocols
-          .map((el) => el.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
-          .join('","') +
+        ArrayPrototypeJoin(
+          ArrayPrototypeMap(this.protocols, (/** @type {string} */ el) =>
+            StringPrototypeReplace(
+              StringPrototypeReplace(el, /\\/g, '\\\\'),
+              /"/g,
+              '\\"'
+            )
+          ),
+          '","'
+        ) +
         '"'
     }
 

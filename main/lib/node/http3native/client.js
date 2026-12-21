@@ -2,7 +2,34 @@
 import { connect } from 'node:quic'
 import { isIP } from 'node:net'
 import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
+import { primordials } from '@fails-components/webtransport-node-backports'
 import { logger } from '../../common/utils.js'
+
+const {
+  ArrayBufferIsView,
+  ArrayPrototypeJoin,
+  ArrayPrototypeMap,
+  ArrayPrototypeSome,
+  Boolean,
+  DataView,
+  DataViewPrototypeGetBuffer,
+  DataViewPrototypeGetByteLength,
+  DataViewPrototypeGetByteOffset,
+  Date,
+  DatePrototypeGetTime,
+  Error,
+  Number,
+  NumberParseInt,
+  Promise,
+  PromisePrototypeCatch,
+  PromisePrototypeThen,
+  StringPrototypeReplace,
+  StringPrototypeSplit,
+  TypedArrayPrototypeGetBuffer,
+  TypedArrayPrototypeGetByteLength,
+  TypedArrayPrototypeGetByteOffset,
+  Uint8Array
+} = primordials
 
 const log = logger(`webtransport:http3:native:client(${process?.pid})`)
 
@@ -56,18 +83,35 @@ export class Http3WebTransportClientNative {
     ) => {
       if (
         this.serverCertificateHashes &&
-        this.serverCertificateHashes.some((el) => {
+        ArrayPrototypeSome(this.serverCertificateHashes, (el) => {
           if (el.algorithm !== 'sha-256') return false
-          const cbytes = cert.fingerprint256
-            .split(':')
-            .map((el) => parseInt(el, 16))
-          const val = Buffer.isBuffer(el.value)
-            ? el.value
-            : new Uint8Array(
-                ArrayBuffer.isView(el.value) ? el.value.buffer : el.value
+          const cbytes = ArrayPrototypeMap(
+            StringPrototypeSplit(cert.fingerprint256, ':'),
+            (/** @type {string} */ part) => NumberParseInt(part, 16)
+          )
+          let val
+          if (Buffer.isBuffer(el.value)) {
+            val = el.value
+          } else if (ArrayBufferIsView(el.value)) {
+            if (el.value instanceof DataView) {
+              val = new Uint8Array(
+                DataViewPrototypeGetBuffer(el.value),
+                DataViewPrototypeGetByteOffset(el.value),
+                DataViewPrototypeGetByteLength(el.value)
               )
-          if (cbytes.length !== val.byteLength) return false
-          for (let i = 0; i < val.byteLength; i++) {
+            } else {
+              val = new Uint8Array(
+                TypedArrayPrototypeGetBuffer(el.value),
+                TypedArrayPrototypeGetByteOffset(el.value),
+                TypedArrayPrototypeGetByteLength(el.value)
+              )
+            }
+          } else {
+            val = new Uint8Array(el.value)
+          }
+          const valLen = TypedArrayPrototypeGetByteLength(val)
+          if (cbytes.length !== valLen) return false
+          for (let i = 0; i < valLen; i++) {
             if (val[i] !== cbytes[i]) return false
           }
           const curdate = new Date()
@@ -79,8 +123,8 @@ export class Http3WebTransportClientNative {
             return false
 
           const difference =
-            new Date(cert.valid_to).getTime() -
-            new Date(cert.valid_from).getTime()
+            DatePrototypeGetTime(new Date(cert.valid_to)) -
+            DatePrototypeGetTime(new Date(cert.valid_from))
           if (difference > 1000 * 60 * 60 * 24 * 14) return false // no more than 14 days spec says.
           return true
         })
@@ -115,8 +159,8 @@ export class Http3WebTransportClientNative {
 
     this.clientInt = connect(this.hostname + ':' + this.port, quicOptions)
     log('tried to connect to', this.hostname + ':' + this.port)
-    this.clientInt
-      .then(async (session) => {
+    PromisePrototypeCatch(
+      PromisePrototypeThen(this.clientInt, async (session) => {
         log('http3 client created')
         this.sessionInt = session
 
@@ -167,11 +211,12 @@ export class Http3WebTransportClientNative {
         log('http3 client connected')
 
         this.jsobj.onClientConnected({ success: true })
-      })
-      .catch((error) => {
+      }),
+      (error) => {
         this.jsobj.onClientConnected({ success: false })
         log('http3 connection fail', error)
-      })
+      }
+    )
   }
 
   /**
@@ -212,9 +257,16 @@ export class Http3WebTransportClientNative {
         // @ts-ignore
         sendHeadersOpts['wt-available-protocols'] =
           '"' +
-          this.protocols
-            .map((el) => el.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
-            .join('","') +
+          ArrayPrototypeJoin(
+            ArrayPrototypeMap(this.protocols, (el) =>
+              StringPrototypeReplace(
+                StringPrototypeReplace(el, /\\/g, '\\\\'),
+                /"/g,
+                '\\"'
+              )
+            ),
+            '","'
+          ) +
           '"'
       }
       if (
