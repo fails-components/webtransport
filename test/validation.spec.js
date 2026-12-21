@@ -2,7 +2,7 @@ import { readCertHash } from './fixtures/read-cert-hash.js'
 import WebTransport from './fixtures/webtransport.js'
 import { expect, expectDOMException } from './fixtures/chai.js'
 import { quicheLoaded } from './fixtures/quiche.js'
-import { WebTransportError } from '../main/lib/error.js'
+import { WebTransportError } from '../main/lib/common/error.js'
 
 describe('validation', function () {
   let forceReliable = false

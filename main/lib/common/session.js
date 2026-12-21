@@ -17,6 +17,50 @@ import {
   writeVarInt,
   lengthVarInt
 } from '@fails-components/webtransport-capsules'
+import { primordials } from '@fails-components/webtransport-node-backports'
+
+const {
+  ArrayBuffer,
+  ArrayBufferIsView,
+  ArrayBufferPrototypeSlice,
+  ArrayIsArray,
+  ArrayPrototypePush,
+  ArrayPrototypeShift,
+  Boolean,
+  DataView,
+  DataViewPrototypeGetBuffer,
+  DataViewPrototypeGetByteLength,
+  DataViewPrototypeGetByteOffset,
+  DataViewPrototypeSetBigUint64,
+  Error,
+  Int8Array,
+  MathMin,
+  MathTrunc,
+  Number,
+  NumberIsFinite,
+  NumberIsInteger,
+  NumberIsNaN,
+  ObjectDefineProperties,
+  ObjectEntries,
+  PromisePrototypeCatch,
+  PromisePrototypeThen,
+  PromiseWithResolvers,
+  RangeError,
+  SafeMap,
+  SafeSet,
+  String,
+  StringPrototypeMatch,
+  StringPrototypeSlice,
+  StringPrototypeStartsWith,
+  Symbol,
+  TypeError,
+  TypedArrayPrototypeGetBuffer,
+  TypedArrayPrototypeGetByteLength,
+  TypedArrayPrototypeGetByteOffset,
+  TypedArrayPrototypeSet,
+  Uint8Array,
+  Uint8ClampedArray
+} = primordials
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpwtsession(${pid})`)
@@ -30,7 +74,7 @@ const textEncoder = new TextEncoder()
  */
 function truncateUtf8(str, maxBytes) {
   const { read } = textEncoder.encodeInto(str, new Uint8Array(maxBytes))
-  return str.slice(0, read)
+  return StringPrototypeSlice(str, 0, read)
 }
 
 /**
@@ -41,13 +85,25 @@ function truncateUtf8(str, maxBytes) {
  */
 function copyBufferSource(source, name) {
   if (source instanceof ArrayBuffer) {
-    return new Uint8Array(source.slice(0))
+    return new Uint8Array(ArrayBufferPrototypeSlice(source, 0))
   }
-  if (ArrayBuffer.isView(source)) {
+  if (ArrayBufferIsView(source)) {
+    if (source instanceof DataView) {
+      const byteOffset = DataViewPrototypeGetByteOffset(source)
+      return new Uint8Array(
+        ArrayBufferPrototypeSlice(
+          DataViewPrototypeGetBuffer(source),
+          byteOffset,
+          byteOffset + DataViewPrototypeGetByteLength(source)
+        )
+      )
+    }
+    const byteOffset = TypedArrayPrototypeGetByteOffset(source)
     return new Uint8Array(
-      source.buffer.slice(
-        source.byteOffset,
-        source.byteOffset + source.byteLength
+      ArrayBufferPrototypeSlice(
+        TypedArrayPrototypeGetBuffer(source),
+        byteOffset,
+        byteOffset + TypedArrayPrototypeGetByteLength(source)
       )
     )
   }
@@ -257,10 +313,15 @@ function copyBufferSource(source, name) {
  * @property {WebTransportSessionState} state
  */
 
+/** @type {unique symbol} */
 export const konClose = Symbol('konClose')
+/** @type {unique symbol} */
 export const konInitialError = Symbol('konInitialError')
+/** @type {unique symbol} */
 export const kState = Symbol('kState')
+/** @type {unique symbol} */
 export const kSetCloseHook = Symbol('kSetCloseHook')
+/** @type {unique symbol} */
 export const kSendGroupId = Symbol('kSendGroupId')
 
 /**
@@ -313,18 +374,18 @@ export class HttpWTSession {
     /** @type {WebTransportDatagramsWritable| undefined} */
     datagramWritablePolyfilled: undefined,
     /** @type {PromiseWithResolvers<void>} */
-    ready: Promise.withResolvers(),
+    ready: PromiseWithResolvers(),
     /** @type {PromiseWithResolvers<WebTransportCloseInfo>} */
-    closed: Promise.withResolvers(),
+    closed: PromiseWithResolvers(),
     /** @type {PromiseWithResolvers<void>} */
-    draining: Promise.withResolvers(),
+    draining: PromiseWithResolvers(),
 
     /** @type {Set<HttpWTStream>} */
-    sendStreams: new Set(),
+    sendStreams: new SafeSet(),
     /** @type {Set<HttpWTStream>} */
-    receiveStreams: new Set(),
+    receiveStreams: new SafeSet(),
     /** @type {Set<import('node:stream/web').WritableStreamDefaultController>} */
-    datagramWritableControllers: new Set(),
+    datagramWritableControllers: new SafeSet(),
 
     /** @type {WebTransportDatagramDuplexStream|undefined} */
     datagrams: undefined,
@@ -362,9 +423,9 @@ export class HttpWTSession {
 
     sendGroupNum: 1n, // 0n is reserved for no sendgroup
     /** @type {Map<bigint,WebTransportSendGroup>} */
-    sendGroupIndex: new Map(),
+    sendGroupIndex: new SafeMap(),
     /** @type {Map<bigint, import('./stream.js').WebTransportSendStreamStats>} */
-    sendGroupStats: new Map(),
+    sendGroupStats: new SafeMap(),
     /** @type {string|undefined} */
     selectedProtocol: undefined
   }
@@ -450,7 +511,7 @@ export class HttpWTSession {
       },
       pull: () => {
         this.#pruneExpiredIncomingDatagrams()
-        const entry = inner.incomingDatagramsQueue.shift()
+        const entry = ArrayPrototypeShift(inner.incomingDatagramsQueue)
         if (entry) {
           this.#deliverIncomingDatagram(entry.data)
           return
@@ -458,8 +519,9 @@ export class HttpWTSession {
         if (inner.state === 'closed' || inner.state === 'failed') {
           return
         }
-        inner.incomingDatagramsPull = Promise.withResolvers()
-        return inner.incomingDatagramsPull.promise
+        const pull = PromiseWithResolvers()
+        inner.incomingDatagramsPull = pull
+        return pull.promise
       },
       cancel: () => {
         inner.incomingDatagramsQueue.length = 0
@@ -527,19 +589,27 @@ export class HttpWTSession {
             let bytes
             if (chunk instanceof ArrayBuffer) {
               bytes = new Uint8Array(chunk)
-            } else if (ArrayBuffer.isView(chunk)) {
-              bytes =
-                chunk instanceof Uint8Array
-                  ? chunk
-                  : new Uint8Array(
-                      chunk.buffer,
-                      chunk.byteOffset,
-                      chunk.byteLength
-                    )
+            } else if (ArrayBufferIsView(chunk)) {
+              if (chunk instanceof Uint8Array) {
+                bytes = chunk
+              } else if (chunk instanceof DataView) {
+                bytes = new Uint8Array(
+                  DataViewPrototypeGetBuffer(chunk),
+                  DataViewPrototypeGetByteOffset(chunk),
+                  DataViewPrototypeGetByteLength(chunk)
+                )
+              } else {
+                bytes = new Uint8Array(
+                  TypedArrayPrototypeGetBuffer(chunk),
+                  TypedArrayPrototypeGetByteOffset(chunk),
+                  TypedArrayPrototypeGetByteLength(chunk)
+                )
+              }
             } else {
               throw new TypeError('chunk is not a BufferSource')
             }
-            if (bytes.byteLength > getMaxDatagramSize()) {
+            const bytesLen = TypedArrayPrototypeGetByteLength(bytes)
+            if (bytesLen > getMaxDatagramSize()) {
               return
             }
             try {
@@ -548,9 +618,7 @@ export class HttpWTSession {
                 const sessionId = (inner.sessionControl?.id ?? 0n) / 4n // quarter stream id
                 const byteLengthSessId = lengthVarInt(sessionId)
                 // in case, node js changes handling of datagrams we can remove the varint stuff
-                const toSend = new Uint8Array(
-                  bytes.byteLength + byteLengthSessId
-                )
+                const toSend = new Uint8Array(bytesLen + byteLengthSessId)
                 writeVarInt(
                   {
                     offset: 0,
@@ -562,8 +630,11 @@ export class HttpWTSession {
                   sessionId
                 )
 
-                const dest = new Uint8Array(toSend.buffer, byteLengthSessId)
-                dest.set(bytes) // copy over
+                const dest = new Uint8Array(
+                  TypedArrayPrototypeGetBuffer(toSend),
+                  byteLengthSessId
+                )
+                TypedArrayPrototypeSet(dest, bytes) // copy over
                 await inner.streamCreator.sendDatagram(toSend)
                 return
               }
@@ -588,7 +659,7 @@ export class HttpWTSession {
             }
           }
         })
-        Object.defineProperties(retWritable, {
+        ObjectDefineProperties(retWritable, {
           sendOrder: {
             get: () => {
               return sendOrder
@@ -643,7 +714,7 @@ export class HttpWTSession {
           return
         }
         const num = Number(value)
-        if (Number.isNaN(num) || num < 0) {
+        if (NumberIsNaN(num) || num < 0) {
           throw new RangeError('incomingMaxAge must be non-negative or null')
         }
         inner.incomingMaxAge = num === 0 ? null : num
@@ -654,7 +725,7 @@ export class HttpWTSession {
       /** @param {number} value */
       set outgoingMaxAge(value) {
         const num = Number(value)
-        if (Number.isNaN(num) || num <= 0) {
+        if (NumberIsNaN(num) || num <= 0) {
           throw new RangeError('outgoingMaxAge must be positive')
         }
         inner.outgoingMaxAge = num
@@ -664,18 +735,18 @@ export class HttpWTSession {
       },
       /** @param {number} value */
       set incomingMaxBufferedDatagrams(value) {
-        const num = Math.trunc(Number(value))
+        const num = MathTrunc(Number(value))
         inner.incomingMaxBufferedDatagrams =
-          Number.isNaN(num) || num < 1 ? 1 : Math.min(num, 4294967295)
+          NumberIsNaN(num) || num < 1 ? 1 : MathMin(num, 4294967295)
       },
       get outgoingMaxBufferedDatagrams() {
         return inner.outgoingMaxBufferedDatagrams
       },
       /** @param {number} value */
       set outgoingMaxBufferedDatagrams(value) {
-        const num = Math.trunc(Number(value))
+        const num = MathTrunc(Number(value))
         inner.outgoingMaxBufferedDatagrams =
-          Number.isNaN(num) || num < 1 ? 1 : Math.min(num, 4294967295)
+          NumberIsNaN(num) || num < 1 ? 1 : MathMin(num, 4294967295)
       }
     }
   }
@@ -690,15 +761,16 @@ export class HttpWTSession {
     const creator = inner.streamCreator
     // FIXME should be inner
     inner.sessionControl.closeWebtransportSessionStream(code, reason)
-    inner.sessionControl.closed
-      .then(() => {
+    PromisePrototypeCatch(
+      PromisePrototypeThen(inner.sessionControl.closed, () => {
         // a server can have multiple wt sessions
         if (inner.isclient) creator.close({ code, reason })
-      })
-      .catch(() => {
+      }),
+      () => {
         // a server can have multiple wt sessions
         if (inner.isclient) creator.close({ code, reason })
-      })
+      }
+    )
   }
 
   /**
@@ -831,10 +903,11 @@ export class HttpWTSession {
           if ('settings' in creator) {
             // detect a QuicSession for the workaround
             // This is a workaround and will be soon removed
+            const datagramLen = TypedArrayPrototypeGetByteLength(datagram)
             const buffer = {
               offset: 0,
               buffer: [datagram],
-              size: datagram.byteLength,
+              size: datagramLen,
               curBuf: 0,
               curBufOffset: 0
             }
@@ -842,9 +915,9 @@ export class HttpWTSession {
             if (control.id === null || sessionId !== control.id / 4n) return
             session.#onDatagramReceived(
               new Uint8Array(
-                datagram.buffer,
-                buffer.offset + datagram.byteOffset,
-                datagram.byteLength - buffer.offset
+                TypedArrayPrototypeGetBuffer(datagram),
+                buffer.offset + TypedArrayPrototypeGetByteOffset(datagram),
+                datagramLen - buffer.offset
               )
             )
             return
@@ -871,9 +944,11 @@ export class HttpWTSession {
     if (typeof inner.selectedProtocol === 'undefined') {
       // @ts-ignore
       if (inner.responseHeader?.['wt-protocol']) {
-        const match =
+        const match = StringPrototypeMatch(
           // @ts-ignore
-          inner.responseHeader['wt-protocol'].match(/\s*"([^"]+)"\s*/)
+          inner.responseHeader['wt-protocol'],
+          /\s*"([^"]+)"\s*/
+        )
         if (match) {
           inner.selectedProtocol = match[1]
         } else {
@@ -894,7 +969,7 @@ export class HttpWTSession {
       throw new DOMException('Session is failed', 'InvalidStateError')
     }
     if (inner.state === 'connecting') {
-      await inner.ready.promise.catch(() => {})
+      await PromisePrototypeCatch(inner.ready.promise, () => {})
       if (/** @type {WebTransportSessionState} */ (inner.state) === 'failed') {
         throw new DOMException('Session is failed', 'InvalidStateError')
       }
@@ -940,22 +1015,24 @@ export class HttpWTSession {
   async exportKeyingMaterial(label, context, outputLength) {
     const inner = this.#inner
     const labelBytes = copyBufferSource(label, 'label')
-    if (labelBytes.byteLength > 255) {
+    const labelLen = TypedArrayPrototypeGetByteLength(labelBytes)
+    if (labelLen > 255) {
       throw new RangeError('label byte length must not exceed 255')
     }
     const contextBytes = copyBufferSource(context, 'context')
-    if (contextBytes.byteLength > 255) {
+    const contextLen = TypedArrayPrototypeGetByteLength(contextBytes)
+    if (contextLen > 255) {
       throw new RangeError('context byte length must not exceed 255')
     }
     const len = Number(outputLength)
-    if (!Number.isInteger(len) || len <= 0 || len > 4096) {
+    if (!NumberIsInteger(len) || len <= 0 || len > 4096) {
       throw new RangeError('outputLength must be an integer between 1 and 4096')
     }
     if (inner.state === 'closed' || inner.state === 'failed') {
       throw new DOMException('Session is closed or failed', 'InvalidStateError')
     }
     if (inner.state === 'connecting') {
-      await inner.ready.promise.catch(() => {})
+      await PromisePrototypeCatch(inner.ready.promise, () => {})
     }
     const state = /** @type {WebTransportSessionState} */ (inner.state)
     if (state === 'closed' || state === 'failed') {
@@ -972,15 +1049,13 @@ export class HttpWTSession {
         'NotSupportedError'
       )
     }
-    const wtContext = new Uint8Array(
-      8 + 1 + labelBytes.byteLength + 1 + contextBytes.byteLength
-    )
-    const view = new DataView(wtContext.buffer)
-    view.setBigUint64(0, sessionId, false)
-    wtContext[8] = labelBytes.byteLength
-    wtContext.set(labelBytes, 9)
-    wtContext[9 + labelBytes.byteLength] = contextBytes.byteLength
-    wtContext.set(contextBytes, 10 + labelBytes.byteLength)
+    const wtContext = new Uint8Array(8 + 1 + labelLen + 1 + contextLen)
+    const view = new DataView(TypedArrayPrototypeGetBuffer(wtContext))
+    DataViewPrototypeSetBigUint64(view, 0, sessionId, false)
+    wtContext[8] = labelLen
+    TypedArrayPrototypeSet(wtContext, labelBytes, 9)
+    wtContext[9 + labelLen] = contextLen
+    TypedArrayPrototypeSet(wtContext, contextBytes, 10 + labelLen)
     const res = await connection.exportKeyingMaterial(
       len,
       'EXPORTER-WebTransport',
@@ -1092,7 +1167,7 @@ export class HttpWTSession {
       inner.state === 'connecting' &&
       (!inner.sessionControl || !inner.streamCreator)
     ) {
-      await inner.ready.promise.catch(() => {})
+      await PromisePrototypeCatch(inner.ready.promise, () => {})
     }
     const state = /** @type {WebTransportSessionState} */ (inner.state)
     if (state === 'closed' || state === 'failed') {
@@ -1314,8 +1389,12 @@ export class HttpWTSession {
 
     inner.state = closeInfo ? 'closed' : 'failed'
 
-    for (const prom of inner.promBiDi) prom.reject(error)
-    for (const prom of inner.promUniDi) prom.reject(error)
+    for (let i = 0; i < inner.promBiDi.length; i++) {
+      inner.promBiDi[i].reject(error)
+    }
+    for (let i = 0; i < inner.promUniDi.length; i++) {
+      inner.promUniDi[i].reject(error)
+    }
     inner.promBiDi = []
     inner.promUniDi = []
 
@@ -1353,8 +1432,8 @@ export class HttpWTSession {
       inner.incomDatagramControllerBytes?.close()
       delete inner.incomDatagramControllerBytes
     } else {
-      inner.ready.promise.catch(() => {})
-      inner.closed.promise.catch(() => {})
+      PromisePrototypeCatch(inner.ready.promise, () => {})
+      PromisePrototypeCatch(inner.closed.promise, () => {})
       inner.ready.reject(error)
       inner.closed.reject(error)
       inner.incomBiDiController?.error(error)
@@ -1449,7 +1528,7 @@ export class HttpWTSession {
       if (args.bidirectional) {
         if (inner.promBiDi.length === 0)
           throw new Error('Got bidirectional stream without asking for it')
-        const curres = inner.promBiDi.shift()?.resolve
+        const curres = ArrayPrototypeShift(inner.promBiDi)?.resolve
 
         if (
           curres != null &&
@@ -1464,7 +1543,7 @@ export class HttpWTSession {
       } else {
         if (inner.promUniDi.length === 0)
           throw new Error('Got unidirectional stream without asking for it')
-        const curres = inner.promUniDi.shift()?.resolve
+        const curres = ArrayPrototypeShift(inner.promUniDi)?.resolve
 
         if (curres != null && strobj.writable != null) {
           curres(strobj.writable)
@@ -1482,7 +1561,7 @@ export class HttpWTSession {
       inner.incomingDatagramsQueue.length > 0 &&
       now - inner.incomingDatagramsQueue[0].timestamp > maxAge
     ) {
-      inner.incomingDatagramsQueue.shift()
+      ArrayPrototypeShift(inner.incomingDatagramsQueue)
       inner.datagramStats.expiredIncoming++
     }
   }
@@ -1507,19 +1586,20 @@ export class HttpWTSession {
         )
         return
       }
-      if (view.byteLength < datagram.byteLength) {
+      const datagramLen = TypedArrayPrototypeGetByteLength(datagram)
+      if (TypedArrayPrototypeGetByteLength(view) < datagramLen) {
         inner.incomDatagramControllerBytes.error(
           new RangeError('Supplied view is not large enough.')
         )
         return
       }
       const destview = new Uint8Array(
-        view.buffer,
-        0 + view.byteOffset,
-        datagram.byteLength
+        TypedArrayPrototypeGetBuffer(view),
+        TypedArrayPrototypeGetByteOffset(view),
+        datagramLen
       )
-      destview.set(datagram)
-      byob.respond(datagram.byteLength)
+      TypedArrayPrototypeSet(destview, datagram)
+      byob.respond(datagramLen)
     } else {
       // only one of them is set
       inner.incomDatagramController?.enqueue(new Uint8Array(datagram))
@@ -1538,7 +1618,10 @@ export class HttpWTSession {
       return
     }
     // streams spec says zero length chunk on byob stream is illegal
-    if (datagram.byteLength === 0 && inner.datagramsReadableType === 'bytes') {
+    if (
+      TypedArrayPrototypeGetByteLength(datagram) === 0 &&
+      inner.datagramsReadableType === 'bytes'
+    ) {
       log('zerolength datagram dropped for a byte stream')
       return
     }
@@ -1550,14 +1633,14 @@ export class HttpWTSession {
       pull.resolve()
       return
     }
-    inner.incomingDatagramsQueue.push({
+    ArrayPrototypePush(inner.incomingDatagramsQueue, {
       data: new Uint8Array(datagram),
       timestamp: performance.now()
     })
     while (
       inner.incomingDatagramsQueue.length > inner.incomingMaxBufferedDatagrams
     ) {
-      inner.incomingDatagramsQueue.shift()
+      ArrayPrototypeShift(inner.incomingDatagramsQueue)
       inner.datagramStats.droppedIncoming++
     }
   }
@@ -1580,12 +1663,15 @@ export class HttpWTSession {
     if (!inner.responseHeader) return null
     if (!inner.responseHeadersObj) {
       const headers = new Headers()
-      for (const [key, value] of Object.entries(inner.responseHeader)) {
-        if (key.startsWith(':')) continue
+      const entries = ObjectEntries(inner.responseHeader)
+      for (let i = 0; i < entries.length; i++) {
+        const key = entries[i][0]
+        const value = entries[i][1]
+        if (StringPrototypeStartsWith(key, ':')) continue
         try {
-          if (Array.isArray(value)) {
-            for (const item of value) {
-              headers.append(key, String(item))
+          if (ArrayIsArray(value)) {
+            for (let j = 0; j < value.length; j++) {
+              headers.append(key, String(value[j]))
             }
           } else if (value !== undefined) {
             headers.append(key, String(value))
@@ -1611,13 +1697,13 @@ export class HttpWTSession {
       return
     }
     const num = Number(value)
-    if (!Number.isFinite(num) || num < 0 || num > 65535) {
+    if (!NumberIsFinite(num) || num < 0 || num > 65535) {
       throw new TypeError(
         'anticipatedConcurrentIncomingUnidirectionalStreams must be an unsigned short (0..65535) or null'
       )
     }
     this.#inner.anticipatedConcurrentIncomingUnidirectionalStreams =
-      Math.trunc(num)
+      MathTrunc(num)
   }
 
   /** @returns {number | null} */
@@ -1632,13 +1718,13 @@ export class HttpWTSession {
       return
     }
     const num = Number(value)
-    if (!Number.isFinite(num) || num < 0 || num > 65535) {
+    if (!NumberIsFinite(num) || num < 0 || num > 65535) {
       throw new TypeError(
         'anticipatedConcurrentIncomingBidirectionalStreams must be an unsigned short (0..65535) or null'
       )
     }
     this.#inner.anticipatedConcurrentIncomingBidirectionalStreams =
-      Math.trunc(num)
+      MathTrunc(num)
   }
 
   get draining() {

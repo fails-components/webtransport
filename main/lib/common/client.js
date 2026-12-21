@@ -1,8 +1,16 @@
 /// <reference types="node" />
+import { primordials } from '@fails-components/webtransport-node-backports'
 import { WebTransportError } from './error.js'
 import { Http3QuicheSession } from '../http3quiche/index.js'
 import { konClose, kSetCloseHook } from './session.js'
 import { logger } from './utils.js'
+
+const {
+  FunctionPrototypeBind,
+  ObjectDefineProperties,
+  Promise,
+  PromisePrototypeCatch
+} = primordials
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpclient(${pid})`)
@@ -91,12 +99,20 @@ export class HttpClient {
     this.sessionProm = null
 
     /** @type {Promise<void> | undefined} */
-    this.sessionobj = new Promise((resolve, reject) => {
-      this.sessionProm = { resolve, reject }
-    }).catch(() => {}) // add default handler if no one cares
+    this.sessionobj = PromisePrototypeCatch(
+      new Promise(
+        (
+          /** @type {(value?: any) => void} */ resolve,
+          /** @type {(err?: Error) => void} */ reject
+        ) => {
+          this.sessionProm = { resolve, reject }
+        }
+      ),
+      () => {}
+    ) // add default handler if no one cares
     /** @type {HttpWTSession | null | undefined} */
     this.sessionobjint = null
-    this.closeHookSession = this.closeHookSession.bind(this)
+    this.closeHookSession = FunctionPrototypeBind(this.closeHookSession, this)
 
     /** @type {{ resolve: (value?: any) => void, reject: (err?: Error) => void} | null | undefined} */
     this.webtransportProm = null
@@ -115,12 +131,22 @@ export class HttpClient {
   async handleConnection({ createTransport, path }) {
     if (createTransport) this.createTransportInt({ path })
 
-    this.quicconnected = new Promise((resolve, reject) => {
-      this.quicconnectedProm = { resolve, reject }
-    })
-    this.webtransport = new Promise((resolve, reject) => {
-      this.webtransportProm = { resolve, reject }
-    })
+    this.quicconnected = new Promise(
+      (
+        /** @type {(value?: any) => void} */ resolve,
+        /** @type {(err?: Error) => void} */ reject
+      ) => {
+        this.quicconnectedProm = { resolve, reject }
+      }
+    )
+    this.webtransport = new Promise(
+      (
+        /** @type {(value?: any) => void} */ resolve,
+        /** @type {(err?: Error) => void} */ reject
+      ) => {
+        this.webtransportProm = { resolve, reject }
+      }
+    )
 
     const timeout = setTimeout(() => {
       if (this.quicconnectedProm) {
@@ -280,7 +306,7 @@ export class HttpClient {
         }
       )
       args.responseHeader = args.responseHeader || {}
-      Object.defineProperties(args.responseHeader, {
+      ObjectDefineProperties(args.responseHeader, {
         ['wt-protocol']: {
           get: () => {
             return selprotocol && '"' + selprotocol + '"'

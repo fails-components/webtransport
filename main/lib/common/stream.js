@@ -6,8 +6,30 @@ import {
   normalizeStreamErrorCode
 } from './error.js'
 import { canByteStream } from './features.js'
-import { drainableProtocol } from '@fails-components/webtransport-node-backports'
+import {
+  drainableProtocol,
+  primordials
+} from '@fails-components/webtransport-node-backports'
 import { kSendGroupId } from './session.js'
+
+const {
+  ArrayBuffer,
+  ArrayBufferIsView,
+  DataView,
+  DataViewPrototypeGetBuffer,
+  DataViewPrototypeGetByteLength,
+  DataViewPrototypeGetByteOffset,
+  Number,
+  ObjectDefineProperties,
+  PromiseResolve,
+  Symbol,
+  SymbolAsyncIterator,
+  TypeError,
+  TypedArrayPrototypeGetBuffer,
+  TypedArrayPrototypeGetByteLength,
+  TypedArrayPrototypeGetByteOffset,
+  Uint8Array
+} = primordials
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:http3wtstream(${pid})`)
@@ -26,7 +48,9 @@ function extractStreamErrorCode(reason) {
   return code
 }
 
+/** @type {unique symbol} */
 export const kErrorReceiveStream = Symbol('kErrorReceiveStream')
+/** @type {unique symbol} */
 export const kErrorSendStream = Symbol('kErrorSendStream')
 
 /**
@@ -248,14 +272,14 @@ export class HttpWTStream {
         start: (/** @type {ReadableByteStreamController} */ controller) => {
           inner.readableController = controller
           // @ts-ignore
-          readiterator = strobj[Symbol.asyncIterator]()
+          readiterator = strobj[SymbolAsyncIterator]()
           readiteratorFirst = readiterator.next()
         },
         pull: async (
           /** @type {ReadableByteStreamController} */ controller
         ) => {
           if (inner.readableclosed) {
-            return Promise.resolve()
+            return PromiseResolve()
           }
           let readprom
           if (!readiteratorFirst) {
@@ -278,7 +302,7 @@ export class HttpWTStream {
           }
           if (value)
             for (const chunk of value) {
-              inner.bytesRead += chunk.byteLength
+              inner.bytesRead += TypedArrayPrototypeGetByteLength(chunk)
               controller.enqueue(chunk)
             }
           if (done) controller.close()
@@ -302,7 +326,7 @@ export class HttpWTStream {
         readableopts
       )
       readable.getStats = () => {
-        return Promise.resolve({
+        return PromiseResolve({
           bytesReceived: Number(strobj.stats?.bytesReceived ?? 0n),
           bytesRead: inner.bytesRead
         })
@@ -324,24 +348,32 @@ export class HttpWTStream {
           },
           write: async (/** @type {any} */ chunk) => {
             if (inner.writableclosed) {
-              return Promise.resolve()
+              return PromiseResolve()
             }
             let wchunk
             if (chunk instanceof ArrayBuffer) {
               wchunk = new Uint8Array(chunk)
-            } else if (ArrayBuffer.isView(chunk)) {
-              wchunk =
-                chunk instanceof Uint8Array
-                  ? chunk
-                  : new Uint8Array(
-                      chunk.buffer,
-                      chunk.byteOffset,
-                      chunk.byteLength
-                    )
+            } else if (ArrayBufferIsView(chunk)) {
+              if (chunk instanceof Uint8Array) {
+                wchunk = chunk
+              } else if (chunk instanceof DataView) {
+                wchunk = new Uint8Array(
+                  DataViewPrototypeGetBuffer(chunk),
+                  DataViewPrototypeGetByteOffset(chunk),
+                  DataViewPrototypeGetByteLength(chunk)
+                )
+              } else {
+                wchunk = new Uint8Array(
+                  TypedArrayPrototypeGetBuffer(chunk),
+                  TypedArrayPrototypeGetByteOffset(chunk),
+                  TypedArrayPrototypeGetByteLength(chunk)
+                )
+              }
             } else {
               throw new TypeError('chunk is not a BufferSource')
             }
-            if (wchunk.byteLength === 0) {
+            const byteLength = TypedArrayPrototypeGetByteLength(wchunk)
+            if (byteLength === 0) {
               return
             }
             try {
@@ -350,11 +382,11 @@ export class HttpWTStream {
                 const drainable = writer[drainableProtocol]()
                 if (drainable) await drainable
               }
-              inner.bytesWritten += wchunk.byteLength
+              inner.bytesWritten += byteLength
               if (inner.sendGroup) {
                 inner.parentobj?.addSendGroupBytesWritten(
                   inner.sendGroup,
-                  wchunk.byteLength
+                  byteLength
                 )
               }
             } catch (err) {
@@ -368,7 +400,7 @@ export class HttpWTStream {
           },
           close: async () => {
             if (inner.writableclosed) {
-              return Promise.resolve()
+              return PromiseResolve()
             }
             inner.writableclosed = true
             try {
@@ -389,7 +421,7 @@ export class HttpWTStream {
           },
           abort: (/** @type {any} */ reason) => {
             if (inner.writableclosed) {
-              return Promise.resolve()
+              return PromiseResolve()
             }
             inner.writableclosed = true
             const code = extractStreamErrorCode(reason)
@@ -402,13 +434,13 @@ export class HttpWTStream {
       )
 
       this.writable.getStats = () => {
-        return Promise.resolve({
+        return PromiseResolve({
           bytesWritten: inner.bytesWritten,
           bytesSent: Number(strobj.stats?.bytesSent ?? 0n),
           bytesAcknowledged: Number(strobj.stats?.maxOffsetAcknowledged ?? 0n)
         })
       }
-      Object.defineProperties(inner.writable, {
+      ObjectDefineProperties(inner.writable, {
         sendOrder: {
           get: () => {
             return inner.sendOrder

@@ -1,4 +1,7 @@
 import debug from 'debug'
+import { primordials } from '@fails-components/webtransport-node-backports'
+
+const { ObjectAssign } = primordials
 
 /**
  * @typedef {((formatter: any, ...args: any[]) => void) & {
@@ -13,7 +16,7 @@ import debug from 'debug'
  */
 export function logger(name) {
   const dtrace = !!(typeof process === 'undefined' || process.env.DEBUG_TRACE)
-  return Object.assign(debug(name), {
+  return ObjectAssign(debug(name), {
     error: debug(`${name}:error`),
     trace: dtrace ? debug(`${name}:trace`) : () => {}
   })

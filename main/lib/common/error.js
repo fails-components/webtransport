@@ -1,3 +1,17 @@
+import { primordials } from '@fails-components/webtransport-node-backports'
+
+const {
+  MathTrunc,
+  Number,
+  NumberIsNaN,
+  ObjectDefineProperty,
+  RangeError,
+  SafeSet,
+  StringPrototypeStartsWith,
+  SymbolToStringTag,
+  TypeError
+} = primordials
+
 /**
  * @typedef {'stream' | 'session'} WebTransportErrorSource
  */
@@ -27,19 +41,19 @@ export class WebTransportError extends DOMException {
       options?.streamErrorCode !== null
     ) {
       const code = Number(options.streamErrorCode)
-      if (Number.isNaN(code) || code < 0) {
+      if (NumberIsNaN(code) || code < 0) {
         this.#streamErrorCode = 0
       } else if (code > 4294967295) {
         this.#streamErrorCode = 4294967295
       } else {
-        this.#streamErrorCode = Math.trunc(code)
+        this.#streamErrorCode = MathTrunc(code)
       }
     } else {
       this.#streamErrorCode = null
     }
   }
 
-  get [Symbol.toStringTag]() {
+  get [SymbolToStringTag]() {
     return 'WebTransportError'
   }
 
@@ -54,7 +68,7 @@ export class WebTransportError extends DOMException {
   }
 }
 
-const CLOSED_TRANSPORT_ERROR_CODES = new Set([
+const CLOSED_TRANSPORT_ERROR_CODES = new SafeSet([
   'ERR_INVALID_STATE',
   'ERR_QUIC_CONNECTION_FAILED',
   'ERR_QUIC_ENDPOINT_CLOSED',
@@ -64,7 +78,7 @@ const CLOSED_TRANSPORT_ERROR_CODES = new Set([
   'ERR_QUIC_VERSION_NEGOTIATION_ERROR'
 ])
 
-const STREAM_LIMIT_ERROR_CODES = new Set([
+const STREAM_LIMIT_ERROR_CODES = new SafeSet([
   'ERR_QUIC_OPEN_STREAM_FAILED',
   'ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED'
 ])
@@ -74,10 +88,10 @@ const STREAM_LIMIT_ERROR_CODES = new Set([
  * @returns {number | null}
  */
 export function normalizeStreamErrorCode(code) {
-  if (typeof code !== 'number' || Number.isNaN(code)) return null
+  if (typeof code !== 'number' || NumberIsNaN(code)) return null
   if (code < 0) return 0
   if (code > 4294967295) return 4294967295
-  return Math.trunc(code)
+  return MathTrunc(code)
 }
 
 /**
@@ -90,7 +104,7 @@ export function isClosedTransportError(err) {
   if (
     typeof err?.message === 'string' &&
     (err.message === 'quicheSession is not set' ||
-      err.message.startsWith('quicheSession not set'))
+      StringPrototypeStartsWith(err.message, 'quicheSession not set'))
   ) {
     return true
   }
@@ -132,7 +146,7 @@ function formatErrorDetail(baseMessage, err) {
  */
 function withCause(error, cause) {
   if (cause !== undefined) {
-    Object.defineProperty(error, 'cause', {
+    ObjectDefineProperty(error, 'cause', {
       value: cause,
       enumerable: false,
       configurable: true,
