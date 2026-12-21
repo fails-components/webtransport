@@ -25,9 +25,18 @@ The package for the HTTP/3 should be considered as a duct tape-style solution un
 
 ## Changes for Version 2.x.x
 
-The interface did not change it all.
-However input from a Firefox developer uncovered a non standard complaint implementation of the http/2 protocols, that includes the Webtransport over WebSocket polyfill.
-Therefore, the protocol of the non http/3 flavors is not compatible to the 1.x.x versions.
+* **HTTP/2 & WebSocket protocol breaking change:** Input from a Firefox developer uncovered a non-standard-compliant implementation of the HTTP/2 protocol (including stream ID conventions and the WebTransport over WebSocket polyfill/ponyfill). Therefore, the protocol of the non-HTTP/3 flavors is not wire-compatible with 1.x.x versions.
+* **Node.js `>=22` required:** The minimum supported Node.js version has been raised from `>=20` to `>=22`.
+* **Experimental Node.js native QUIC (`node:quic`) support:** Both client and server can now use Node.js's experimental built-in QUIC implementation (`nodenativequic: true`, and `forceCapsules: true` for HTTP/3 capsules over `node:quic`), without requiring the native `http3-quiche` binary. This requires a Node.js build started with `--experimental-quic --experimental-stream-iter`.
+  Note, the `node:quic` module and its interfaces change quickly and will likely break with newer Node.js releases, though we try to update it timely.
+* **Internal `QuicSession` / `QuicStream` unification:** The legacy stream interface was removed; both `http3-quiche` and the capsule layer now expose a minimal Node.js `QuicSession` / `QuicStream`-compatible interface (including async-iterable stream reading). Server `sessionStream()` streams are now also cancelable.
+* **Package split:** Some internal features have been moved into separate packages (capsules handling and internal Node.js code backports were moved into `@fails-components/webtransport-capsules` and `@fails-components/webtransport-node-backports`).
+* **Refinement to latest W3C WebTransport spec:**
+  * `WebTransport.supportsReliableOnly` is now a **static** getter (breaking change from the previous instance getter).
+  * `WebTransportError` extends `DOMException` with `source` and clamped `streamErrorCode`.
+  * Added `exportKeyingMaterial(label, context, outputLength)`, `responseHeaders` (`Headers | null`, excluding pseudo-headers), `anticipatedConcurrentIncomingBidirectionalStreams`, `anticipatedConcurrentIncomingUnidirectionalStreams`, and `sendGroup.getStats()`.
+  * Added spec-compliant constructor validation (`SyntaxError` / `NotSupportedError`), `QuotaExceededError` on stream limits, `close()` 1024-byte UTF-8 reason truncation, `BufferSource` support in `write()`, `incomingMaxAge` / `incomingMaxBufferedDatagrams` enforcement, and per-stream `getStats()` counters.
+  * TypeScript definitions previously in `lib/dom.ts` and `lib/types.ts` are now authored directly as JSDoc `@typedef`s in their originating `.js` files.
 
 ## Changes for Version 1.x.x
 
@@ -139,36 +148,30 @@ As the http/3 package is loaded dynamically and the WebTransport object is creat
 
 ## Specification divergence
 
-This module implements parts of the [WebTransport spec](https://datatracker.ietf.org/doc/html/draft-vvv-webtransport-quic-00) but not all of it.
+This module implements most of the [W3C WebTransport Editor's Draft](https://w3c.github.io/webtransport/) and [IETF WebTransport drafts](https://datatracker.ietf.org/wg/webtrans/documents/), with types defined as JSDoc `@typedef`s directly in the source `.js` files.
 
-The types from the [W3C Working Draft](https://www.w3.org/TR/webtransport/) have been added to [lib/dom.ts](https://github.com/fails-components/webtransport/blob/master/lib/dom.ts) but some fields are commented out.
-
-These fields are unimplemented by this module at this time. Some may be implemented in the future, others are legacy fields that may be removed from the spec. PRs are welcome!
-
-They are:
+Current limitations and unimplemented features include:
 
 ### WebTransport
 
-* [getStats()](https://www.w3.org/TR/webtransport/#dom-webtransport-getstats)
-* [reliability](https://www.w3.org/TR/webtransport/#dom-webtransport-reliability)
+* **`exportKeyingMaterial()`:** Supported on HTTP/2 capsules and Node.js native `QuicSession`; rejects with `NotSupportedError` on transports without a TLS exporter (`http3quiche` and browser WebSocket).
+* **`getStats()`:** `bytesReceived` is not currently exposed by `http3quiche` (returns `0`; populated on capsules and `node:quic`). `estimatedSendRate` currently returns `null` and `atSendCapacity` returns `false`.
+* **`sendOrder` / `sendGroup`:** Validation and `sendGroup.getStats().bytesWritten` work across all transports, but priority scheduling is not yet implemented on Node.js native QUIC (`node:quic`).
+* **Certificate validation:** The Node.js client primarily supports certificate verification via `serverCertificateHashes`; without a fingerprint, an experimental implementation for HTTP/3 verifies against Node's root certificates.
 
-The WebTransport client only supports certification validation using fingerprints. Without a fingerprint, an experimental implementation for http/3 checks the certificates against the root certificates integrated with node.
+### Streams
 
-### WebTransportDatagramDuplexStream
-
-* [maxDatagramSize](https://www.w3.org/TR/webtransport/#dom-webtransportdatagramduplexstream-maxdatagramsize)
-* [incomingMaxAge](https://www.w3.org/TR/webtransport/#dom-webtransportdatagramduplexstream-incomingmaxage)
-* [outgoingMaxAge](https://www.w3.org/TR/webtransport/#dom-webtransportdatagramduplexstream-outgoingmaxage)
-* [incomingHighWaterMark](https://www.w3.org/TR/webtransport/#dom-webtransportdatagramduplexstream-incominghighwatermark)
-* [outgoingHighWaterMark](https://www.w3.org/TR/webtransport/#dom-webtransportdatagramduplexstream-outgoinghighwatermark)
+* **`WebTransportReceiveStream` BYOB (`type: 'bytes'`):** Not implemented.
+* **`WebTransportWriter` (`atomicWrite` / `commit`):** Not implemented (requires `RESET_STREAM_AT` / `reliable_size` support in the underlying QUIC stack).
+* **Stream `getStats()`:** `bytesRead` and `bytesWritten` are tracked on all transports. `bytesReceived` and `bytesSent` are populated on `node:quic` and capsules, and `bytesAcknowledged` on `node:quic`; `http3quiche` currently returns `0` for those transport-level counters.
 
 ## Development notes
 
 ### Test
 
-The unit test suite can be run on both node.js and Chrome to ensure behavior is consistent between the two environments.
+The unit test suite can be run on Node.js as well as Chromium, Firefox, and WebKit to ensure consistent behavior across environments.
 
-[Mocha](https://www.npmjs.com/package/mocha) is used as a test runner in both environments, in the browser it is run via [playwright-test](https://www.npmjs.com/package/playwright-test).
+[Mocha](https://www.npmjs.com/package/mocha) is used as a test runner in all environments; in browsers it is run via [playwright-test](https://www.npmjs.com/package/playwright-test).
 
 #### Running all tests:
 
@@ -176,16 +179,30 @@ The unit test suite can be run on both node.js and Chrome to ensure behavior is 
 $ npm test
 ```
 
-#### Running in node
+#### Running in Node.js
 
 ```console
 $ npm run test:node
+$ npm run test:node:http2
+$ npm run test:node:native
+$ npm run test:node:native:capsule
+$ npm run test:node:native:server
+$ npm run test:node:native:client
 ```
 
-#### Running in Chromium
+#### Running in browsers
 
 ```console
-$ npm run test:chrome
+$ npm run test:chromium
+$ npm run test:chromium:native
+$ npm run test:chromium:http2:polyfill
+$ npm run test:chromium:http2:ponyfill
+$ npm run test:firefox
+$ npm run test:firefox:native
+$ npm run test:firefox:http2:polyfill
+$ npm run test:firefox:http2:ponyfill
+$ npm run test:webkit:http2:polyfill
+$ npm run test:webkit:http2:ponyfill
 ```
 
 #### Forward args
