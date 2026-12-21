@@ -454,6 +454,27 @@ export class WebTransportPolyfill {
   }
 
   /**
+   * @param {BufferSource} label
+   * @param {BufferSource} context
+   * @param {number} outputLength
+   * @returns {Promise<Uint8Array>}
+   */
+  async exportKeyingMaterial(label, context, outputLength) {
+    await this.ready
+    if (!this.curtransport.exportKeyingMaterial) {
+      throw new DOMException(
+        'exportKeyingMaterial is not supported by this transport',
+        'NotSupportedError'
+      )
+    }
+    return await this.curtransport.exportKeyingMaterial(
+      label,
+      context,
+      outputLength
+    )
+  }
+
+  /**
    * @param {WebTransportCloseInfo} [closeinfo]
    */
   close(closeinfo) {

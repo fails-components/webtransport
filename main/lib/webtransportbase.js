@@ -165,6 +165,22 @@ export class WebTransportBase {
   }
 
   /**
+   * @param {BufferSource} label
+   * @param {BufferSource} context
+   * @param {number} outputLength
+   * @returns {Promise<Uint8Array>}
+   */
+  exportKeyingMaterial(label, context, outputLength) {
+    const session = this.sessionint
+
+    if (!session) {
+      // should never happen as session is only removed when this instance is garbage collected
+      throw new Error('Http3WTSession was undefined')
+    }
+    return session.exportKeyingMaterial(label, context, outputLength)
+  }
+
+  /**
    * @param {WebTransportCloseInfo} [closeinfo]
    */
   close(closeinfo) {

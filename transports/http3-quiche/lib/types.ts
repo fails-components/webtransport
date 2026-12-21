@@ -1,6 +1,6 @@
 import type {
   WebTransportOptions
-} from '../../../main/lib/dom'
+} from '../../../main/lib/webtransportbase.js'
 
 export interface UDPServerSocketSend {
     msg:  Uint8Array

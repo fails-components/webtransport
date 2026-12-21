@@ -34,6 +34,27 @@ function truncateUtf8(str, maxBytes) {
 }
 
 /**
+ * Copies bytes from a BufferSource into a new Uint8Array.
+ * @param {BufferSource} source
+ * @param {string} name
+ * @returns {Uint8Array}
+ */
+function copyBufferSource(source, name) {
+  if (source instanceof ArrayBuffer) {
+    return new Uint8Array(source.slice(0))
+  }
+  if (ArrayBuffer.isView(source)) {
+    return new Uint8Array(
+      source.buffer.slice(
+        source.byteOffset,
+        source.byteOffset + source.byteLength
+      )
+    )
+  }
+  throw new TypeError(`${name} is not a BufferSource`)
+}
+
+/**
  * @typedef {import('./stream.js').NativeWebTransportStream} NativeWebTransportStream
  * @typedef {import('./stream.js').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('./stream.js').WebTransportReceiveStream} WebTransportReceiveStream
@@ -61,7 +82,9 @@ function truncateUtf8(str, maxBytes) {
  *   readonly datagramsLost: bigint
  * }} stats
  * @property {{
- *   readonly remoteTransportParams: { readonly maxDatagramFrameSize: bigint }
+ *   readonly remoteTransportParams: { readonly maxDatagramFrameSize: bigint },
+ *   readonly streamId?: bigint | null,
+ *   exportKeyingMaterial?: (length: number, label: string, context?: Uint8Array) => Uint8Array | Promise<Uint8Array> | undefined
  * }} connection
  * @property {(this: NativeWebTransportSessionStreamCreator, error: any) => void} onerror
  * @property {(this: NativeWebTransportSessionStreamCreator) => void} ongoaway
@@ -189,6 +212,7 @@ function truncateUtf8(str, maxBytes) {
 /**
  * @typedef {Object} WebTransportSession
  * @property {() => Promise<WebTransportConnectionStats>} getStats
+ * @property {(label: BufferSource, context: BufferSource, outputLength: number) => Promise<Uint8Array>} exportKeyingMaterial
  * @property {Promise<void>} ready
  * @property {WebTransportReliabilityMode} reliability
  * @property {WebTransportCongestionControl} congestionControl
@@ -886,6 +910,75 @@ export class HttpWTSession {
     return (
       typeof id === 'bigint' && this.#inner.sendGroupIndex.get(id) === sendGroup
     )
+  }
+
+  /**
+   * Exports keying material from the underlying TLS connection bound to this session.
+   * @param {BufferSource} label
+   * @param {BufferSource} context
+   * @param {number} outputLength
+   * @returns {Promise<Uint8Array>}
+   */
+  async exportKeyingMaterial(label, context, outputLength) {
+    const inner = this.#inner
+    const labelBytes = copyBufferSource(label, 'label')
+    if (labelBytes.byteLength > 255) {
+      throw new RangeError('label byte length must not exceed 255')
+    }
+    const contextBytes = copyBufferSource(context, 'context')
+    if (contextBytes.byteLength > 255) {
+      throw new RangeError('context byte length must not exceed 255')
+    }
+    const len = Number(outputLength)
+    if (!Number.isInteger(len) || len <= 0 || len > 4096) {
+      throw new RangeError('outputLength must be an integer between 1 and 4096')
+    }
+    if (inner.state === 'closed' || inner.state === 'failed') {
+      throw new DOMException('Session is closed or failed', 'InvalidStateError')
+    }
+    if (inner.state === 'connecting') {
+      await inner.ready.promise.catch(() => {})
+    }
+    const state = /** @type {WebTransportSessionState} */ (inner.state)
+    if (state === 'closed' || state === 'failed') {
+      throw new DOMException('Session is closed or failed', 'InvalidStateError')
+    }
+    const connection = inner.streamCreator?.connection
+    const sessionId = inner.sessionControl?.id ?? connection?.streamId ?? null
+    if (
+      typeof connection?.exportKeyingMaterial !== 'function' ||
+      typeof sessionId !== 'bigint'
+    ) {
+      throw new DOMException(
+        'exportKeyingMaterial is not supported by this transport',
+        'NotSupportedError'
+      )
+    }
+    const wtContext = new Uint8Array(
+      8 + 1 + labelBytes.byteLength + 1 + contextBytes.byteLength
+    )
+    const view = new DataView(wtContext.buffer)
+    view.setBigUint64(0, sessionId, false)
+    wtContext[8] = labelBytes.byteLength
+    wtContext.set(labelBytes, 9)
+    wtContext[9 + labelBytes.byteLength] = contextBytes.byteLength
+    wtContext.set(contextBytes, 10 + labelBytes.byteLength)
+    const res = await connection.exportKeyingMaterial(
+      len,
+      'EXPORTER-WebTransport',
+      wtContext
+    )
+    const afterState = /** @type {WebTransportSessionState} */ (inner.state)
+    if (afterState === 'closed' || afterState === 'failed') {
+      throw new DOMException('Session is closed or failed', 'InvalidStateError')
+    }
+    if (!res) {
+      throw new DOMException(
+        'exportKeyingMaterial is not supported by this transport',
+        'NotSupportedError'
+      )
+    }
+    return res instanceof Uint8Array ? res : new Uint8Array(res)
   }
 
   /**
