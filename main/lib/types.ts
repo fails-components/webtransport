@@ -8,7 +8,6 @@ import { SocketOptions } from 'dgram'
 import { MessageReceiverStream } from './http3quiche/stream.js'
 import type { NativeWebTransportStream } from './stream.js'
 import type {
-  DatagramsReadableMode,
   NativeWebTransportSessionStreamCreator,
   NativeWebTransportSessionControl
 } from './session.js'
@@ -287,7 +286,7 @@ export interface HttpServerInit extends HttpWebTransportInit {
   sessionShouldAutoTuneReceiveWindow?: boolean
   sessionFlowControlWindowSizeLimit?: number
   reliability?: WebTransportServerReliability
-  defaultDatagramsReadableMode: DatagramsReadableMode
+  defaultDatagramsReadableMode: ReadableStreamType
   quicheNodeSocketOptions?: SocketOptions // options only for quiche and node
 }
 

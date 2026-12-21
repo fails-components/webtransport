@@ -1,11 +1,205 @@
-export class WebTransportError extends Error {
-  /**
-   * @param {string} message
-   */
-  constructor(message) {
-    super(message)
+/**
+ * @typedef {'stream' | 'session'} WebTransportErrorSource
+ */
 
-    this.name = /** @type {any} */ (this)[Symbol.toStringTag] =
-      'WebTransportError'
+/**
+ * @typedef {Object} WebTransportErrorOptions
+ * @property {WebTransportErrorSource} [source]
+ * @property {number | null} [streamErrorCode]
+ */
+
+export class WebTransportError extends DOMException {
+  /** @type {WebTransportErrorSource} */
+  #source
+  /** @type {number | null} */
+  #streamErrorCode
+
+  /**
+   * @param {string} [message]
+   * @param {WebTransportErrorOptions} [options]
+   */
+  constructor(message = '', options = {}) {
+    super(message, 'WebTransportError')
+
+    this.#source = options?.source ?? 'stream'
+    if (
+      options?.streamErrorCode !== undefined &&
+      options?.streamErrorCode !== null
+    ) {
+      const code = Number(options.streamErrorCode)
+      if (Number.isNaN(code) || code < 0) {
+        this.#streamErrorCode = 0
+      } else if (code > 4294967295) {
+        this.#streamErrorCode = 4294967295
+      } else {
+        this.#streamErrorCode = Math.trunc(code)
+      }
+    } else {
+      this.#streamErrorCode = null
+    }
   }
+
+  get [Symbol.toStringTag]() {
+    return 'WebTransportError'
+  }
+
+  /** @returns {WebTransportErrorSource} */
+  get source() {
+    return this.#source
+  }
+
+  /** @returns {number | null} */
+  get streamErrorCode() {
+    return this.#streamErrorCode
+  }
+}
+
+const CLOSED_TRANSPORT_ERROR_CODES = new Set([
+  'ERR_INVALID_STATE',
+  'ERR_QUIC_CONNECTION_FAILED',
+  'ERR_QUIC_ENDPOINT_CLOSED',
+  'ERR_QUIC_STREAM_ABORTED',
+  'ERR_QUIC_TRANSPORT_ERROR',
+  'ERR_QUIC_APPLICATION_ERROR',
+  'ERR_QUIC_VERSION_NEGOTIATION_ERROR'
+])
+
+const STREAM_LIMIT_ERROR_CODES = new Set([
+  'ERR_QUIC_OPEN_STREAM_FAILED',
+  'ERR_CAPSULE_WEBTRANSPORT_OPEN_STREAM_FAILED'
+])
+
+/**
+ * @param {any} code
+ * @returns {number | null}
+ */
+export function normalizeStreamErrorCode(code) {
+  if (typeof code !== 'number' || Number.isNaN(code)) return null
+  if (code < 0) return 0
+  if (code > 4294967295) return 4294967295
+  return Math.trunc(code)
+}
+
+/**
+ * @param {any} err
+ * @returns {boolean}
+ */
+export function isClosedTransportError(err) {
+  if (CLOSED_TRANSPORT_ERROR_CODES.has(err?.code)) return true
+  if (
+    typeof err?.message === 'string' &&
+    (err.message === 'quicheSession is not set' ||
+      err.message.startsWith('quicheSession not set'))
+  ) {
+    return true
+  }
+  return false
+}
+
+/**
+ * @param {any} err
+ * @returns {boolean}
+ */
+export function isStreamLimitError(err) {
+  return (
+    STREAM_LIMIT_ERROR_CODES.has(err?.code) ||
+    err?.message === 'Opening stream failed'
+  )
+}
+
+/**
+ * @param {string} baseMessage
+ * @param {any} err
+ * @returns {string}
+ */
+function formatErrorDetail(baseMessage, err) {
+  const code = typeof err?.code === 'string' ? err.code : ''
+  const msg = typeof err?.message === 'string' ? err.message : ''
+  if (code && msg) return `${baseMessage} (${code}: ${msg})`
+  if (msg) return `${baseMessage} (${msg})`
+  if (code) return `${baseMessage} (${code})`
+  return baseMessage
+}
+
+/**
+ * @template {Error} T
+ * @param {T} error
+ * @param {any} cause
+ * @returns {T}
+ */
+function withCause(error, cause) {
+  if (cause !== undefined) {
+    Object.defineProperty(error, 'cause', {
+      value: cause,
+      enumerable: false,
+      configurable: true,
+      writable: true
+    })
+  }
+  return error
+}
+
+/**
+ * Creates a DOMException with formatted underlying error details and non-enumerable cause.
+ * @param {string} baseMessage
+ * @param {string} name
+ * @param {any} [cause]
+ * @returns {DOMException}
+ */
+export function createDOMException(baseMessage, name, cause) {
+  return withCause(
+    new DOMException(formatErrorDetail(baseMessage, cause), name),
+    cause
+  )
+}
+
+/**
+ * Maps transport-level errors to spec-compliant DOMException / WebTransportError,
+ * preserving diagnostic details and original cause.
+ * @param {any} err
+ * @param {object} options
+ * @param {string | undefined} options.state
+ * @param {string} [options.closedMessage]
+ * @param {'InvalidStateError' | 'session'} [options.closedAs]
+ * @param {string} [options.fallbackMessage]
+ * @param {'stream' | 'session' | 'rethrow'} [options.fallback]
+ * @returns {Error}
+ */
+export function mapTransportError(err, options) {
+  if (
+    err instanceof WebTransportError ||
+    err instanceof DOMException ||
+    err instanceof TypeError ||
+    err instanceof RangeError
+  ) {
+    return err
+  }
+  const {
+    state,
+    closedMessage = 'Session is closed',
+    closedAs = 'InvalidStateError',
+    fallbackMessage = 'Transport error',
+    fallback = 'rethrow'
+  } = options
+  if (state === 'closed' || state === 'failed' || isClosedTransportError(err)) {
+    const error =
+      closedAs === 'session'
+        ? new WebTransportError(formatErrorDetail(closedMessage, err), {
+            source: 'session'
+          })
+        : new DOMException(
+            formatErrorDetail(closedMessage, err),
+            'InvalidStateError'
+          )
+    return withCause(error, err)
+  }
+  if (fallback === 'rethrow') return err
+  return withCause(
+    new WebTransportError(formatErrorDetail(fallbackMessage, err), {
+      source: fallback,
+      streamErrorCode:
+        fallback === 'stream' ? normalizeStreamErrorCode(err?.errorCode) : null
+    }),
+    err
+  )
 }

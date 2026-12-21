@@ -148,9 +148,61 @@ export class WebTransportBase {
     return session.createUnidirectionalStream(opts)
   }
 
+  createSendGroup() {
+    const session = this.sessionint
+
+    if (!session) {
+      // should never happen as session is only removed when this instance is garbage collected
+      throw new Error('Http3WTSession was undefined')
+    }
+
+    return session.createSendGroup()
+  }
+
+  get responseHeaders() {
+    const session = this.sessionint
+    if (!session) return null
+
+    return session.responseHeaders
+  }
+
+  get anticipatedConcurrentIncomingUnidirectionalStreams() {
+    const session = this.sessionint
+    if (!session) return null
+
+    return session.anticipatedConcurrentIncomingUnidirectionalStreams
+  }
+
+  /** @param {number | null} value */
+  set anticipatedConcurrentIncomingUnidirectionalStreams(value) {
+    const session = this.sessionint
+    if (!session) {
+      throw new Error('Http3WTSession was undefined')
+    }
+
+    session.anticipatedConcurrentIncomingUnidirectionalStreams = value
+  }
+
+  get anticipatedConcurrentIncomingBidirectionalStreams() {
+    const session = this.sessionint
+    if (!session) return null
+
+    return session.anticipatedConcurrentIncomingBidirectionalStreams
+  }
+
+  /** @param {number | null} value */
+  set anticipatedConcurrentIncomingBidirectionalStreams(value) {
+    const session = this.sessionint
+    if (!session) {
+      throw new Error('Http3WTSession was undefined')
+    }
+
+    session.anticipatedConcurrentIncomingBidirectionalStreams = value
+  }
+
   get protocol() {
     const session = this.sessionint
-    if (!session) return undefined
+    if (!session) return ''
 
     return session.protocol
   }

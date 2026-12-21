@@ -1,6 +1,10 @@
 import { ReadableStream, WritableStream } from './webstreams.js'
 import { logger } from './utils.js'
-import { WebTransportError } from './error.js'
+import {
+  WebTransportError,
+  mapTransportError,
+  normalizeStreamErrorCode
+} from './error.js'
 import { canByteStream } from './features.js'
 import { drainableProtocol } from '@fails-components/webtransport-node-backports'
 import { kSendGroupId } from './session.js'
@@ -8,8 +12,22 @@ import { kSendGroupId } from './session.js'
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:http3wtstream(${pid})`)
 
+/**
+ * @param {any} reason
+ * @returns {number}
+ */
+function extractStreamErrorCode(reason) {
+  let code = 0
+  if (reason instanceof WebTransportError && reason.streamErrorCode !== null) {
+    code = reason.streamErrorCode
+  }
+  if (code < 0) return 0
+  if (code > 4294967295) return 4294967295
+  return code
+}
+
 export const kErrorReceiveStream = Symbol('kErrorReceiveStream')
-export const kErrorSendStream = Symbol('kErrorReceiveStream')
+export const kErrorSendStream = Symbol('kErrorSendStream')
 
 /**
  * @typedef {(this: NativeWebTransportStream, error: any) => void} OnStreamErrorCallback
@@ -67,7 +85,7 @@ export const kErrorSendStream = Symbol('kErrorReceiveStream')
 
 /**
  * @typedef {WritableStream<Uint8Array> & {
- *   sendGroup?: WebTransportSendGroup,
+ *   sendGroup: WebTransportSendGroup | null,
  *   sendOrder: number,
  *   getStats: () => Promise<WebTransportSendStreamStats>
  * }} WebTransportSendStream
@@ -75,9 +93,8 @@ export const kErrorSendStream = Symbol('kErrorReceiveStream')
 
 /**
  * @typedef {Object} WebTransportReceiveStreamStats
- * @property {number} timestamp
- * @property {bigint} bytesReceived
- * @property {bigint} bytesRead
+ * @property {number} bytesReceived
+ * @property {number} bytesRead
  */
 
 /**
@@ -97,8 +114,8 @@ export class HttpWTStream {
     strobj: undefined,
     /** @type {StreamControl|undefined} */
     parentobj: undefined,
-    /** @type {WebTransportSendGroup| undefined} */
-    sendGroup: undefined,
+    /** @type {WebTransportSendGroup | null} */
+    sendGroup: null,
     /** @type {number} */
     sendOrder: 0,
     /** @type {boolean} */
@@ -124,7 +141,7 @@ export class HttpWTStream {
    * @param {StreamControl} args.parentobj
    * @param {boolean} args.bidirectional
    * @param {boolean} args.incoming
-   * @param {WebTransportSendGroup|undefined} args.sendGroup
+   * @param {WebTransportSendGroup | null | undefined} args.sendGroup
    * @param {number} args.sendOrder
    */
   constructor(args) {
@@ -151,8 +168,12 @@ export class HttpWTStream {
         if (parentcleanup) inner.parentobj?.removeSendStream(webstrobj)
         if (!inner.writableclosed) {
           inner.writableclosed = true
+          const errorCode = normalizeStreamErrorCode(code)
           inner.writableController?.error(
-            new WebTransportError('StopSending with code:' + (code || 0))
+            new WebTransportError('StopSending with code:' + (errorCode ?? 0), {
+              source: 'stream',
+              streamErrorCode: errorCode
+            })
           )
         }
       } else {
@@ -177,8 +198,12 @@ export class HttpWTStream {
         if (parentcleanup) inner.parentobj?.removeReceiveStream(webstrobj)
         if (!inner.readableclosed) {
           inner.readableclosed = true
+          const errorCode = normalizeStreamErrorCode(code)
           inner.readableController?.error(
-            new WebTransportError('Resetstream with code:' + (code || 0))
+            new WebTransportError('Resetstream with code:' + (errorCode ?? 0), {
+              source: 'stream',
+              streamErrorCode: errorCode
+            })
           )
         }
       } else {
@@ -193,7 +218,7 @@ export class HttpWTStream {
     inner.incoming = args.incoming
     inner.closed = false
 
-    inner.sendGroup = args.sendGroup
+    inner.sendGroup = args.sendGroup ?? null
     inner.sendOrder = args.sendOrder
 
     const updateSendOrderAndGroup = function () {
@@ -236,20 +261,26 @@ export class HttpWTStream {
             readprom = readiteratorFirst
             readiteratorFirst = undefined
           }
-          const { value, done } = await readprom
+          let value
+          let done
+          try {
+            ;({ value, done } = await readprom)
+          } catch (err) {
+            throw mapTransportError(err, {
+              state: inner.parentobj?.state,
+              closedAs: 'session',
+              fallbackMessage: 'Stream error',
+              fallback: 'stream'
+            })
+          }
           if (value)
             for (const chunk of value) {
               controller.enqueue(chunk)
             }
           if (done) controller.close()
         },
-        cancel: (/** @type {{ code: number; }} */ reason) => {
-          let code = 0
-          if (reason && reason.code) {
-            if (reason.code < 0) code = 0
-            else if (reason.code > 255) code = 255
-            else code = reason.code
-          }
+        cancel: (/** @type {any} */ reason) => {
+          const code = extractStreamErrorCode(reason)
           inner.readableclosed = true
           inner.parentobj?.removeReceiveStream(this)
           strobj.stopSending(code)
@@ -268,9 +299,8 @@ export class HttpWTStream {
       )
       readable.getStats = () => {
         return Promise.resolve({
-          timestamp: 0,
-          bytesReceived: 0n,
-          bytesRead: 0n
+          bytesReceived: 0,
+          bytesRead: 0
         })
       }
       // @ts-ignore
@@ -292,24 +322,37 @@ export class HttpWTStream {
             if (inner.writableclosed) {
               return Promise.resolve()
             }
-            let wchunk = chunk
-            if (wchunk instanceof ArrayBuffer) {
-              wchunk = new Uint8Array(wchunk)
+            let wchunk
+            if (chunk instanceof ArrayBuffer) {
+              wchunk = new Uint8Array(chunk)
+            } else if (ArrayBuffer.isView(chunk)) {
+              wchunk =
+                chunk instanceof Uint8Array
+                  ? chunk
+                  : new Uint8Array(
+                      chunk.buffer,
+                      chunk.byteOffset,
+                      chunk.byteLength
+                    )
+            } else {
+              throw new TypeError('chunk is not a BufferSource')
             }
-            if (wchunk instanceof Uint8Array) {
-              if (wchunk.byteLength === 0) {
-                // or should we throw an error ?, Ask the W3C people!
-                return
-              }
+            if (wchunk.byteLength === 0) {
+              return
+            }
+            try {
               while (!writer.writeSync(wchunk)) {
                 // @ts-ignore
                 const drainable = writer[drainableProtocol]()
                 if (drainable) await drainable
               }
-            } else {
-              throw new Error(
-                'chunk is not of instance Uint8Array or Arraybuffer'
-              )
+            } catch (err) {
+              throw mapTransportError(err, {
+                state: inner.parentobj?.state,
+                closedAs: 'session',
+                fallbackMessage: 'Stream error',
+                fallback: 'stream'
+              })
             }
           },
           close: async () => {
@@ -317,26 +360,28 @@ export class HttpWTStream {
               return Promise.resolve()
             }
             inner.writableclosed = true
-            const res = writer.endSync()
-            if (res < 0) {
-              await writer.end()
+            try {
+              const res = writer.endSync()
+              if (res < 0) {
+                await writer.end()
+              }
+            } catch (err) {
+              throw mapTransportError(err, {
+                state: inner.parentobj?.state,
+                closedAs: 'session',
+                fallbackMessage: 'Stream error',
+                fallback: 'stream'
+              })
+            } finally {
+              inner.parentobj?.removeSendStream(this)
             }
-            inner.parentobj?.removeSendStream(this)
           },
-          abort: (
-            /** @type {{ code: number|string; errorCode?: bigint }} */ reason
-          ) => {
+          abort: (/** @type {any} */ reason) => {
             if (inner.writableclosed) {
               return Promise.resolve()
             }
             inner.writableclosed = true
-            let code = 0
-            let rcode =
-              (typeof reason?.code === 'number' && reason?.code) ||
-              Number(reason.errorCode || 0n)
-            if (rcode < 0) code = 0
-            else if (rcode > 255) code = 255
-            else code = rcode
+            const code = extractStreamErrorCode(reason)
             inner.parentobj?.removeSendStream(this)
             strobj.resetStream(code)
             writer.fail({ errorcode: code })
@@ -347,7 +392,6 @@ export class HttpWTStream {
 
       this.writable.getStats = () => {
         return Promise.resolve({
-          timestamp: 0,
           bytesWritten: 0,
           bytesSent: 0,
           bytesAcknowledged: 0
@@ -373,9 +417,15 @@ export class HttpWTStream {
             return inner.sendGroup
           },
           /**
-           * @param {WebTransportSendGroup} value
+           * @param {WebTransportSendGroup | null} value
            */
           set: (value) => {
+            if (value !== null && !inner.parentobj?.hasSendGroup(value)) {
+              throw new DOMException(
+                'sendGroup does not belong to this WebTransport session',
+                'InvalidStateError'
+              )
+            }
             if (value !== inner.sendGroup) {
               inner.sendGroup = value
               updateSendOrderAndGroup()

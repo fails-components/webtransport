@@ -118,7 +118,7 @@ describe('datagrams', function () {
     // client context - pipes the server's datagrams back to them
     client = new WebTransport(
       `${process.env.SERVER_URL}/datagrams_server_send`,
-      { ...wtOptions, datagramsReadableMode: 'bytes' }
+      { ...wtOptions, datagramsReadableType: 'bytes' }
     )
     await client.ready
 
@@ -159,7 +159,7 @@ describe('datagrams', function () {
       // client context - pipes the server's datagrams back to them
       client = new WebTransport(
         `${process.env.SERVER_URL}/datagrams_server_send_zero`,
-        { ...wtOptions, datagramsReadableMode: 'bytes' }
+        { ...wtOptions, datagramsReadableType: 'bytes' }
       )
       await client.ready
 

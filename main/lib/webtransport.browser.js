@@ -88,7 +88,11 @@ export class WebTransportPonyfill extends WebTransportBase {
     })
     const sessionint = new HttpWTSession({
       /* object: args.session, */
-      datagramsReadableMode: args.datagramsReadableMode,
+      datagramsReadableType: args.datagramsReadableType,
+      anticipatedConcurrentIncomingUnidirectionalStreams:
+        args.anticipatedConcurrentIncomingUnidirectionalStreams,
+      anticipatedConcurrentIncomingBidirectionalStreams:
+        args.anticipatedConcurrentIncomingBidirectionalStreams,
       parentobj: client,
       sendBudget: 64 * 1024
     })

@@ -318,7 +318,7 @@ export class HttpServer {
       header: args.header,
       peerAddress: args.peerAddress,
       userData: args.userData ?? {},
-      datagramsReadableMode: this.defaultDatagramsReadableMode_,
+      datagramsReadableType: this.defaultDatagramsReadableMode_,
       parentobj: this,
       sendBudget: args.sendBudget
     }

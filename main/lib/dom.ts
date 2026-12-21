@@ -2,7 +2,6 @@
 // These can be removed when they are added to the default typescript types
 
 import type {
-  DatagramsReadableMode,
   WebTransportSession,
   WebTransportCongestionControl
 } from './session.js'
@@ -16,7 +15,7 @@ export interface WebTransportOptions {
   allowPooling?: boolean
   requireUnreliable?: boolean
   serverCertificateHashes?: WebTransportHash[]
-  datagramsReadableMode?: DatagramsReadableMode;
+  datagramsReadableType?: ReadableStreamType;
 
   /**
    * Nonstandard option - when a new connection is opened, how long to wait for the quic handshake to complete in ms before rejecting or switching to http2
@@ -28,11 +27,12 @@ export interface WebTransportOptions {
     */
   webTransportConnectTimeout?: number
   congestionControl?: WebTransportCongestionControl
+  anticipatedConcurrentIncomingUnidirectionalStreams?: number | null
+  anticipatedConcurrentIncomingBidirectionalStreams?: number | null
   protocols?: string[] 
 }
 
 export interface WebTransport extends WebTransportSession {
   readonly supportsReliableOnly: boolean
-  readonly protocol: string | undefined
 }
 

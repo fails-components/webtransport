@@ -4,7 +4,12 @@ import {
   kErrorReceiveStream,
   kErrorSendStream
 } from './stream.js'
-import { WebTransportError } from './error.js'
+import {
+  WebTransportError,
+  createDOMException,
+  isStreamLimitError,
+  mapTransportError
+} from './error.js'
 import { logger } from './utils.js'
 import { canByteStream } from './features.js'
 import {
@@ -15,6 +20,18 @@ import {
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpwtsession(${pid})`)
+const textEncoder = new TextEncoder()
+
+/**
+ * Truncate string to maximal UTF-16 code-unit prefix whose UTF-8 encoded byte length <= maxBytes
+ * @param {string} str
+ * @param {number} maxBytes
+ * @returns {string}
+ */
+function truncateUtf8(str, maxBytes) {
+  const { read } = textEncoder.encodeInto(str, new Uint8Array(maxBytes))
+  return str.slice(0, read)
+}
 
 /**
  * @typedef {import('./stream.js').NativeWebTransportStream} NativeWebTransportStream
@@ -101,52 +118,48 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  */
 
 /**
- * @typedef {'bytes'} DatagramsReadableMode
- */
-
-/**
  * @typedef {Object} WebTransportCloseInfo
- * @property {number} closeCode
- * @property {string} reason
+ * @property {number} [closeCode]
+ * @property {string} [reason]
  */
 
 /**
  * @typedef {Object} WebTransportDatagramStats
- * @property {bigint} expiredIncoming
- * @property {bigint} expiredOutgoing
- * @property {bigint} droppedIncoming
- * @property {bigint} lostOutgoing
+ * @property {number} expiredIncoming
+ * @property {number} expiredOutgoing
+ * @property {number} droppedIncoming
+ * @property {number} lostOutgoing
  */
 
 /**
  * @typedef {Object} WebTransportConnectionStats
- * @property {bigint} bytesSent
- * @property {bigint} [bytesSentOverhead]
- * @property {bigint} [bytesAcknowledged]
- * @property {bigint} [packetsSent]
- * @property {bigint} [bytesLost]
- * @property {bigint} [packetsLost]
- * @property {bigint} bytesReceived
- * @property {bigint} [packetsReceived]
+ * @property {number} bytesSent
+ * @property {number} [bytesSentOverhead]
+ * @property {number} [bytesAcknowledged]
+ * @property {number} [packetsSent]
+ * @property {number} [bytesLost]
+ * @property {number} [packetsLost]
+ * @property {number} bytesReceived
+ * @property {number} [packetsReceived]
  * @property {number} smoothedRtt
  * @property {number} rttVariation
  * @property {number} minRtt
  * @property {WebTransportDatagramStats} datagrams
- * @property {bigint} [estimatedSendRate]
+ * @property {number | null} [estimatedSendRate]
  * @property {boolean} atSendCapacity
  */
 
 /**
  * @typedef {WritableStream & {
- *   sendGroup?: WebTransportSendGroup,
+ *   sendGroup: WebTransportSendGroup | null,
  *   sendOrder: number
  * }} WebTransportDatagramsWritable
  */
 
 /**
  * @typedef {Object} WebTransportSendOptions
- * @property {WebTransportSendGroup} [sendGroup]
- * @property {number} sendOrder
+ * @property {WebTransportSendGroup | null} [sendGroup]
+ * @property {number} [sendOrder]
  */
 
 /**
@@ -154,6 +167,10 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  * @property {(options?: WebTransportSendOptions) => WebTransportDatagramsWritable} createWritable
  * @property {ReadableStream<Uint8Array>} readable
  * @property {number} maxDatagramSize
+ * @property {number | null} incomingMaxAge
+ * @property {number} outgoingMaxAge
+ * @property {number} incomingMaxBufferedDatagrams
+ * @property {number} outgoingMaxBufferedDatagrams
  */
 
 /**
@@ -164,7 +181,7 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
 
 /**
  * @typedef {Object} WebTransportSendStreamOptions
- * @property {WebTransportSendGroup | null} sendGroup
+ * @property {WebTransportSendGroup | null} [sendGroup]
  * @property {number} [sendOrder]
  * @property {boolean} [waitUntilAvailable]
  */
@@ -175,6 +192,10 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  * @property {Promise<void>} ready
  * @property {WebTransportReliabilityMode} reliability
  * @property {WebTransportCongestionControl} congestionControl
+ * @property {number | null} anticipatedConcurrentIncomingUnidirectionalStreams
+ * @property {number | null} anticipatedConcurrentIncomingBidirectionalStreams
+ * @property {Headers | null} responseHeaders
+ * @property {string} protocol
  * @property {Promise<WebTransportCloseInfo>} closed
  * @property {Promise<void>} draining
  * @property {(closeInfo?: WebTransportCloseInfo) => void} close
@@ -183,6 +204,7 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  * @property {ReadableStream<WebTransportBidirectionalStream>} incomingBidirectionalStreams
  * @property {(opts?: WebTransportSendStreamOptions) => Promise<WebTransportSendStream>} createUnidirectionalStream
  * @property {ReadableStream<WebTransportReceiveStream>} incomingUnidirectionalStreams
+ * @property {() => WebTransportSendGroup} createSendGroup
  */
 
 /**
@@ -191,6 +213,7 @@ const log = logger(`webtransport:httpwtsession(${pid})`)
  * @property {(streamobj: HttpWTStream) => void} removeSendStream
  * @property {(streamobj: HttpWTStream) => void} addReceiveStream
  * @property {(streamobj: HttpWTStream) => void} removeReceiveStream
+ * @property {(sendGroup: WebTransportSendGroup) => boolean} hasSendGroup
  * @property {WebTransportSessionState} state
  */
 
@@ -234,12 +257,18 @@ export class HttpWTSession {
     sendBudget: undefined,
     /** @type {(Object | undefined)} */
     responseHeader: undefined,
+    /** @type {Headers | null} */
+    responseHeadersObj: null,
+    /** @type {number | null} */
+    anticipatedConcurrentIncomingUnidirectionalStreams: null,
+    /** @type {number | null} */
+    anticipatedConcurrentIncomingBidirectionalStreams: null,
     /** @type {(Object | undefined)} */
     header: undefined,
     /** @type {(Object | undefined)} */
     userData: undefined,
-    /** @type {"bytes" | undefined} */
-    datagramsReadableMode: undefined,
+    /** @type {ReadableStreamType | undefined} */
+    datagramsReadableType: undefined,
 
     /** @type {WebTransportDatagramsWritable| undefined} */
     datagramWritablePolyfilled: undefined,
@@ -254,6 +283,8 @@ export class HttpWTSession {
     sendStreams: new Set(),
     /** @type {Set<HttpWTStream>} */
     receiveStreams: new Set(),
+    /** @type {Set<import('node:stream/web').WritableStreamDefaultController>} */
+    datagramWritableControllers: new Set(),
 
     /** @type {WebTransportDatagramDuplexStream|undefined} */
     datagrams: undefined,
@@ -261,6 +292,20 @@ export class HttpWTSession {
     incomDatagramControllerBytes: undefined,
     /** @type {ReadableStreamController<Uint8Array> | undefined} */
     incomDatagramController: undefined,
+    /** @type {{ data: Uint8Array, timestamp: number }[]} */
+    incomingDatagramsQueue: [],
+    /** @type {PromiseWithResolvers<void> | undefined} */
+    incomingDatagramsPull: undefined,
+    /** @type {number | null} */
+    incomingMaxAge: null,
+    outgoingMaxAge: Infinity,
+    incomingMaxBufferedDatagrams: 1024,
+    outgoingMaxBufferedDatagrams: 1024,
+    datagramStats: {
+      expiredIncoming: 0,
+      expiredOutgoing: 0,
+      droppedIncoming: 0
+    },
     lastGetMaxDatagramSize: 0,
     /** @type {PromiseWithResolvers<WebTransportBidirectionalStream>[]} */
     promBiDi: [],
@@ -290,7 +335,9 @@ export class HttpWTSession {
    * @param {Object | undefined} [args.header= undefined]
    * @param {Object | undefined} [args.userData= undefined]
    * @param {string | undefined} [args.peerAddress= undefined]
-   * @param {DatagramsReadableMode} [args.datagramsReadableMode]
+   * @param {ReadableStreamType} [args.datagramsReadableType]
+   * @param {number | null} [args.anticipatedConcurrentIncomingUnidirectionalStreams]
+   * @param {number | null} [args.anticipatedConcurrentIncomingBidirectionalStreams]
    * @param {number} args.sendBudget
    */
   constructor(args) {
@@ -314,7 +361,15 @@ export class HttpWTSession {
     /** @type {(string | undefined)} */
     inner.peerAddress = args.peerAddress
 
-    inner.datagramsReadableMode = args.datagramsReadableMode
+    inner.datagramsReadableType = args.datagramsReadableType
+    if (args.anticipatedConcurrentIncomingUnidirectionalStreams !== undefined) {
+      this.anticipatedConcurrentIncomingUnidirectionalStreams =
+        args.anticipatedConcurrentIncomingUnidirectionalStreams
+    }
+    if (args.anticipatedConcurrentIncomingBidirectionalStreams !== undefined) {
+      this.anticipatedConcurrentIncomingBidirectionalStreams =
+        args.anticipatedConcurrentIncomingBidirectionalStreams
+    }
 
     /** @type {ReadableStream<WebTransportBidirectionalStream>} */
     // @ts-ignore
@@ -343,7 +398,7 @@ export class HttpWTSession {
       start: (
         /** @type {ReadableByteStreamController | ReadableStreamController<Uint8Array>} */ controller
       ) => {
-        if (inner.datagramsReadableMode === 'bytes') {
+        if (inner.datagramsReadableType === 'bytes') {
           inner.incomDatagramControllerBytes =
             /** @type {ReadableByteStreamController} */ (controller)
         } else {
@@ -351,7 +406,25 @@ export class HttpWTSession {
             /** @type {ReadableStreamController<Uint8Array>} */ (controller)
         }
       },
+      pull: () => {
+        this.#pruneExpiredIncomingDatagrams()
+        const entry = inner.incomingDatagramsQueue.shift()
+        if (entry) {
+          this.#deliverIncomingDatagram(entry.data)
+          return
+        }
+        if (inner.state === 'closed' || inner.state === 'failed') {
+          return
+        }
+        inner.incomingDatagramsPull = Promise.withResolvers()
+        return inner.incomingDatagramsPull.promise
+      },
       cancel: () => {
+        inner.incomingDatagramsQueue.length = 0
+        if (inner.incomingDatagramsPull) {
+          inner.incomingDatagramsPull.resolve()
+          inner.incomingDatagramsPull = undefined
+        }
         if (inner.incomDatagramControllerBytes)
           delete inner.incomDatagramControllerBytes
         if (inner.incomDatagramController) delete inner.incomDatagramController
@@ -359,7 +432,7 @@ export class HttpWTSession {
       /** @type {undefined | 'bytes'} */
       type: undefined
     }
-    if (inner.datagramsReadableMode === 'bytes') {
+    if (inner.datagramsReadableType === 'bytes') {
       readableopts.type = 'bytes'
     }
     if (!canByteStream) {
@@ -382,32 +455,59 @@ export class HttpWTSession {
        *  @return {WebTransportDatagramsWritable}
        */
       createWritable: (options) => {
+        let sendGroup = options?.sendGroup ?? null
+        if (sendGroup !== null && !this.#hasSendGroup(sendGroup)) {
+          throw new TypeError(
+            'sendGroup does not belong to this WebTransport session'
+          )
+        }
+        if (inner.state === 'closed' || inner.state === 'failed') {
+          throw new DOMException(
+            'Session is failed or closed',
+            'InvalidStateError'
+          )
+        }
         let sendOrder = options?.sendOrder ?? 0
-        let sendGroup = options?.sendGroup
-        /** @type {WebTransportSendStream} */
+        /** @type {import('node:stream/web').WritableStreamDefaultController | undefined} */
+        let writableController
+        /** @type {WebTransportDatagramsWritable} */
         // @ts-expect-error some props are initially missing
         const retWritable = new WritableStream({
-          // eslint-disable-next-line no-unused-vars
           start: (controller) => {
-            //inner.outgoDatagramController = controller
+            writableController = controller
+            inner.datagramWritableControllers.add(controller)
           },
           // eslint-disable-next-line no-unused-vars
           write: async (chunk, controller) => {
-            if (inner.state === 'closed') throw new Error('Session is closed')
-            if (chunk instanceof Uint8Array) {
-              if (
-                inner.streamCreator &&
-                ('settings' in inner.streamCreator ||
-                  'applicationOptions' in inner.streamCreator)
-              ) {
+            if (inner.state === 'closed' || inner.state === 'failed') {
+              throw new DOMException('Session is closed', 'InvalidStateError')
+            }
+            let bytes
+            if (chunk instanceof ArrayBuffer) {
+              bytes = new Uint8Array(chunk)
+            } else if (ArrayBuffer.isView(chunk)) {
+              bytes =
+                chunk instanceof Uint8Array
+                  ? chunk
+                  : new Uint8Array(
+                      chunk.buffer,
+                      chunk.byteOffset,
+                      chunk.byteLength
+                    )
+            } else {
+              throw new TypeError('chunk is not a BufferSource')
+            }
+            if (bytes.byteLength > getMaxDatagramSize()) {
+              return
+            }
+            try {
+              if (inner.streamCreator && 'settings' in inner.streamCreator) {
                 // workaround to be removed
-                if (chunk.byteLength > getMaxDatagramSize())
-                  throw new WebTransportError('DatagramSize is too big')
                 const sessionId = (inner.sessionControl?.id ?? 0n) / 4n // quarter stream id
                 const byteLengthSessId = lengthVarInt(sessionId)
                 // in case, node js changes handling of datagrams we can remove the varint stuff
                 const toSend = new Uint8Array(
-                  chunk.byteLength + byteLengthSessId
+                  bytes.byteLength + byteLengthSessId
                 )
                 writeVarInt(
                   {
@@ -421,15 +521,29 @@ export class HttpWTSession {
                 )
 
                 const dest = new Uint8Array(toSend.buffer, byteLengthSessId)
-                dest.set(chunk) // copy over
-                inner.streamCreator.sendDatagram(toSend)
+                dest.set(bytes) // copy over
+                await inner.streamCreator.sendDatagram(toSend)
                 return
               }
-              inner.sessionControl?.sendDatagram(chunk)
-            } else throw new Error('chunk is not of type Uint8Array')
+              await inner.sessionControl?.sendDatagram(bytes)
+            } catch (err) {
+              throw mapTransportError(err, {
+                state: /** @type {WebTransportSessionState} */ (inner.state),
+                closedMessage: 'Session is closed',
+                fallbackMessage: 'Failed to send datagram',
+                fallback: 'session'
+              })
+            }
           },
           close: () => {
-            // do nothing
+            if (writableController) {
+              inner.datagramWritableControllers.delete(writableController)
+            }
+          },
+          abort: () => {
+            if (writableController) {
+              inner.datagramWritableControllers.delete(writableController)
+            }
           }
         })
         Object.defineProperties(retWritable, {
@@ -449,9 +563,15 @@ export class HttpWTSession {
               return sendGroup
             },
             /**
-             * @param {WebTransportSendGroup} value
+             * @param {WebTransportSendGroup | null} value
              */
             set: (value) => {
+              if (value !== null && !this.#hasSendGroup(value)) {
+                throw new DOMException(
+                  'sendGroup does not belong to this WebTransport session',
+                  'InvalidStateError'
+                )
+              }
               if (value !== sendGroup) {
                 sendGroup = value
               }
@@ -470,6 +590,50 @@ export class HttpWTSession {
       get maxDatagramSize() {
         // @ts-ignore
         return getMaxDatagramSize()
+      },
+      get incomingMaxAge() {
+        return inner.incomingMaxAge
+      },
+      /** @param {number | null} value */
+      set incomingMaxAge(value) {
+        if (value === null || value === undefined) {
+          inner.incomingMaxAge = null
+          return
+        }
+        const num = Number(value)
+        if (Number.isNaN(num) || num < 0) {
+          throw new RangeError('incomingMaxAge must be non-negative or null')
+        }
+        inner.incomingMaxAge = num === 0 ? null : num
+      },
+      get outgoingMaxAge() {
+        return inner.outgoingMaxAge
+      },
+      /** @param {number} value */
+      set outgoingMaxAge(value) {
+        const num = Number(value)
+        if (Number.isNaN(num) || num <= 0) {
+          throw new RangeError('outgoingMaxAge must be positive')
+        }
+        inner.outgoingMaxAge = num
+      },
+      get incomingMaxBufferedDatagrams() {
+        return inner.incomingMaxBufferedDatagrams
+      },
+      /** @param {number} value */
+      set incomingMaxBufferedDatagrams(value) {
+        const num = Math.trunc(Number(value))
+        inner.incomingMaxBufferedDatagrams =
+          Number.isNaN(num) || num < 1 ? 1 : Math.min(num, 4294967295)
+      },
+      get outgoingMaxBufferedDatagrams() {
+        return inner.outgoingMaxBufferedDatagrams
+      },
+      /** @param {number} value */
+      set outgoingMaxBufferedDatagrams(value) {
+        const num = Math.trunc(Number(value))
+        inner.outgoingMaxBufferedDatagrams =
+          Number.isNaN(num) || num < 1 ? 1 : Math.min(num, 4294967295)
       }
     }
   }
@@ -521,8 +685,10 @@ export class HttpWTSession {
       if (typeof reliable !== 'undefined') {
         inner.reliability = reliable ? 'reliable-only' : 'supports-unreliable'
       }
-      if (typeof responseHeader !== 'undefined')
+      if (typeof responseHeader !== 'undefined') {
         inner.responseHeader = responseHeader
+        inner.responseHeadersObj = null
+      }
       // FIX ME
       /* if (this.objint.sendInitialParameters) {
         this.objint.sendInitialParameters()
@@ -614,13 +780,13 @@ export class HttpWTSession {
           }
         }
 
-      if ('settings' in creator || 'applicationOptions' in creator) {
+      if ('settings' in creator) {
         /**
          * @param {Uint8Array} datagram
          *
          * */
         creator.ondatagram = (datagram) => {
-          if ('settings' in creator || 'applicationOptions' in creator) {
+          if ('settings' in creator) {
             // detect a QuicSession for the workaround
             // This is a workaround and will be soon removed
             const buffer = {
@@ -680,25 +846,46 @@ export class HttpWTSession {
   /**
    * @return {Promise<WebTransportConnectionStats>}
    */
-  getStats() {
+  async getStats() {
     const inner = this.#inner
+    if (inner.state === 'failed') {
+      throw new DOMException('Session is failed', 'InvalidStateError')
+    }
+    if (inner.state === 'connecting') {
+      await inner.ready.promise.catch(() => {})
+      if (/** @type {WebTransportSessionState} */ (inner.state) === 'failed') {
+        throw new DOMException('Session is failed', 'InvalidStateError')
+      }
+    }
     const stats = inner.streamCreator?.stats
-    return Promise.resolve({
+    return {
       datagrams: {
-        expiredIncoming: 0n,
-        expiredOutgoing: 0n,
-        droppedIncoming: 0n,
-        lostOutgoing: stats?.datagramsLost || 0n
+        expiredIncoming: inner.datagramStats.expiredIncoming,
+        expiredOutgoing: inner.datagramStats.expiredOutgoing,
+        droppedIncoming: inner.datagramStats.droppedIncoming,
+        lostOutgoing: Number(stats?.datagramsLost || 0)
       },
       // non Datagram
       minRtt: Number(stats?.minRtt || 0),
       smoothedRtt: Number(stats?.smoothedRtt || 0),
       rttVariation: Number(stats?.rttVar || 0),
-      estimatedSendRateBps: 0n,
-      bytesSent: stats?.bytesSent || 0n,
-      bytesReceived: stats?.bytesReceived || 0n,
+      estimatedSendRate: null,
+      bytesSent: Number(stats?.bytesSent || 0),
+      bytesReceived: Number(stats?.bytesReceived || 0),
       atSendCapacity: false
-    })
+    }
+  }
+
+  /**
+   * @param {WebTransportSendGroup} sendGroup
+   * @returns {boolean}
+   */
+  #hasSendGroup(sendGroup) {
+    // @ts-ignore kSendGroupId is internal
+    const id = sendGroup?.[kSendGroupId]
+    return (
+      typeof id === 'bigint' && this.#inner.sendGroupIndex.get(id) === sendGroup
+    )
   }
 
   /**
@@ -737,11 +924,20 @@ export class HttpWTSession {
       inner.receiveStreams.delete(streamobj)
     }
 
+    /**
+     * @param {WebTransportSendGroup} sendGroup
+     * @returns {boolean}
+     */
+    const hasSendGroup = (sendGroup) => {
+      return this.#hasSendGroup(sendGroup)
+    }
+
     const streamControl = (inner.streamControl = {
       addSendStream,
       removeSendStream,
       addReceiveStream,
       removeReceiveStream,
+      hasSendGroup,
       get state() {
         return inner.state
       }
@@ -751,34 +947,103 @@ export class HttpWTSession {
   }
 
   /**
+   * Validates sendGroup and ensures the session is ready to create outgoing streams.
+   * @param {WebTransportSendGroup | null} sendGroup
+   */
+  async #ensureCanCreateStream(sendGroup) {
+    const inner = this.#inner
+    if (sendGroup !== null && !this.#hasSendGroup(sendGroup)) {
+      throw new TypeError(
+        'sendGroup does not belong to this WebTransport session'
+      )
+    }
+    if (inner.state === 'closed' || inner.state === 'failed') {
+      throw new DOMException(
+        'Session is failed or closed and can not open streams',
+        'InvalidStateError'
+      )
+    }
+    if (
+      inner.state === 'connecting' &&
+      (!inner.sessionControl || !inner.streamCreator)
+    ) {
+      await inner.ready.promise.catch(() => {})
+    }
+    const state = /** @type {WebTransportSessionState} */ (inner.state)
+    if (state === 'closed' || state === 'failed') {
+      throw new DOMException(
+        'Session is failed or closed and can not open streams',
+        'InvalidStateError'
+      )
+    }
+    if (!inner.sessionControl || !inner.streamCreator) {
+      throw new DOMException(
+        'Session control or stream creator is not initialized',
+        'InvalidStateError'
+      )
+    }
+    if (!inner.parentobj) throw new Error('Parentobject is not set')
+  }
+
+  /**
+   * @param {any} err
+   * @param {boolean} waitUntilAvailable
+   * @returns {Error}
+   */
+  #mapStreamCreationError(err, waitUntilAvailable) {
+    const mapped = mapTransportError(err, {
+      state: this.#inner.state,
+      closedMessage: 'Session is failed or closed and can not open streams'
+    })
+    if (mapped === err && !waitUntilAvailable && isStreamLimitError(err)) {
+      return createDOMException(
+        'Stream limit exceeded',
+        'QuotaExceededError',
+        err
+      )
+    }
+    return mapped
+  }
+
+  /**
    * @param {WebTransportSendStreamOptions} [opts]
    * @returns {Promise<WebTransportBidirectionalStream>}
    */
   async createBidirectionalStream(opts) {
     const inner = this.#inner
-    if (inner.state === 'closed' || inner.state === 'failed')
+    const sendGroup = opts?.sendGroup ?? null
+    await this.#ensureCanCreateStream(sendGroup)
+
+    const sendOrder = opts?.sendOrder || 0
+    let stream
+    try {
+      stream = /** @type {NativeWebTransportSessionStreamCreator} */ (
+        inner.streamCreator
+      ).createBidirectionalStream({
+        incremental: true,
+        waitUntilAvailable: opts?.waitUntilAvailable || false,
+        budget: inner.sendBudget || 0,
+        // @ts-ignore
+        sendGroupId: sendGroup?.[kSendGroupId] || 0n,
+        sendOrder: sendOrder ?? 0,
+        webtransportSession: /** @type {NativeWebTransportSessionControl} */ (
+          inner.sessionControl
+        ) /* that is the session stream */
+      })
+      if (stream.pending) {
+        await stream.opened
+      }
+    } catch (err) {
+      throw this.#mapStreamCreationError(err, Boolean(opts?.waitUntilAvailable))
+    }
+    if (
+      /** @type {WebTransportSessionState} */ (inner.state) === 'closed' ||
+      /** @type {WebTransportSessionState} */ (inner.state) === 'failed'
+    ) {
       throw new DOMException(
         'Session is failed or closed and can not open streams',
         'InvalidStateError'
       )
-
-    const sendGroup = opts?.sendGroup || null // maybe replace, when implemented
-    const sendOrder = opts?.sendOrder || 0
-
-    if (!inner.sessionControl || !inner.streamCreator)
-      throw new Error('Neither control or creator is set')
-    if (!inner.parentobj) throw new Error('Parentobject is not set')
-    const stream = inner.streamCreator.createBidirectionalStream({
-      incremental: true,
-      waitUntilAvailable: opts?.waitUntilAvailable || false,
-      budget: inner.sendBudget || 0,
-      // @ts-ignore
-      sendGroupId: sendGroup?.[kSendGroupId] || 0n,
-      sendOrder: sendOrder ?? 0,
-      webtransportSession: inner.sessionControl /* that is the session stream */
-    })
-    if (stream.pending) {
-      await stream.opened
     }
 
     /** @type {NativeWebTransportStream} */
@@ -789,8 +1054,7 @@ export class HttpWTSession {
       parentobj: this.#streamControl,
       bidirectional: true,
       incoming: false,
-      // @ts-ignore
-      sendGroup: inner.sendGroupIndex.get(sendGroup?.[kSendGroupId] || 0n),
+      sendGroup,
       sendOrder: sendOrder
     })
     return strobj
@@ -802,29 +1066,39 @@ export class HttpWTSession {
    */
   async createUnidirectionalStream(opts) {
     const inner = this.#inner
-    if (inner.state === 'closed' || inner.state === 'failed')
+    const sendGroup = opts?.sendGroup ?? null
+    await this.#ensureCanCreateStream(sendGroup)
+
+    const sendOrder = opts?.sendOrder || 0
+    let stream
+    try {
+      stream = /** @type {NativeWebTransportSessionStreamCreator} */ (
+        inner.streamCreator
+      ).createUnidirectionalStream({
+        incremental: true,
+        waitUntilAvailable: opts?.waitUntilAvailable || false,
+        budget: inner.sendBudget || 0,
+        // @ts-ignore
+        sendGroupId: sendGroup?.[kSendGroupId] || 0n,
+        sendOrder: sendOrder ?? 0,
+        webtransportSession: /** @type {NativeWebTransportSessionControl} */ (
+          inner.sessionControl
+        ) /* that is the session stream */
+      })
+      if (stream.pending) {
+        await stream.opened
+      }
+    } catch (err) {
+      throw this.#mapStreamCreationError(err, Boolean(opts?.waitUntilAvailable))
+    }
+    if (
+      /** @type {WebTransportSessionState} */ (inner.state) === 'closed' ||
+      /** @type {WebTransportSessionState} */ (inner.state) === 'failed'
+    ) {
       throw new DOMException(
         'Session is failed or closed and can not open streams',
         'InvalidStateError'
       )
-    const sendGroup = opts?.sendGroup || null // maybe replace, when implemented
-    const sendOrder = opts?.sendOrder || 0
-
-    if (!inner.sessionControl || !inner.streamCreator)
-      throw new Error('Neither control or creator is set')
-    if (!inner.parentobj) throw new Error('Parentobject is not set')
-
-    const stream = inner.streamCreator.createUnidirectionalStream({
-      incremental: true,
-      waitUntilAvailable: opts?.waitUntilAvailable || false,
-      budget: inner.sendBudget || 0,
-      // @ts-ignore
-      sendGroupId: opts?.sendGroup?.[kSendGroupId] || 0n,
-      sendOrder: sendOrder ?? 0,
-      webtransportSession: inner.sessionControl /* that is the session stream */
-    })
-    if (stream.pending) {
-      await stream.opened
     }
 
     /** @type {NativeWebTransportStream} */
@@ -836,26 +1110,33 @@ export class HttpWTSession {
       parentobj: this.#streamControl,
       bidirectional: false,
       incoming: false,
-      // @ts-ignore
-      sendGroup: inner.sendGroupIndex.get(sendGroup?.[kSendGroupId] || 0n),
+      sendGroup,
       sendOrder: sendOrder
     })
     return strobj.writable
   }
 
   /**
-   * @param {object} [closeInfo]
-   * @param {number} closeInfo.closeCode
-   * @param {string} closeInfo.reason
+   * @param {WebTransportCloseInfo} [closeInfo]
    * @returns {void}
    */
   close(closeInfo) {
     const inner = this.#inner
     log('closeinfo', closeInfo)
     if (inner.state === 'closed' || inner.state === 'failed') return
-    this.#closeInt?.({
-      code: closeInfo?.closeCode ?? 0,
-      reason: (closeInfo?.reason ?? '').substring(0, 1023)
+    if (inner.state === 'connecting') {
+      const error = new WebTransportError('Session closed while connecting', {
+        source: 'session'
+      })
+      this.#cleanup(error)
+      return
+    }
+    const code = closeInfo?.closeCode ?? 0
+    const reason = truncateUtf8(closeInfo?.reason ?? '', 1024)
+    this.#closeInt?.({ code, reason })
+    this.#cleanup(new DOMException('Session closed', 'AbortError'), {
+      closeCode: code,
+      reason
     })
   }
 
@@ -865,7 +1146,7 @@ export class HttpWTSession {
   createSendGroup() {
     const inner = this.#inner
     if (inner.state === 'closed' || inner.state === 'failed')
-      throw new Error('InvalidState')
+      throw new DOMException('Session is failed or closed', 'InvalidStateError')
     const sendGroupId = inner.sendGroupNum++
     const sendGroup = {
       [kSendGroupId]: sendGroupId,
@@ -892,86 +1173,112 @@ export class HttpWTSession {
   }
 
   /**
-   * @param {SessionCloseEvent} args
+   * @param {Error} error
+   * @param {WebTransportCloseInfo} [closeInfo]
    */
-  [konClose](args) {
+  #cleanup(error, closeInfo) {
     const inner = this.#inner
     if (inner.sessionControl) delete inner.sessionControl
     if (inner.streamCreator) delete inner.streamCreator
 
-    if (inner.state !== 'connected' && inner.state !== 'draining') {
-      log.error(
-        'session was closed before state was "connected" - it was "%s"',
-        inner.state
-      )
-      inner.state = 'failed'
-
-      // make sure the event loop can still exit
-      if (inner.closeHook) {
-        inner.closeHook()
-        delete inner.closeHook
-      }
-
-      // closed before connected
-      const error = new WebTransportError('Opening handshake failed.')
-      inner.ready.reject(error)
-      inner.closed.reject(error)
-      return
-    }
-
-    log('onClose')
-    // TODO similar mechanism for Streams
-    // this.streamObjs.forEach((ele) => ele.finalDrain())
-
-    const error = new WebTransportError('Session closed')
+    inner.state = closeInfo ? 'closed' : 'failed'
 
     for (const prom of inner.promBiDi) prom.reject(error)
     for (const prom of inner.promUniDi) prom.reject(error)
-
     inner.promBiDi = []
     inner.promUniDi = []
 
-    inner.incomBiDiController?.close()
-    delete inner.incomBiDiController
-    inner.incomUniDiController?.close()
-    delete inner.incomUniDiController
-
-    inner.incomDatagramController?.close()
-    delete inner.incomDatagramController
-    inner.incomDatagramControllerBytes?.close()
-    delete inner.incomDatagramControllerBytes
-
-    // this.outgoDatagramController.error(errorcode)
-    inner.state = 'closed'
-
-    const wtError = new WebTransportError(
-      `Session closed (on process ${pid}) with code ` +
-        args.errorcode +
-        ' and reason ' +
-        args.error
+    inner.sendStreams.forEach((stream) =>
+      stream[kErrorSendStream](/** @type {WebTransportError} */ (error))
     )
-
-    inner.sendStreams.forEach((stream) => stream[kErrorSendStream](wtError))
-    inner.receiveStreams.forEach((ele) => ele[kErrorReceiveStream](wtError))
-
+    inner.receiveStreams.forEach((ele) =>
+      ele[kErrorReceiveStream](/** @type {WebTransportError} */ (error))
+    )
     inner.sendStreams.clear()
     inner.receiveStreams.clear()
-    inner.closed.resolve({
-      closeCode: args.errorcode,
-      reason: args.error ? args.error : ''
-    })
+
+    inner.datagramWritableControllers.forEach((controller) =>
+      controller.error(error)
+    )
+    inner.datagramWritableControllers.clear()
+
+    inner.incomingDatagramsQueue.length = 0
+    if (inner.incomingDatagramsPull) {
+      inner.incomingDatagramsPull.resolve()
+      inner.incomingDatagramsPull = undefined
+    }
+
+    if (closeInfo) {
+      inner.closed.resolve({
+        closeCode: closeInfo.closeCode ?? 0,
+        reason: closeInfo.reason ?? ''
+      })
+      inner.incomBiDiController?.close()
+      delete inner.incomBiDiController
+      inner.incomUniDiController?.close()
+      delete inner.incomUniDiController
+      inner.incomDatagramController?.close()
+      delete inner.incomDatagramController
+      inner.incomDatagramControllerBytes?.close()
+      delete inner.incomDatagramControllerBytes
+    } else {
+      inner.ready.promise.catch(() => {})
+      inner.closed.promise.catch(() => {})
+      inner.ready.reject(error)
+      inner.closed.reject(error)
+      inner.incomBiDiController?.error(error)
+      delete inner.incomBiDiController
+      inner.incomUniDiController?.error(error)
+      delete inner.incomUniDiController
+      inner.incomDatagramController?.error(error)
+      delete inner.incomDatagramController
+      inner.incomDatagramControllerBytes?.error(error)
+      delete inner.incomDatagramControllerBytes
+    }
+
     if (inner.closeHook) {
       inner.closeHook()
       delete inner.closeHook
     }
   }
 
+  /**
+   * @param {SessionCloseEvent} args
+   */
+  [konClose](args) {
+    const inner = this.#inner
+    if (inner.state === 'closed' || inner.state === 'failed') return
+
+    if (inner.state !== 'connected' && inner.state !== 'draining') {
+      log.error(
+        'session was closed before state was "connected" - it was "%s"',
+        inner.state
+      )
+      // closed before connected
+      const error = new WebTransportError('Opening handshake failed.', {
+        source: 'session'
+      })
+      this.#cleanup(error)
+      return
+    }
+
+    log('onClose')
+    const wtError = new WebTransportError(
+      `Session closed (on process ${pid}) with code ` +
+        args.errorcode +
+        ' and reason ' +
+        args.error,
+      { source: 'session' }
+    )
+    this.#cleanup(wtError, {
+      closeCode: args.errorcode,
+      reason: args.error ? args.error : ''
+    })
+  }
+
   /** @param {WebTransportError} error */
   [konInitialError](error) {
-    const inner = this.#inner
-    inner.ready.reject(error)
-    inner.closed.reject(error)
-    inner.state = 'failed'
+    this.#cleanup(error)
   }
 
   /**
@@ -1035,29 +1342,45 @@ export class HttpWTSession {
     }
   }
 
+  #pruneExpiredIncomingDatagrams() {
+    const inner = this.#inner
+    const maxAge = inner.incomingMaxAge
+    if (maxAge === null) return
+    const now = performance.now()
+    while (
+      inner.incomingDatagramsQueue.length > 0 &&
+      now - inner.incomingDatagramsQueue[0].timestamp > maxAge
+    ) {
+      inner.incomingDatagramsQueue.shift()
+      inner.datagramStats.expiredIncoming++
+    }
+  }
+
   /**
    * @param {Uint8Array} datagram
    */
-  #onDatagramReceived(datagram) {
+  #deliverIncomingDatagram(datagram) {
     const inner = this.#inner
-    log('datagram received', datagram)
-    if (inner.state === 'closed' || inner.state === 'failed') {
-      log('datagram dropped, session in wrong state')
-      return
-    }
-    // streams spec says zero length chunk on byob stream is illegal
-    if (datagram.byteLength === 0 && inner.datagramsReadableMode === 'bytes') {
-      log('zerolength datagram dropped for a byte stream')
-      return
-    }
-    // console.log('datagram received', args.datagram, Date.now())
     if (inner.incomDatagramControllerBytes?.byobRequest) {
       const byob = inner.incomDatagramControllerBytes?.byobRequest
       const view = byob?.view
-      if (!(view instanceof Uint8Array))
-        throw new Error('byob view is not a Uint8Array')
+      if (
+        !(
+          view instanceof Uint8Array ||
+          view instanceof Int8Array ||
+          view instanceof Uint8ClampedArray
+        )
+      ) {
+        inner.incomDatagramControllerBytes.error(
+          new TypeError('BYOB view must have element size of 1')
+        )
+        return
+      }
       if (view.byteLength < datagram.byteLength) {
-        throw new Error('supplied view is not large enough.')
+        inner.incomDatagramControllerBytes.error(
+          new RangeError('Supplied view is not large enough.')
+        )
+        return
       }
       const destview = new Uint8Array(
         view.buffer,
@@ -1073,6 +1396,41 @@ export class HttpWTSession {
     }
   }
 
+  /**
+   * @param {Uint8Array} datagram
+   */
+  #onDatagramReceived(datagram) {
+    const inner = this.#inner
+    log('datagram received', datagram)
+    if (inner.state === 'closed' || inner.state === 'failed') {
+      log('datagram dropped, session in wrong state')
+      return
+    }
+    // streams spec says zero length chunk on byob stream is illegal
+    if (datagram.byteLength === 0 && inner.datagramsReadableType === 'bytes') {
+      log('zerolength datagram dropped for a byte stream')
+      return
+    }
+    this.#pruneExpiredIncomingDatagrams()
+    if (inner.incomingDatagramsPull) {
+      const pull = inner.incomingDatagramsPull
+      inner.incomingDatagramsPull = undefined
+      this.#deliverIncomingDatagram(datagram)
+      pull.resolve()
+      return
+    }
+    inner.incomingDatagramsQueue.push({
+      data: new Uint8Array(datagram),
+      timestamp: performance.now()
+    })
+    while (
+      inner.incomingDatagramsQueue.length > inner.incomingMaxBufferedDatagrams
+    ) {
+      inner.incomingDatagramsQueue.shift()
+      inner.datagramStats.droppedIncoming++
+    }
+  }
+
   get peerAddress() {
     return this.#inner.peerAddress
   }
@@ -1083,6 +1441,73 @@ export class HttpWTSession {
 
   get reliability() {
     return this.#inner.reliability
+  }
+
+  /** @returns {Headers | null} */
+  get responseHeaders() {
+    const inner = this.#inner
+    if (!inner.responseHeader) return null
+    if (!inner.responseHeadersObj) {
+      const headers = new Headers()
+      for (const [key, value] of Object.entries(inner.responseHeader)) {
+        if (key.startsWith(':')) continue
+        try {
+          if (Array.isArray(value)) {
+            for (const item of value) {
+              headers.append(key, String(item))
+            }
+          } else if (value !== undefined) {
+            headers.append(key, String(value))
+          }
+        } catch {
+          // ignore non-Fetch-compatible header names
+        }
+      }
+      inner.responseHeadersObj = headers
+    }
+    return inner.responseHeadersObj
+  }
+
+  /** @returns {number | null} */
+  get anticipatedConcurrentIncomingUnidirectionalStreams() {
+    return this.#inner.anticipatedConcurrentIncomingUnidirectionalStreams
+  }
+
+  /** @param {number | null} value */
+  set anticipatedConcurrentIncomingUnidirectionalStreams(value) {
+    if (value === null || value === undefined) {
+      this.#inner.anticipatedConcurrentIncomingUnidirectionalStreams = null
+      return
+    }
+    const num = Number(value)
+    if (!Number.isFinite(num) || num < 0 || num > 65535) {
+      throw new TypeError(
+        'anticipatedConcurrentIncomingUnidirectionalStreams must be an unsigned short (0..65535) or null'
+      )
+    }
+    this.#inner.anticipatedConcurrentIncomingUnidirectionalStreams =
+      Math.trunc(num)
+  }
+
+  /** @returns {number | null} */
+  get anticipatedConcurrentIncomingBidirectionalStreams() {
+    return this.#inner.anticipatedConcurrentIncomingBidirectionalStreams
+  }
+
+  /** @param {number | null} value */
+  set anticipatedConcurrentIncomingBidirectionalStreams(value) {
+    if (value === null || value === undefined) {
+      this.#inner.anticipatedConcurrentIncomingBidirectionalStreams = null
+      return
+    }
+    const num = Number(value)
+    if (!Number.isFinite(num) || num < 0 || num > 65535) {
+      throw new TypeError(
+        'anticipatedConcurrentIncomingBidirectionalStreams must be an unsigned short (0..65535) or null'
+      )
+    }
+    this.#inner.anticipatedConcurrentIncomingBidirectionalStreams =
+      Math.trunc(num)
   }
 
   get draining() {
