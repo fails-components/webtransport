@@ -85,6 +85,7 @@ export function normalizeStreamErrorCode(code) {
  * @returns {boolean}
  */
 export function isClosedTransportError(err) {
+  if (isStreamLimitError(err)) return false
   if (CLOSED_TRANSPORT_ERROR_CODES.has(err?.code)) return true
   if (
     typeof err?.message === 'string' &&
@@ -103,7 +104,9 @@ export function isClosedTransportError(err) {
 export function isStreamLimitError(err) {
   return (
     STREAM_LIMIT_ERROR_CODES.has(err?.code) ||
-    err?.message === 'Opening stream failed'
+    err?.message === 'Opening stream failed' ||
+    (err?.code === 'ERR_INVALID_STATE' &&
+      err?.message === 'No new stream available within flow control')
   )
 }
 

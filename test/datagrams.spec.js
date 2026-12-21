@@ -19,6 +19,7 @@ describe('datagrams', function () {
   if (process.env.USE_HTTP3_NODE_NATIVE === 'true') nodenativequic = true
   const forceCapsules = process.env.USE_HTTP3_CAPSULE === 'true'
   const browser = process.env.BROWSER
+  const isOurImpl = !browser || process.env.USE_PONYFILL === 'true'
 
   const wtOptions = {
     serverCertificateHashes: [
@@ -178,6 +179,60 @@ describe('datagrams', function () {
         }
       })
       expect(timeout).to.equal(true)
+    })
+  }
+
+  if (isOurImpl) {
+    it('expires buffered incoming datagrams when incomingMaxAge elapses', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/datagrams_server_send`,
+        wtOptions
+      )
+      await client.ready
+
+      client.datagrams.incomingMaxAge = 20
+      await new Promise((resolve) => setTimeout(resolve, 200))
+
+      const stats = await client.getStats()
+      expect(stats.datagrams.expiredIncoming).to.be.greaterThan(0)
+    })
+
+    it('drops excess buffered incoming datagrams when incomingMaxBufferedDatagrams is exceeded', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/datagrams_server_send`,
+        wtOptions
+      )
+      await client.ready
+
+      client.datagrams.incomingMaxBufferedDatagrams = 2
+      await new Promise((resolve) => setTimeout(resolve, 200))
+
+      const stats = await client.getStats()
+      expect(stats.datagrams.droppedIncoming).to.be.greaterThan(0)
+    })
+
+    it('accepts BufferSource views and drops oversized datagrams silently', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const writable = client.datagrams.createWritable()
+      const writer = writable.getWriter()
+
+      await writer.write(new Uint8Array([1, 2, 3, 4]).buffer)
+      await writer.write(new Int16Array([10, 20]))
+      await writer.write(new DataView(new ArrayBuffer(4)))
+      await writer.write(new Uint8Array([5, 6, 7, 8]))
+
+      // Oversized datagram should be silently dropped without erroring the stream
+      const oversized = new Uint8Array(client.datagrams.maxDatagramSize + 1)
+      await writer.write(oversized)
+
+      // Stream remains writable after dropping oversized datagram
+      await writer.write(new Uint8Array([9, 10]))
+      await writer.close()
     })
   }
 })

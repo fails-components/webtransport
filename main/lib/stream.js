@@ -69,6 +69,7 @@ export const kErrorSendStream = Symbol('kErrorSendStream')
  * @property {(this: NativeWebTransportStream, sessionid: bigint | null) => void} [onsessionid]
  * @property {(this: NativeWebTransportStream, headers: object) => void} [onheaders]
  * @property {(option?: { reason?: string, code?: number }) => void} destroy
+ * @property {{ bytesReceived: bigint, bytesSent: bigint, maxOffsetAcknowledged?: bigint }} [stats]
  */
 
 /**
@@ -125,6 +126,8 @@ export class HttpWTStream {
     closed: false,
     writableclosed: false,
     readableclosed: false,
+    bytesRead: 0,
+    bytesWritten: 0,
     /** @type {WebTransportReceiveStream|undefined} */
     readable: undefined,
     /** @type {WebTransportSendStream|undefined} */
@@ -275,6 +278,7 @@ export class HttpWTStream {
           }
           if (value)
             for (const chunk of value) {
+              inner.bytesRead += chunk.byteLength
               controller.enqueue(chunk)
             }
           if (done) controller.close()
@@ -299,8 +303,8 @@ export class HttpWTStream {
       )
       readable.getStats = () => {
         return Promise.resolve({
-          bytesReceived: 0,
-          bytesRead: 0
+          bytesReceived: Number(strobj.stats?.bytesReceived ?? 0n),
+          bytesRead: inner.bytesRead
         })
       }
       // @ts-ignore
@@ -345,6 +349,13 @@ export class HttpWTStream {
                 // @ts-ignore
                 const drainable = writer[drainableProtocol]()
                 if (drainable) await drainable
+              }
+              inner.bytesWritten += wchunk.byteLength
+              if (inner.sendGroup) {
+                inner.parentobj?.addSendGroupBytesWritten(
+                  inner.sendGroup,
+                  wchunk.byteLength
+                )
               }
             } catch (err) {
               throw mapTransportError(err, {
@@ -392,9 +403,9 @@ export class HttpWTStream {
 
       this.writable.getStats = () => {
         return Promise.resolve({
-          bytesWritten: 0,
-          bytesSent: 0,
-          bytesAcknowledged: 0
+          bytesWritten: inner.bytesWritten,
+          bytesSent: Number(strobj.stats?.bytesSent ?? 0n),
+          bytesAcknowledged: Number(strobj.stats?.maxOffsetAcknowledged ?? 0n)
         })
       }
       Object.defineProperties(inner.writable, {

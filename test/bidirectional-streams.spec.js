@@ -5,6 +5,7 @@ import { writeStream } from './fixtures/write-stream.js'
 import { readCertHash } from './fixtures/read-cert-hash.js'
 import WebTransport from './fixtures/webtransport.js'
 import { quicheLoaded } from './fixtures/quiche.js'
+import { WebTransportError } from '../main/lib/error.js'
 import * as ui8 from 'uint8arrays'
 import {
   KNOWN_BYTES,
@@ -24,6 +25,8 @@ describe('bidirectional streams', function () {
   if (process.env.USE_HTTP3_NODE_NATIVE === 'true') nodenativequic = true
   const forceCapsules = process.env.USE_HTTP3_CAPSULE === 'true'
   const browser = process.env.BROWSER
+  const isPonyfill = process.env.USE_PONYFILL === 'true'
+  const isOurImpl = !browser || isPonyfill
   /** @type {import('../lib/dom').WebTransport | undefined} */
   let client
 
@@ -253,4 +256,157 @@ describe('bidirectional streams', function () {
       }
     }
   })
+
+  if (isOurImpl) {
+    it('returns numeric stats without timestamp from readable and writable getStats()', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const stream = await client.createBidirectionalStream()
+      const writer = stream.writable.getWriter()
+      for (const chunk of KNOWN_BYTES) {
+        await writer.write(chunk)
+      }
+      const output = await readStream(stream.readable, KNOWN_BYTES_LENGTH)
+      expect(ui8.concat(output)).to.deep.equal(ui8.concat(KNOWN_BYTES))
+
+      // Native browser WebTransport is excluded by isOurImpl since stream
+      // stats support varies by browser version; within our implementation,
+      // QuicStream and capsules expose transport-level stats while http3quiche does not.
+      const hasStreamStats =
+        forceReliable || forceCapsules || nodenativequic || isPonyfill
+
+      const rStats = await stream.readable.getStats()
+      if (hasStreamStats) {
+        expect(rStats.bytesReceived).to.be.at.least(KNOWN_BYTES_LENGTH)
+      } else {
+        expect(rStats.bytesReceived).to.be.a('number').and.at.least(0)
+      }
+      expect(rStats.bytesRead).to.equal(KNOWN_BYTES_LENGTH)
+      expect(rStats).to.not.have.property('timestamp')
+
+      const wStats = await stream.writable.getStats()
+      expect(wStats.bytesWritten).to.equal(KNOWN_BYTES_LENGTH)
+      if (hasStreamStats) {
+        expect(wStats.bytesSent).to.be.at.least(KNOWN_BYTES_LENGTH)
+      } else {
+        expect(wStats.bytesSent).to.be.a('number').and.at.least(0)
+      }
+      expect(wStats.bytesAcknowledged).to.be.a('number').and.at.least(0)
+      expect(wStats).to.not.have.property('timestamp')
+
+      // Write additional bytes without reading them so writable != readable
+      // and transport-level bytesReceived advances ahead of bytesRead
+      const extra1 = new Uint8Array([1, 2, 3, 4, 5])
+      const extra2 = new Uint8Array([6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+      await writer.write(extra1)
+      if (hasStreamStats) {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+      await writer.write(extra2)
+      await writer.close()
+      if (hasStreamStats) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+
+      const totalWritten =
+        KNOWN_BYTES_LENGTH + extra1.byteLength + extra2.byteLength
+      const rStats2 = await stream.readable.getStats()
+      const wStats2 = await stream.writable.getStats()
+      expect(wStats2.bytesWritten).to.equal(totalWritten)
+      expect(rStats2.bytesRead).to.be.below(wStats2.bytesWritten)
+      if (hasStreamStats) {
+        expect(rStats2.bytesReceived).to.be.at.least(totalWritten)
+        expect(rStats2.bytesReceived).to.be.greaterThan(rStats2.bytesRead)
+      }
+    })
+
+    it('tracks bytesWritten in sendGroup.getStats()', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const sendGroup = client.createSendGroup()
+      const stream = await client.createBidirectionalStream({ sendGroup })
+      await writeStream(stream.writable, KNOWN_BYTES)
+      const output = await readStream(stream.readable, KNOWN_BYTES_LENGTH)
+      expect(ui8.concat(output)).to.deep.equal(ui8.concat(KNOWN_BYTES))
+
+      const sgStats = await sendGroup.getStats()
+      expect(sgStats.bytesWritten).to.equal(KNOWN_BYTES_LENGTH)
+      expect(sgStats.bytesSent).to.be.a('number').and.at.least(0)
+      expect(sgStats.bytesAcknowledged).to.be.a('number').and.at.least(0)
+      expect(sgStats).to.not.have.property('timestamp')
+    })
+
+    it('accepts optional WebTransportError and undefined in abort() and cancel()', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const stream1 = await client.createBidirectionalStream()
+      await stream1.writable.abort()
+      await stream1.readable.cancel()
+
+      const stream2 = await client.createBidirectionalStream()
+      await stream2.writable.abort(undefined)
+      await stream2.readable.cancel(undefined)
+
+      const stream3 = await client.createBidirectionalStream()
+      await stream3.writable.abort(
+        new WebTransportError('abort reason', { streamErrorCode: 123 })
+      )
+      await stream3.readable.cancel(
+        new WebTransportError('cancel reason', {
+          streamErrorCode: 4294967295
+        })
+      )
+
+      const stream4 = await client.createBidirectionalStream()
+      await stream4.writable.abort(
+        new WebTransportError('clamped high', {
+          streamErrorCode: 9999999999
+        })
+      )
+      await stream4.readable.cancel(
+        new WebTransportError('clamped low', { streamErrorCode: -10 })
+      )
+    })
+
+    it('accepts ArrayBuffer, Int16Array, DataView, and Uint8Array in writable.write()', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const stream = await client.createBidirectionalStream()
+      const writer = stream.writable.getWriter()
+
+      const ab = new Uint8Array([1, 2]).buffer
+      const i16Buf = new Uint8Array([0, 0, 3, 4, 0, 0]).buffer
+      const i16 = new Int16Array(i16Buf, 2, 1)
+      const dvBuf = new Uint8Array([0, 5, 6, 0]).buffer
+      const dv = new DataView(dvBuf, 1, 2)
+      const u8 = new Uint8Array([7, 8])
+
+      await writer.write(ab)
+      await writer.write(i16)
+      await writer.write(dv)
+      await writer.write(u8)
+      await writer.close()
+
+      const output = await readStream(stream.readable, 8)
+      expect(ui8.concat(output)).to.deep.equal(
+        new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])
+      )
+    })
+  }
 })

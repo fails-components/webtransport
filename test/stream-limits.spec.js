@@ -30,6 +30,7 @@ describe('streamlimits', function () {
     adjustlimituni = 3
   }
   const browser = process.env.BROWSER
+  const isOurImpl = !browser || process.env.USE_PONYFILL === 'true'
   /*  const handshakemess =
     browser !== 'firefox' ||
     process.env.USE_POLYFILL === 'true' ||
@@ -313,6 +314,54 @@ describe('streamlimits', function () {
       const result = await client.closed
       expect(result).to.have.property('closeCode', 0)
       expect(result).to.have.property('reason', '')
+    })
+  }
+
+  if (isOurImpl) {
+    it('rejects createBidirectionalStream with QuotaExceededError when stream limit is hit', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const attempts = []
+      for (let i = 0; i < 110; i++) {
+        attempts.push(
+          client.createBidirectionalStream({ waitUntilAvailable: false })
+        )
+      }
+
+      const results = await Promise.allSettled(attempts)
+      const rejected = results.filter((r) => r.status === 'rejected')
+      expect(rejected.length).to.be.greaterThan(0)
+      for (const r of rejected) {
+        expect(r.reason).to.be.instanceOf(DOMException)
+        expect(r.reason).to.have.property('name', 'QuotaExceededError')
+      }
+    })
+
+    it('rejects createUnidirectionalStream with QuotaExceededError when stream limit is hit', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const attempts = []
+      for (let i = 0; i < 110; i++) {
+        attempts.push(
+          client.createUnidirectionalStream({ waitUntilAvailable: false })
+        )
+      }
+
+      const results = await Promise.allSettled(attempts)
+      const rejected = results.filter((r) => r.status === 'rejected')
+      expect(rejected.length).to.be.greaterThan(0)
+      for (const r of rejected) {
+        expect(r.reason).to.be.instanceOf(DOMException)
+        expect(r.reason).to.have.property('name', 'QuotaExceededError')
+      }
     })
   }
 })

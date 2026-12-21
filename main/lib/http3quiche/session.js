@@ -27,7 +27,7 @@ import { Http3QuicheStream, kOnSessionId, kSetQuicheStream } from './stream.js'
  * @property {number} smoothedRtt
  * @property {number} rttVariation
  * @property {number} estimatedSendRateBps
- * @property {number} applicationBytesAcknowledge
+ * @property {number} applicationBytesAcknowledged
  */
 
 /**
@@ -525,7 +525,7 @@ export class Http3QuicheSession {
       },
       get bytesSent() {
         mayUpdateStats()
-        return BigInt(lastStats?.applicationBytesAcknowledge ?? 0n)
+        return BigInt(lastStats?.applicationBytesAcknowledged ?? 0n)
       },
       get smoothedRtt() {
         mayUpdateStats()

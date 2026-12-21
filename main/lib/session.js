@@ -253,6 +253,7 @@ function copyBufferSource(source, name) {
  * @property {(streamobj: HttpWTStream) => void} addReceiveStream
  * @property {(streamobj: HttpWTStream) => void} removeReceiveStream
  * @property {(sendGroup: WebTransportSendGroup) => boolean} hasSendGroup
+ * @property {(sendGroup: WebTransportSendGroup, bytes: number) => void} addSendGroupBytesWritten
  * @property {WebTransportSessionState} state
  */
 
@@ -362,6 +363,8 @@ export class HttpWTSession {
     sendGroupNum: 1n, // 0n is reserved for no sendgroup
     /** @type {Map<bigint,WebTransportSendGroup>} */
     sendGroupIndex: new Map(),
+    /** @type {Map<bigint, import('./stream.js').WebTransportSendStreamStats>} */
+    sendGroupStats: new Map(),
     /** @type {string|undefined} */
     selectedProtocol: undefined
   }
@@ -1040,12 +1043,26 @@ export class HttpWTSession {
       return this.#hasSendGroup(sendGroup)
     }
 
+    /**
+     * @param {WebTransportSendGroup} sendGroup
+     * @param {number} bytes
+     */
+    const addSendGroupBytesWritten = (sendGroup, bytes) => {
+      // @ts-ignore kSendGroupId is internal
+      const id = sendGroup?.[kSendGroupId]
+      const stats = typeof id === 'bigint' ? inner.sendGroupStats.get(id) : null
+      if (stats) {
+        stats.bytesWritten += bytes
+      }
+    }
+
     const streamControl = (inner.streamControl = {
       addSendStream,
       removeSendStream,
       addReceiveStream,
       removeReceiveStream,
       hasSendGroup,
+      addSendGroupBytesWritten,
       get state() {
         return inner.state
       }
@@ -1256,14 +1273,19 @@ export class HttpWTSession {
     if (inner.state === 'closed' || inner.state === 'failed')
       throw new DOMException('Session is failed or closed', 'InvalidStateError')
     const sendGroupId = inner.sendGroupNum++
+    const stats = {
+      bytesWritten: 0,
+      bytesSent: 0,
+      bytesAcknowledged: 0
+    }
+    inner.sendGroupStats.set(sendGroupId, stats)
     const sendGroup = {
       [kSendGroupId]: sendGroupId,
       getStats: async () => {
-        // TODO implement
         return {
-          bytesWritten: 0,
-          bytesSent: 0,
-          bytesAcknowledged: 0
+          bytesWritten: stats.bytesWritten,
+          bytesSent: stats.bytesSent,
+          bytesAcknowledged: stats.bytesAcknowledged
         }
       }
     }
@@ -1273,6 +1295,7 @@ export class HttpWTSession {
 
   onReady() {
     const inner = this.#inner
+    if (inner.state !== 'connecting') return
     inner.state = 'connected'
     setTimeout(() => {
       // maybe to sth to prevent two times calling ready

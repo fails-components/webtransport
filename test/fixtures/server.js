@@ -3,7 +3,7 @@ import { Http2Server, Http3Server } from '@fails-components/webtransport'
 import { pTimeout } from './p-timeout.js'
 import { getReaderStream, getReaderValue } from './reader-value.js'
 import { writeStream } from './write-stream.js'
-import { readStream } from './read-stream.js'
+import { readStream, readStringFromStream } from './read-stream.js'
 import * as ui8 from 'uint8arrays'
 import {
   KNOWN_BYTES,
@@ -105,6 +105,32 @@ export async function createServer() {
       console.log('server ready')
       await Promise.all(
         [
+          // export keying material over bidirectional stream
+          async () => {
+            for await (const session of getReaderStream(
+              server.sessionStream('/export_keying_material')
+            )) {
+              try {
+                for await (const bidiStream of getReaderStream(
+                  session.incomingBidirectionalStreams
+                )) {
+                  const reqText = await readStringFromStream(
+                    bidiStream.readable
+                  )
+                  const req = JSON.parse(reqText)
+                  const key = await session.exportKeyingMaterial(
+                    new Uint8Array(req.label),
+                    new Uint8Array(req.context),
+                    req.outputLength
+                  )
+                  await writeStream(bidiStream.writable, [key])
+                }
+              } catch {
+                // session closed or exportKeyingMaterial failed
+              }
+            }
+          },
+
           // echo server, initiated by remote
           async () => {
             for await (const session of getReaderStream(
