@@ -1,6 +1,9 @@
 import { ReadableStream } from 'node:stream/web'
-import { createHttpWTSession, WebTransportError } from './common/index.js'
-import { logger } from './common/index.internal.js'
+import {
+  createHttpWTSession,
+  WebTransportError
+} from '@fails-components/webtransport-common'
+import { logger } from '@fails-components/webtransport-common/internal'
 import { Http2WebTransportServer } from './nodeserver/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
 import {
@@ -24,11 +27,11 @@ const loadNodeNativeServer = async () => {
 }
 
 /**
- * @typedef {import('./common/index.js').WebTransportSession} WebTransportSession
- * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
- * @typedef {import('./common/index.internal.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('./common/index.internal.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./common/index.internal.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
  * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
  */
 

@@ -4,19 +4,19 @@
 
 /**
  * // Spec
- * @typedef {import('./common/index.js').WebTransportDatagramStats} WebTransportDatagramStats
- * @typedef {import('./common/index.js').WebTransportConnectionStats} WebTransportConnectionStats
- * @typedef {import('./common/index.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./common/index.js').WebTransportDatagramDuplexStream} WebTransportDatagramDuplexStream
- * @typedef {import('./common/index.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./common/index.js').WebTransportSendStreamStats} WebTransportSendStreamStats
- * @typedef {import('./common/index.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./common/index.js').WebTransportReceiveStreamStats} WebTransportReceiveStreamStats
- * @typedef {import('./common/index.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportDatagramStats} WebTransportDatagramStats
+ * @typedef {import('@fails-components/webtransport-common').WebTransportConnectionStats} WebTransportConnectionStats
+ * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('@fails-components/webtransport-common').WebTransportDatagramDuplexStream} WebTransportDatagramDuplexStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendStreamStats} WebTransportSendStreamStats
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportReceiveStreamStats} WebTransportReceiveStreamStats
+ * @typedef {import('@fails-components/webtransport-common').WebTransportReceiveStream} WebTransportReceiveStream
  * @typedef {import('./webtransportbase.js').WebTransportHash} WebTransportHash
  * @typedef {import('./webtransportbase.js').WebTransportOptions} WebTransportOptions
- * @typedef {import('./common/index.js').WebTransportReliabilityMode} WebTransportReliabilityMode
- * @typedef {import('./common/index.js').WebTransportSession} WebTransportSession
+ * @typedef {import('@fails-components/webtransport-common').WebTransportReliabilityMode} WebTransportReliabilityMode
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
  *
  * Public API
  * @typedef {import('./server.js').HttpServerInit} HttpServerInit
@@ -27,5 +27,5 @@ export {
   WebTransportPonyfill,
   WebTransportPolyfill
 } from './webtransport.browser.js'
-export { WebTransportError } from './common/index.js'
+export { WebTransportError } from '@fails-components/webtransport-common'
 export { drainableProtocol } from '@fails-components/webtransport-node-backports'

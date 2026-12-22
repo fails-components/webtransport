@@ -53,6 +53,7 @@
   "homepage": "https://github.com/fails-components/webtransport/main/#readme",
   "workspaces": [
     "capsule",
+    "common",
     "transports/*",
     "main",
     "nodebackports",

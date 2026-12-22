@@ -80,7 +80,7 @@ export class Http2WebTransportServer {
     /** @type {Record<string, boolean>} */
     this.paths = {}
     this.hasrequesthandler = false
-    /** @type {import('../../common/index.internal.js').HttpServer} */
+    /** @type {import('@fails-components/webtransport-common/internal').HttpServerLike} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
@@ -233,7 +233,7 @@ export class Http2WebTransportServer {
                   sendBudget: this.streamFlowControlWindowSizeLimit,
                   object: this // My server
                 }
-                this.jsobj.onHttpWTSessionVisitor(retObj)
+                this.jsobj.onHttpWTSessionVisitor?.(retObj)
               }
             ),
             (/** @type {any} */ error) => {
@@ -384,7 +384,7 @@ export class Http2WebTransportServer {
           resp['sec-websocket-protocol'] = websocketProt
         }
         stream.respond(resp)
-        this.jsobj.onHttpWTSessionVisitor(retObj)
+        this.jsobj.onHttpWTSessionVisitor?.(retObj)
       } else {
         stream.respond({
           ':status': '404'
@@ -592,7 +592,7 @@ export class Http2WebTransportServer {
                 sendBudget: this.streamFlowControlWindowSizeLimit,
                 userData
               }
-              this.jsobj.onHttpWTSessionVisitor(retObj)
+              this.jsobj.onHttpWTSessionVisitor?.(retObj)
             }
           ),
           (/** @type {any} */ error) => {
@@ -640,7 +640,7 @@ export class Http2WebTransportServer {
           peerAddress,
           userData
         }
-        this.jsobj.onHttpWTSessionVisitor(retObj)
+        this.jsobj.onHttpWTSessionVisitor?.(retObj)
       }
 
       // @ts-ignore

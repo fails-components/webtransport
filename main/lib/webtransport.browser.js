@@ -1,23 +1,26 @@
 import { WebTransportBase } from './webtransportbase.js'
-import { createHttpWTSession, WebTransportError } from './common/index.js'
+import {
+  createHttpWTSession,
+  WebTransportError
+} from '@fails-components/webtransport-common'
 import {
   HttpClient,
   kSetSessionSetter,
   konInitialError,
   logger
-} from './common/index.internal.js'
+} from '@fails-components/webtransport-common/internal'
 import { Http2WebTransportBrowser } from './browser/browser.js'
 
 const log = logger(`webtransport:browser()`)
 
 /**
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransport
- * @typedef {import('./common/index.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./common/index.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./common/index.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./common/index.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./common/index.js').WebTransportSendGroup} WebTransportSendGroup
- * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendGroup} WebTransportSendGroup
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
  */
 
 let serverCertificateHashesNotSupported = false
@@ -227,7 +230,7 @@ export class WebTransportPolyfill {
     } else {
       initiateFallback()
     }
-    /** @type {import('./common/index.js').WebTransportDatagramDuplexStream} */
+    /** @type {import('@fails-components/webtransport-common').WebTransportDatagramDuplexStream} */
     // @ts-ignore
     this.datagrams = {
       // @ts-ignore

@@ -47,7 +47,8 @@ export default [
         'always',
         {
           js: 'always',
-          jsx: 'always'
+          jsx: 'always',
+          ignorePackages: true
         }
       ]
     }

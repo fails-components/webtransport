@@ -1,0 +1,54 @@
+{
+  "name": "@fails-components/webtransport-common",
+  "version": "1.6.8",
+  "description": "Common internal object to support W3C webtransport for @fails-components/webtransport",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./index.js"
+    },
+    "./internal": {
+      "types": "./dist/index.internal.d.ts",
+      "default": "./index.internal.js"
+    },
+    "./dist/lib/*.js": {
+      "types": "./dist/lib/*.d.ts"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "commonjs",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "lint": "eslint index.js index.internal.js lib"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fails-components/webtransport.git"
+  },
+  "keywords": [
+    "webtransport"
+  ],
+  "author": "Marten Richter",
+  "license": "(BSD-3-Clause AND MIT)",
+  "bugs": {
+    "url": "https://github.com/fails-components/webtransport/issues"
+  },
+  "homepage": "https://github.com/fails-components/webtransport/tree/master/capsule#readme",
+  "dependencies": {
+    "@fails-components/webtransport-capsules": "=1.6.8",
+    "@fails-components/webtransport-node-backports": "=1.6.8",
+    "@types/debug": "^4.1.7",
+    "debug": "^4.3.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^24.1.0",
+    "eslint": "^10.13.0",
+    "eslint-plugin-jsdoc": "^65.4.2",
+    "eslint-plugin-regexp": "^3.3.1",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,10 +1,10 @@
-import { createHttpWTSession } from './common/index.js'
+import { createHttpWTSession } from '@fails-components/webtransport-common'
 import {
   HttpClient,
   kSetSessionSetter,
   konInitialError,
   logger
-} from './common/index.internal.js'
+} from '@fails-components/webtransport-common/internal'
 import { WebTransportBase } from './webtransportbase.js'
 import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
@@ -27,7 +27,7 @@ if (nodeNativeAvailable) {
 }
 
 /**
- * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}

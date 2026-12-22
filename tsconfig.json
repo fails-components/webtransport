@@ -2,6 +2,7 @@
     "files": [],
     "references": [
       { "path": "capsule" },
+      { "path": "common" },
       { "path": "main" },
       { "path": "transports/http3-quiche" }
     ],

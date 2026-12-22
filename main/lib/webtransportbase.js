@@ -1,15 +1,15 @@
 import { validateDictionary } from '@fails-components/webtransport-node-backports'
 
 /**
- * @typedef {import('./common/index.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./common/index.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./common/index.js').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./common/index.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./common/index.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./common/index.js').WebTransportCongestionControl} WebTransportCongestionControl
- * @typedef {import('./common/index.js').WebTransportSession} WebTransportSession
- * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
- * @typedef {import('./common/index.internal.js').HttpClient} HttpClient
+ * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('@fails-components/webtransport-common').WebTransportCongestionControl} WebTransportCongestionControl
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpClient} HttpClient
  */
 
 /**

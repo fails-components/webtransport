@@ -45,6 +45,7 @@
   "dependencies": {
     "@fails-components/webtransport-node-backports": "=1.6.8",
     "@fails-components/webtransport-capsules": "=1.6.8",
+    "@fails-components/webtransport-common": "=1.6.8",
     "@types/debug": "^4.1.7",
     "bindings": "^1.5.0",
     "debug": "^4.3.4"

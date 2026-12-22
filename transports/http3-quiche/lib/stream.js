@@ -2,9 +2,9 @@
 import { drainableProtocol } from '@fails-components/webtransport-node-backports'
 
 /**
- * @typedef {import('../../../main/lib/common/index.internal.js').OnStreamErrorCallback} OnStreamErrorCallback
- * @typedef {import('../../../main/lib/common/index.internal.js').NativeWebTransportStream} NativeWebTransportStream
- * @typedef {import('../../../main/lib/common/index.internal.js').MinimalStreamWriter} MinimalStreamWriter
+ * @typedef {import('@fails-components/webtransport-common/internal').OnStreamErrorCallback} OnStreamErrorCallback
+ * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportStream} NativeWebTransportStream
+ * @typedef {import('@fails-components/webtransport-common/internal').MinimalStreamWriter} MinimalStreamWriter
  */
 
 /**

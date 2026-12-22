@@ -22,7 +22,7 @@ export class Http3WebTransportServerSocket extends Http3WebTransportSocket {
     if (typeof port === 'undefined') port = 443
     this.port = Number(port)
     this.host = args?.host || 'localhost'
-    /** @type {import('../../../main/lib/common/index.internal.js').HttpServer} */
+    /** @type {import('@fails-components/webtransport-common/internal').HttpServerLike} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
