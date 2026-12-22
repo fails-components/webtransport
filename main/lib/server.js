@@ -3,32 +3,23 @@ import { createHttpWTSession, WebTransportError } from './common/index.js'
 import { logger } from './common/index.internal.js'
 import { Http2WebTransportServer } from './nodeserver/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
+import {
+  loadNodeNativeServer as loadNodeNativeServerModule,
+  nodeNativeAvailable
+} from './nodenativeloader.js'
 import { isIPv4 } from 'net'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
 
-const nodeNativeAvailable =
-  Boolean(process?.versions?.openssl) &&
-  !process?.env?.NODE_SKIP_CRYPTO &&
-  // @ts-ignore
-  !!process?.features?.quic &&
-  parseInt(process?.versions?.node?.split?.('.')?.[0], 10) >= 27
-
 /** @type {typeof import('./nodeserver/http3native/index.js').Http3WebTransportServerNative} */
 let Http3WebTransportServerNative
 let nodeNativeLoaded = false
-const loadNodeNative = async () => {
-  if (nodeNativeAvailable && !nodeNativeLoaded) {
-    try {
-      const module = await import('./nodeserver/http3native/index.js')
-      // Use the module here
-      Http3WebTransportServerNative = module.Http3WebTransportServerNative
-      nodeNativeLoaded = true
-    } catch (err) {
-      console.warn('Feature is flagged but failed to load:', err)
-    }
-  } else {
-    console.log('Node native support for quic and http3 is not available')
+const loadNodeNativeServer = async () => {
+  if (nodeNativeLoaded) return
+  const module = await loadNodeNativeServerModule()
+  if (module) {
+    Http3WebTransportServerNative = module.Http3WebTransportServerNative
+    nodeNativeLoaded = true
   }
 }
 
@@ -460,7 +451,7 @@ export class HttpServer {
       this.args?.reliability !== 'reliableOnly'
     ) {
       if (!nodeNativeLoaded) {
-        await loadNodeNative()
+        await loadNodeNativeServer()
       }
       if (!nodeNativeLoaded) {
         throw new WebTransportError('Unable to load node native quic support')

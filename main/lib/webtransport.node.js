@@ -8,35 +8,22 @@ import {
 import { WebTransportBase } from './webtransportbase.js'
 import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
+import {
+  loadNodeNativeClient,
+  nodeNativeAvailable
+} from './nodenativeloader.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
-
-const nodeNativeAvailable =
-  Boolean(process?.versions?.openssl) &&
-  !process?.env?.NODE_SKIP_CRYPTO &&
-  // @ts-ignore
-  !!process?.features?.quic &&
-  parseInt(process?.versions?.node?.split?.('.')?.[0], 10) >= 27
 
 /** @type {typeof import('./nodeclient/http3native/index.js').Http3WebTransportClientNative} */
 let Http3WebTransportClientNative
 let nodeNativeLoaded = false
-const loadNodeNative = async () => {
-  if (nodeNativeAvailable && !nodeNativeLoaded) {
-    try {
-      const module = await import('./nodeclient/http3native/index.js')
-      // Use the module here
-      Http3WebTransportClientNative = module.Http3WebTransportClientNative
-      nodeNativeLoaded = true
-    } catch (err) {
-      console.warn('Feature is flagged but failed to load:', err)
-    }
-  } else {
-    console.log('Node native support for quic and http3 is not available')
-  }
-}
 if (nodeNativeAvailable) {
-  await loadNodeNative()
+  const module = await loadNodeNativeClient()
+  if (module) {
+    Http3WebTransportClientNative = module.Http3WebTransportClientNative
+    nodeNativeLoaded = true
+  }
 }
 
 /**
