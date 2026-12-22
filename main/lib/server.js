@@ -1,10 +1,10 @@
 import { ReadableStream } from 'node:stream/web'
-import { HttpWTSession } from './common/session.js'
-import { WebTransportError } from './common/error.js'
+import { HttpWTSession } from './common/index.js'
+import { WebTransportError } from './common/index.js'
 import { Http2WebTransportServer } from './nodeserver/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
 import { isIPv4 } from 'net'
-import { logger } from './common/utils.js'
+import { logger } from './common/index.js'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
 
@@ -34,10 +34,10 @@ const loadNodeNative = async () => {
 }
 
 /**
- * @typedef {import('./common/session.js').WebTransportSession} WebTransportSession
- * @typedef {import('./common/session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
- * @typedef {import('./common/session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
- * @typedef {import('./common/session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
+ * @typedef {import('./common/index.js').WebTransportSession} WebTransportSession
+ * @typedef {import('./common/index.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
+ * @typedef {import('./common/index.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
+ * @typedef {import('./common/index.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
  * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
  */
 

@@ -4,7 +4,7 @@ import { readStream } from './fixtures/read-stream.js'
 import { writeStream } from './fixtures/write-stream.js'
 import { readCertHash } from './fixtures/read-cert-hash.js'
 import WebTransport from './fixtures/webtransport.js'
-import { WebTransportError } from '../main/lib/common/error.js'
+import { WebTransportError } from '../main/lib/common/index.js'
 import * as ui8 from 'uint8arrays'
 import {
   KNOWN_BYTES,

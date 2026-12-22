@@ -80,7 +80,7 @@ export class Http2WebTransportServer {
     /** @type {Record<string, boolean>} */
     this.paths = {}
     this.hasrequesthandler = false
-    /** @type {import('../../common/session.js').HttpServer} */
+    /** @type {import('../../common/index.js').HttpServer} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 

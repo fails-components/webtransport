@@ -1,9 +1,9 @@
-import { HttpWTSession, konInitialError } from './common/session.js'
+import { HttpWTSession, konInitialError } from './common/index.js'
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpClient, kSetSessionSetter } from './common/client.js'
+import { HttpClient, kSetSessionSetter } from './common/index.js'
 import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
-import { logger } from './common/utils.js'
+import { logger } from './common/index.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
 

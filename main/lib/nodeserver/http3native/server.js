@@ -2,7 +2,7 @@
 import { listen, QuicEndpoint } from 'node:quic'
 import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
 import { primordials } from '@fails-components/webtransport-node-backports'
-import { logger } from '../../common/utils.js'
+import { logger } from '../../common/index.js'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { createPrivateKey } from 'node:crypto'
@@ -66,7 +66,7 @@ export class Http3WebTransportServerNative {
     /** @type {Record<string, boolean>} */
     this.paths = {}
     this.hasrequesthandler = false
-    /** @type {import('../../common/session.js').HttpServer} */
+    /** @type {import('../../common/index.js').HttpServer} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 

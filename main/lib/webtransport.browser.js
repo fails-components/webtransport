@@ -1,19 +1,19 @@
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpWTSession, konInitialError } from './common/session.js'
-import { HttpClient, kSetSessionSetter } from './common/client.js'
+import { HttpWTSession, konInitialError } from './common/index.js'
+import { HttpClient, kSetSessionSetter } from './common/index.js'
 import { Http2WebTransportBrowser } from './browser/browser.js'
-import { logger } from './common/utils.js'
-import { WebTransportError } from './common/error.js'
+import { logger } from './common/index.js'
+import { WebTransportError } from './common/index.js'
 
 const log = logger(`webtransport:browser()`)
 
 /**
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransport
- * @typedef {import('./common/session.js').WebTransportCloseInfo} WebTransportCloseInfo
- * @typedef {import('./common/session.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('./common/stream.js').WebTransportSendStream} WebTransportSendStream
- * @typedef {import('./common/session.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('./common/stream.js').WebTransportSendGroup} WebTransportSendGroup
+ * @typedef {import('./common/index.js').WebTransportCloseInfo} WebTransportCloseInfo
+ * @typedef {import('./common/index.js').WebTransportBidirectionalStream} WebTransportBidirectionalStream
+ * @typedef {import('./common/index.js').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('./common/index.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
+ * @typedef {import('./common/index.js').WebTransportSendGroup} WebTransportSendGroup
  */
 
 let serverCertificateHashesNotSupported = false
@@ -223,7 +223,7 @@ export class WebTransportPolyfill {
     } else {
       initiateFallback()
     }
-    /** @type {import('./common/session.js').WebTransportDatagramDuplexStream} */
+    /** @type {import('./common/index.js').WebTransportDatagramDuplexStream} */
     // @ts-ignore
     this.datagrams = {
       // @ts-ignore
