@@ -175,6 +175,9 @@ async function runTests(certificate, serverAddress) {
         CERT_HASH: certificate,
         SERVER_URL: serverAddress,
         USE_HTTP2: http2 ? 'true' : 'false',
+        USE_HTTP3_NODE_NATIVE: nodenativeClient ? 'true' : 'false',
+        SERVER_HTTP3_NODE_NATIVE: nodenativeServer ? 'true' : 'false',
+        USE_HTTP3_CAPSULE: forceCapsules ? 'true' : 'false',
         USE_POLYFILL: polyfill ? 'true' : 'false',
         USE_PONYFILL: ponyfill ? 'true' : 'false',
         //        NO_CERT_HASHES:
