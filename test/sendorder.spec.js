@@ -1,4 +1,4 @@
-import WebTransport from './fixtures/webtransport.js'
+import { WebTransport } from './fixtures/webtransport.js'
 // import { expect } from 'chai'
 import { readStream } from './fixtures/read-stream.js'
 import { writeStream } from './fixtures/write-stream.js'

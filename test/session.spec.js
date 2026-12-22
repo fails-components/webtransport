@@ -1,5 +1,5 @@
 import { readCertHash } from './fixtures/read-cert-hash.js'
-import WebTransport from './fixtures/webtransport.js'
+import { WebTransport } from './fixtures/webtransport.js'
 import { expect, expectRejectsDOMException } from './fixtures/chai.js'
 import { getReaderValue } from './fixtures/reader-value.js'
 import { readStream, readStringFromStream } from './fixtures/read-stream.js'

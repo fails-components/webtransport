@@ -1,6 +1,7 @@
 import {
   WebTransportPolyfill,
-  WebTransportPonyfill
+  WebTransportPonyfill,
+  WebTransportError
 } from '@fails-components/webtransport'
 
 /** @type {import('../../lib/dom').WebTransport} */
@@ -16,4 +17,4 @@ if (process.env.USE_PONYFILL === 'true') {
   webtransport = WebTransportPonyfill
 }
 
-export default webtransport
+export { webtransport as WebTransport, WebTransportError }

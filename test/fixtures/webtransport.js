@@ -1,3 +1,3 @@
-import { WebTransport } from '@fails-components/webtransport'
+import { WebTransport, WebTransportError } from '@fails-components/webtransport'
 
-export default WebTransport
+export { WebTransport, WebTransportError }

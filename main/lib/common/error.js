@@ -13,7 +13,8 @@ const {
   SafeSet,
   StringPrototypeStartsWith,
   SymbolToStringTag,
-  TypeError
+  TypeError,
+  globalThis: primordialGlobalThis
 } = primordials
 
 /**
@@ -26,7 +27,7 @@ const {
  * @property {number | null} [streamErrorCode]
  */
 
-export class WebTransportError extends DOMException {
+class WebTransportErrorPolyfill extends DOMException {
   /** @type {WebTransportErrorSource} */
   #source
   /** @type {number | null} */
@@ -74,6 +75,10 @@ export class WebTransportError extends DOMException {
     return this.#streamErrorCode
   }
 }
+
+/** @type {typeof WebTransportErrorPolyfill} */
+export const WebTransportError =
+  primordialGlobalThis.WebTransportError ?? WebTransportErrorPolyfill
 
 const CLOSED_TRANSPORT_ERROR_CODES = new SafeSet([
   'ERR_INVALID_STATE',

@@ -25,4 +25,5 @@
 // also edit index.types.js
 export { HttpServer, Http3Server, Http2Server } from './server.js'
 export { WebTransport } from './webtransport.node.js'
+export { WebTransportError } from './common/index.js'
 export { drainableProtocol } from '@fails-components/webtransport-node-backports'
