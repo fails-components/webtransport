@@ -4,7 +4,7 @@
       { "path": "capsule" },
       { "path": "common" },
       { "path": "main" },
-      { "path": "transports/http3-quiche" }
+      { "path": "http3quiche" }
     ],
     "exclude": [
       "main/test/testinone.js",

@@ -54,7 +54,7 @@
   "workspaces": [
     "capsule",
     "common",
-    "transports/*",
+    "http3quiche",
     "main",
     "nodebackports",
     "test"
