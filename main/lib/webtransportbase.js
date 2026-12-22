@@ -8,8 +8,8 @@ import { validateDictionary } from '@fails-components/webtransport-node-backport
  * @typedef {import('./common/index.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  * @typedef {import('./common/index.js').WebTransportCongestionControl} WebTransportCongestionControl
  * @typedef {import('./common/index.js').WebTransportSession} WebTransportSession
- * @typedef {import('./common/index.js').HttpWTSession} HttpWTSession
- * @typedef {import('./common/index.js').HttpClient} HttpClient
+ * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
+ * @typedef {import('./common/index.internal.js').HttpClient} HttpClient
  */
 
 /**

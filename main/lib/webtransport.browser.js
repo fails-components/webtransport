@@ -1,9 +1,12 @@
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpWTSession, konInitialError } from './common/index.js'
-import { HttpClient, kSetSessionSetter } from './common/index.js'
+import { createHttpWTSession, WebTransportError } from './common/index.js'
+import {
+  HttpClient,
+  kSetSessionSetter,
+  konInitialError,
+  logger
+} from './common/index.internal.js'
 import { Http2WebTransportBrowser } from './browser/browser.js'
-import { logger } from './common/index.js'
-import { WebTransportError } from './common/index.js'
 
 const log = logger(`webtransport:browser()`)
 
@@ -14,6 +17,7 @@ const log = logger(`webtransport:browser()`)
  * @typedef {import('./common/index.js').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('./common/index.js').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  * @typedef {import('./common/index.js').WebTransportSendGroup} WebTransportSendGroup
+ * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
  */
 
 let serverCertificateHashesNotSupported = false
@@ -85,7 +89,7 @@ export class WebTransportPonyfill extends WebTransportBase {
       },
       ...args
     })
-    const sessionint = new HttpWTSession({
+    const sessionint = createHttpWTSession({
       /* object: args.session, */
       datagramsReadableType: args.datagramsReadableType,
       anticipatedConcurrentIncomingUnidirectionalStreams:

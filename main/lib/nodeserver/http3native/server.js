@@ -2,7 +2,7 @@
 import { listen, QuicEndpoint } from 'node:quic'
 import { createCapsuleWebtransportSession } from '@fails-components/webtransport-capsules'
 import { primordials } from '@fails-components/webtransport-node-backports'
-import { logger } from '../../common/index.js'
+import { logger } from '../../common/index.internal.js'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { createPrivateKey } from 'node:crypto'

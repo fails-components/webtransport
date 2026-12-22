@@ -1,9 +1,13 @@
-import { HttpWTSession, konInitialError } from './common/index.js'
+import { createHttpWTSession } from './common/index.js'
+import {
+  HttpClient,
+  kSetSessionSetter,
+  konInitialError,
+  logger
+} from './common/index.internal.js'
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpClient, kSetSessionSetter } from './common/index.js'
 import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
-import { logger } from './common/index.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
 
@@ -36,6 +40,7 @@ if (nodeNativeAvailable) {
 }
 
 /**
+ * @typedef {import('./common/index.internal.js').HttpWTSession} HttpWTSession
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
@@ -115,7 +120,7 @@ export class WebTransport extends WebTransportBase {
       createUnreliableClient,
       ...args
     })
-    const sessionint = new HttpWTSession({
+    const sessionint = createHttpWTSession({
       /* object: args.session, */
       datagramsReadableType: args.datagramsReadableType,
       anticipatedConcurrentIncomingUnidirectionalStreams:

@@ -18,7 +18,7 @@ export class Http3WebTransportClientSocket extends Http3WebTransportSocket {
     this.host = args?.host || 'localhost'
     this.localPort = args?.localPort
     this.forceIpv6 = args?.forceIpv6 || false
-    /** @type {import('../../../main/lib/common/index.js').HttpClient} */
+    /** @type {import('../../../main/lib/common/index.internal.js').HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 
