@@ -2,50 +2,10 @@ import { HttpWTSession, konInitialError } from './common/session.js'
 import { WebTransportBase } from './webtransportbase.js'
 import { HttpClient } from './common/client.js'
 import { Http2WebTransportClient } from './node/http2node/index.js'
+import { loadQuiche } from './quicheloader.js'
 import { logger } from './common/utils.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
-
-/**
- * @type {(arg0: import("./webtransportbase.js").HttpWebTransportInit) => void}
- */
-let checkQuicheInit
-/**
- * @type {new (arg0: import("./webtransportbase.js").HttpWebTransportInit) => any}
- */
-let Http3WebTransportClientSocket
-/**
- * @type {new (arg0: import("./webtransportbase.js").HttpWebTransportInit) => any}
- */
-let Http3WebTransportClient
-/**
- * @type {boolean}
- */
-let quicheLoadedReady
-// @ts-ignore
-export const quicheLoaded = new Promise((resolve, reject) => {
-  // @ts-ignore
-  import('@fails-components/webtransport-transport-http3-quiche')
-    .then((/** @type {any} */ http3lib) => {
-      ;({
-        checkQuicheInit,
-        // @ts-ignore
-        Http3WebTransportClientSocket,
-        // @ts-ignore
-        Http3WebTransportClient
-      } = http3lib)
-      resolve(undefined)
-    })
-    .finally(() => {
-      quicheLoadedReady = true
-    })
-    .catch((error) => {
-      log('Problem loading http3-quiche transport', error)
-      reject(error)
-    })
-}).catch((error) => {
-  console.log('http3 loader:', error)
-})
 
 const nodeNativeAvailable =
   Boolean(process?.versions?.openssl) &&
@@ -117,39 +77,34 @@ export class WebTransport extends WebTransportBase {
    * @return {{sessionint: HttpWTSession, client: HttpClient}}
    */
   createClient(args) {
-    let createUnreliableClient
-    if (
-      !quicheLoadedReady &&
-      // @ts-ignore
-      !args?.forceReliable &&
-      !args?.nodenativequic
-    )
-      throw new Error('Lib quiche loading attempt did not end')
     const nodenativequic = !!args?.nodenativequic
     if (nodenativequic && !nodeNativeLoaded) {
       throw new Error('Lib node native attempt did not end')
     }
-    if (checkQuicheInit) {
-      createUnreliableClient = function (/** @type {any} */ _client) {
-        if (nodenativequic) {
-          return new Http3WebTransportClientNative(args)
-        }
-        if (
-          // @ts-ignore
-          !args?.forceReliable
-        ) {
-          checkQuicheInit(args)
-        }
-        const socket = new Http3WebTransportClientSocket(args)
-        const uclient = new Http3WebTransportClient(args)
-        uclient.closeClientInt = uclient.closeClient
-        uclient.closeClient = socket.closeClient.bind(socket)
-        socket.cobj = uclient
-        socket.jsobj = _client
-        uclient.socket = socket
-        socket.init()
-        return uclient
+    const createUnreliableClient = async function (/** @type {any} */ _client) {
+      if (nodenativequic) {
+        return new Http3WebTransportClientNative(args)
       }
+      const {
+        checkQuicheInit,
+        Http3WebTransportClientSocket,
+        Http3WebTransportClient
+      } = await loadQuiche()
+      if (
+        // @ts-ignore
+        !args?.forceReliable
+      ) {
+        checkQuicheInit(args)
+      }
+      const socket = new Http3WebTransportClientSocket(args)
+      const uclient = new Http3WebTransportClient(args)
+      uclient.closeClientInt = uclient.closeClient
+      uclient.closeClient = socket.closeClient.bind(socket)
+      socket.cobj = uclient
+      socket.jsobj = _client
+      uclient.socket = socket
+      socket.init()
+      return uclient
     }
     const client = new HttpClient({
       // eslint-disable-next-line no-unused-vars

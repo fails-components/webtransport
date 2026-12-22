@@ -5,7 +5,6 @@ import { writeStream } from './fixtures/write-stream.js'
 import { readCertHash } from './fixtures/read-cert-hash.js'
 import { KNOWN_BYTES_LONG } from './fixtures/known-bytes.js'
 import * as ui8 from 'uint8arrays'
-import { quicheLoaded } from './fixtures/quiche.js'
 import { expect } from 'chai'
 
 describe('sendgroup streams', function () {
@@ -48,17 +47,6 @@ describe('sendgroup streams', function () {
     )
     return
   }
-
-  // @ts-ignore
-  beforeEach(async () => {
-    if (
-      process.env.USE_HTTP2 !== 'true' &&
-      process.env.USE_PONYFILL !== 'true' &&
-      process.env.USE_POLYFILL !== 'true'
-    ) {
-      await quicheLoaded
-    }
-  })
 
   // @ts-ignore
   afterEach(async () => {

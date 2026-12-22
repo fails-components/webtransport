@@ -1,7 +1,6 @@
 import { readCertHash } from './fixtures/read-cert-hash.js'
 import WebTransport from './fixtures/webtransport.js'
 import { expect, expectRejectsDOMException } from './fixtures/chai.js'
-import { quicheLoaded } from './fixtures/quiche.js'
 import { getReaderValue } from './fixtures/reader-value.js'
 import { readStream, readStringFromStream } from './fixtures/read-stream.js'
 import { writeStream } from './fixtures/write-stream.js'
@@ -51,17 +50,6 @@ describe('session', function () {
   if (process.env.NO_CERT_HASHES === 'true')
     // @ts-ignore
     delete wtOptions.serverCertificateHashes
-
-  // @ts-ignore
-  beforeEach(async () => {
-    if (
-      process.env.USE_HTTP2 !== 'true' &&
-      process.env.USE_PONYFILL !== 'true' &&
-      process.env.USE_POLYFILL !== 'true'
-    ) {
-      await quicheLoaded
-    }
-  })
 
   // @ts-ignore
   afterEach(async () => {
@@ -308,6 +296,19 @@ describe('session', function () {
   }
 
   if (isOurImpl) {
+    it('reports expected reliability mode after ready', async () => {
+      client = new WebTransport(
+        `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,
+        wtOptions
+      )
+      await client.ready
+
+      const expectReliable = forceReliable || forceCapsules || isPonyfill
+      expect(client.reliability).to.equal(
+        expectReliable ? 'reliable-only' : 'supports-unreliable'
+      )
+    })
+
     it('exposes responseHeaders as Headers without pseudo-headers after ready', async () => {
       client = new WebTransport(
         `${process.env.SERVER_URL}/bidirectional_client_initiated_echo`,

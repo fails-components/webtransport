@@ -121,7 +121,7 @@ export class HttpClient {
    * @param {string} args.path
    */
   async handleConnection({ createTransport, path }) {
-    if (createTransport) this.createTransportInt({ path })
+    if (createTransport) await this.createTransportInt({ path })
 
     this.quicconnected = new Promise(
       (
@@ -311,7 +311,7 @@ export class HttpClient {
   /**
    * @param{{path: string}} [args]
    **/
-  createTransportInt(args) {
+  async createTransportInt(args) {
     const path = args?.path
     if (this.transportInt != null) {
       return
@@ -324,16 +324,14 @@ export class HttpClient {
         // @ts-ignore
         this.transportInt = this.args.createReliableClient(this)
       } else {
-        // @ts-ignore
-        this.transportInt = this.args.createUnreliableClient(this)
         if (!this.args?.requireUnreliable) {
-          const args = this.args
+          const savedArgs = this.args
           this.transportIntSwitchToReliable = () => {
             if (this.transportInt != null) {
               this.transportInt.closeClient()
             }
             // @ts-ignore
-            this.transportInt = args.createReliableClient(this)
+            this.transportInt = savedArgs.createReliableClient(this)
             this.transportInt.jsobj = this
             if (this.transportInt.createTransport) {
               this.transportInt.createTransport({ path })
@@ -341,6 +339,8 @@ export class HttpClient {
             this.transportIntSwitchToReliable = undefined
           }
         }
+        // @ts-ignore
+        this.transportInt = await this.args.createUnreliableClient(this)
       }
     } catch (/** @type {any} */ err) {
       const error = new WebTransportError('Opening handshake failed.')

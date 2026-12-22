@@ -30,7 +30,7 @@ The package for the HTTP/3 should be considered as a duct tape-style solution un
 * **Experimental Node.js native QUIC (`node:quic`) support:** Both client and server can now use Node.js's experimental built-in QUIC implementation (`nodenativequic: true`, and `forceCapsules: true` for HTTP/3 capsules over `node:quic`), without requiring the native `http3-quiche` binary. This requires a Node.js build started with `--experimental-quic --experimental-stream-iter`.
   Note, the `node:quic` module and its interfaces change quickly and will likely break with newer Node.js releases, though we try to update it timely.
 * **Internal `QuicSession` / `QuicStream` unification:** The legacy stream interface was removed; both `http3-quiche` and the capsule layer now expose a minimal Node.js `QuicSession` / `QuicStream`-compatible interface (including async-iterable stream reading). Server `sessionStream()` streams are now also cancelable.
-* **Package split:** Some internal features have been moved into separate packages (capsules handling and internal Node.js code backports were moved into `@fails-components/webtransport-capsules` and `@fails-components/webtransport-node-backports`).
+* **Package split & lazy `http3-quiche` loading:** Some internal features have been moved into separate packages (capsules handling and internal Node.js code backports were moved into `@fails-components/webtransport-capsules` and `@fails-components/webtransport-node-backports`). The optional `@fails-components/webtransport-transport-http3-quiche` package is now loaded lazily on demand, and the `quicheLoaded` export has been removed (breaking change if you previously awaited `quicheLoaded`).
 * **Refinement to latest W3C WebTransport spec:**
   * `WebTransport.supportsReliableOnly` is now a **static** getter (breaking change from the previous instance getter).
   * `WebTransportError` extends `DOMException` with `source` and clamped `streamErrorCode`.
@@ -143,7 +143,7 @@ The `WebTransportSession` should behave most like a WebTransport object on the b
 ### Using a client
 The `WebTransport` object for node or the `WebTransportPonyfill`,  `WebTransportPolyfill` objects for the browser, behave like the `WebTransport` client object for the browser with few additions and some missing features.
 
-As the http/3 package is loaded dynamically and the WebTransport object is created synchronously, you may want to make sure, that the modules are already loaded. You can do so, by waiting for the promise `quicheLoaded` exported by the package.
+The optional `@fails-components/webtransport-transport-http3-quiche` package is loaded lazily on demand when connecting over HTTP/3 without `nodenativequic`, so no manual preloading is required.
 
 
 ## Specification divergence

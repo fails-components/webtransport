@@ -24,5 +24,5 @@
 
 // also edit index.types.js
 export { HttpServer, Http3Server, Http2Server } from './server.js'
-export { WebTransport, quicheLoaded } from './webtransport.node.js'
+export { WebTransport } from './webtransport.node.js'
 export { drainableProtocol } from '@fails-components/webtransport-node-backports'

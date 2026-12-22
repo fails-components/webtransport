@@ -2,48 +2,11 @@ import { ReadableStream } from 'node:stream/web'
 import { HttpWTSession } from './common/session.js'
 import { WebTransportError } from './common/error.js'
 import { Http2WebTransportServer } from './node/http2node/index.js'
+import { loadQuiche } from './quicheloader.js'
 import { isIPv4 } from 'net'
 import { logger } from './common/utils.js'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
-
-/**
- * @type {(arg: { path: string; } | undefined) => void}
- */
-let checkQuicheInit
-/**
- * @type {new (arg: HttpServerInit) => any}
- */
-let Http3WebTransportServer
-/**
- * @type {new (arg: HttpServerInit) => any}
- */
-let Http3WebTransportServerSocket
-const quicheLoaded = new Promise((resolve, reject) => {
-  // @ts-ignore
-  import('@fails-components/webtransport-transport-http3-quiche')
-    .then((/** @type {any} */ http3lib) => {
-      ;({
-        checkQuicheInit,
-        Http3WebTransportServer,
-        Http3WebTransportServerSocket
-      } = http3lib)
-      resolve(undefined)
-    })
-    .catch((error) => {
-      console.error('Problem loading http3-quiche transport')
-      console.error(
-        'Did you install @fails-components/webtransport-transport-http3-quiche?'
-      )
-      log('Problem loading http3-quiche transport', error)
-      log(
-        'Did you install @fails-components/webtransport-transport-http3-quiche?'
-      )
-      reject(error)
-    })
-}).catch((error) => {
-  console.log('http3 loader:', error)
-})
 
 const nodeNativeAvailable =
   Boolean(process?.versions?.openssl) &&
@@ -459,6 +422,10 @@ export class HttpServer {
       return
     }
 
+    /** @type {any} */
+    let Http3WebTransportServer
+    /** @type {any} */
+    let Http3WebTransportServerSocket
     if (
       // @ts-ignore
       this.args &&
@@ -470,7 +437,21 @@ export class HttpServer {
         this.args?.reliability === 'both') &&
       !this.args?.nodenativequic
     ) {
-      await quicheLoaded
+      let checkQuicheInit
+      try {
+        ;({
+          checkQuicheInit,
+          Http3WebTransportServer,
+          Http3WebTransportServerSocket
+        } = await loadQuiche())
+      } catch (error) {
+        console.error('Problem loading http3-quiche transport')
+        console.error(
+          'Did you install @fails-components/webtransport-transport-http3-quiche?'
+        )
+        log('Problem loading http3-quiche transport', error)
+        throw error
+      }
       checkQuicheInit(args)
     }
 

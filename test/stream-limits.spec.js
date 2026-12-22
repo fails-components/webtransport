@@ -1,7 +1,6 @@
 import { readCertHash } from './fixtures/read-cert-hash.js'
 import WebTransport from './fixtures/webtransport.js'
 import { expect } from './fixtures/chai.js'
-import { quicheLoaded } from './fixtures/quiche.js'
 
 /**
  * @template T
@@ -94,17 +93,6 @@ describe('streamlimits', function () {
     dowaitUntilAvailable ||= supported
     if (!dowaitUntilAvailable) {
       console.log('waitUntilAvailable is not supported skipping!')
-    }
-  })
-
-  // @ts-ignore
-  beforeEach(async () => {
-    if (
-      process.env.USE_HTTP2 !== 'true' &&
-      process.env.USE_PONYFILL !== 'true' &&
-      process.env.USE_POLYFILL !== 'true'
-    ) {
-      await quicheLoaded
     }
   })
 
