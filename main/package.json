@@ -73,8 +73,5 @@
     "napi_versions": [
       6
     ]
-  },
-  "browser": {
-    "./lib/webstreams.js": "./lib/webstreams.browser.js"
   }
 }
