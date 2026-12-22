@@ -8,7 +8,7 @@ import { validateDictionary } from '@fails-components/webtransport-node-backport
  * @typedef {import('@fails-components/webtransport-common').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  * @typedef {import('@fails-components/webtransport-common').WebTransportCongestionControl} WebTransportCongestionControl
  * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
- * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common/internal').WebTransportSessionImpl} HttpWTSession
  * @typedef {import('@fails-components/webtransport-common/internal').HttpClient} HttpClient
  */
 

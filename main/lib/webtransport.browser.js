@@ -1,6 +1,6 @@
 import { WebTransportBase } from './webtransportbase.js'
 import {
-  createHttpWTSession,
+  createWebTransportSession,
   WebTransportError
 } from '@fails-components/webtransport-common'
 import {
@@ -15,12 +15,13 @@ const log = logger(`webtransport:browser()`)
 
 /**
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransport
+ * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
  * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
  * @typedef {import('@fails-components/webtransport-common').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('@fails-components/webtransport-common').WebTransportSendStreamOptions} WebTransportSendStreamOptions
  * @typedef {import('@fails-components/webtransport-common').WebTransportSendGroup} WebTransportSendGroup
- * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common/internal').WebTransportSessionImpl} WebTransportSessionImpl
  */
 
 let serverCertificateHashesNotSupported = false
@@ -61,7 +62,7 @@ if (globalThis.WebTransport) {
  */
 export class WebTransportPonyfill extends WebTransportBase {
   /**
-   * @param{{client: HttpClient, sessionint: HttpWTSession, ourl: URL}} args
+   * @param{{client: HttpClient, sessionint: WebTransportSessionImpl, ourl: URL}} args
    */
   startUpConnection({ client, sessionint, ourl }) {
     const path = ourl.pathname + (ourl.search ?? '')
@@ -80,7 +81,7 @@ export class WebTransportPonyfill extends WebTransportBase {
 
   /**
    * @param{import('./webtransportbase.js').HttpWebTransportInit} args
-   * @return {{sessionint: HttpWTSession, client: HttpClient}}
+   * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
   createClient(args) {
     this.curtype = 'websocket'
@@ -92,7 +93,7 @@ export class WebTransportPonyfill extends WebTransportBase {
       },
       ...args
     })
-    const sessionint = createHttpWTSession({
+    const sessionint = createWebTransportSession({
       /* object: args.session, */
       datagramsReadableType: args.datagramsReadableType,
       anticipatedConcurrentIncomingUnidirectionalStreams:

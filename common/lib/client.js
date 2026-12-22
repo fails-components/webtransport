@@ -68,7 +68,8 @@ const log = logger(`webtransport:httpclient(${pid})`);
  */
 
 /**
- * @typedef {Record<string, never>} ClientWebtransportSupportEvent
+ * @typedef {object} ClientWebtransportSupportEvent
+ * @property {string} [selectedProtocol] The subprotocol selected by the server, if any.
  */
 
 /**

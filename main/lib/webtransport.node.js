@@ -1,4 +1,4 @@
-import { createHttpWTSession } from '@fails-components/webtransport-common'
+import { createWebTransportSession } from '@fails-components/webtransport-common'
 import {
   HttpClient,
   kSetSessionSetter,
@@ -27,14 +27,14 @@ if (nodeNativeAvailable) {
 }
 
 /**
- * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSession} HttpWTSession
+ * @typedef {import('@fails-components/webtransport-common/internal').WebTransportSessionImpl} WebTransportSessionImpl
  * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */
 export class WebTransport extends WebTransportBase {
   /**
-   * @param{{client: HttpClient, sessionint: HttpWTSession, ourl: URL}} args
+   * @param{{client: HttpClient, sessionint: WebTransportSessionImpl, ourl: URL}} args
    */
   startUpConnection({ client, sessionint, ourl }) {
     const path = ourl.pathname + (ourl.search ?? '')
@@ -66,7 +66,7 @@ export class WebTransport extends WebTransportBase {
 
   /**
    * @param {import('./webtransportbase.js').HttpWebTransportInit} args
-   * @return {{sessionint: HttpWTSession, client: HttpClient}}
+   * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
   createClient(args) {
     const nodenativequic = !!args?.nodenativequic
@@ -107,7 +107,7 @@ export class WebTransport extends WebTransportBase {
       createUnreliableClient,
       ...args
     })
-    const sessionint = createHttpWTSession({
+    const sessionint = createWebTransportSession({
       /* object: args.session, */
       datagramsReadableType: args.datagramsReadableType,
       anticipatedConcurrentIncomingUnidirectionalStreams:

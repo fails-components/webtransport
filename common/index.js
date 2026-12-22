@@ -14,7 +14,7 @@ const { WebTransportError } = require('./lib/error.js');
 /**
  * Creates a validated WebTransportSession instance.
  * @param {ConstructorParameters<typeof WebTransportSessionImpl>[0]} options
- * @returns {WebTransportSession}
+ * @returns {WebTransportSessionImpl}
  */
 function createWebTransportSession(options) {
   validateObject(options, 'options');
