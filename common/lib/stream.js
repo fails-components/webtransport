@@ -34,7 +34,9 @@ const {
   normalizeStreamErrorCode,
 } = require('./error.js');
 const { canByteStream } = require('./features.js');
-const { kSendGroupId } = require('./session.js');
+
+/** @type {unique symbol} */
+const kSendGroupId = Symbol('kSendGroupId');
 
 const pid = typeof process !== 'undefined' ? process.pid : 0;
 const log = logger(`webtransport:http3wtstream(${pid})`);
@@ -534,4 +536,5 @@ module.exports = {
   HttpWTStream,
   kErrorReceiveStream,
   kErrorSendStream,
+  kSendGroupId,
 };

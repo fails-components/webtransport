@@ -62,6 +62,7 @@ const {
   HttpWTStream,
   kErrorReceiveStream,
   kErrorSendStream,
+  kSendGroupId,
 } = require('./stream.js');
 const {
   WebTransportError,
@@ -388,8 +389,6 @@ const konInitialError = Symbol('konInitialError');
 const kState = Symbol('kState');
 /** @type {unique symbol} */
 const kSetCloseHook = Symbol('kSetCloseHook');
-/** @type {unique symbol} */
-const kSendGroupId = Symbol('kSendGroupId');
 
 /**
  * @implements {WebTransportSession}
@@ -1837,5 +1836,4 @@ module.exports = {
   konInitialError,
   kState,
   kSetCloseHook,
-  kSendGroupId,
 };
