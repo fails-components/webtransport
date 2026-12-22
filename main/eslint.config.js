@@ -1,7 +1,6 @@
 import js from '@eslint/js'
 import promise from 'eslint-plugin-promise'
 import importplug from 'eslint-plugin-import'
-// eslint-disable-next-line import/extensions
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 import globals from 'globals'
 

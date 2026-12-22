@@ -23,7 +23,7 @@ const pid = typeof process !== 'undefined' ? process.pid : 0;
 const log = logger(`webtransport:httpclient(${pid})`);
 
 /**
- * @typedef {import('./session.js').HttpWTSession} HttpWTSession
+ * @typedef {import('./session.js').WebTransportSessionImpl} WebTransportSessionImpl
  * @typedef {import('./session.js').SetSessionObjCallback} SetSessionObjCallback
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
@@ -129,7 +129,7 @@ class HttpClient {
       undefined,
       () => {},
     ); // Add default handler if no one cares
-    /** @type {HttpWTSession | null | undefined} */
+    /** @type {WebTransportSessionImpl | null | undefined} */
     this.sessionobjint = null;
     /** @type {SetSessionObjCallback | null | undefined} */
     this.setSessionObj = null;
@@ -188,7 +188,7 @@ class HttpClient {
   }
 
   /**
-   * @param {HttpWTSession} sessionobj
+   * @param {WebTransportSessionImpl} sessionobj
    * @param {string} path
    * @returns {Promise<void>}
    */

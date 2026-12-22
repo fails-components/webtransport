@@ -8,15 +8,15 @@ const {
   validateOneOf,
   validateString,
 } = require('@fails-components/webtransport-node-backports');
-const { HttpWTSession } = require('./lib/session.js');
+const { WebTransportSessionImpl } = require('./lib/session.js');
 const { WebTransportError } = require('./lib/error.js');
 
 /**
- * Creates a validated HttpWTSession instance.
- * @param {ConstructorParameters<typeof HttpWTSession>[0]} options
- * @returns {HttpWTSession}
+ * Creates a validated WebTransportSession instance.
+ * @param {ConstructorParameters<typeof WebTransportSessionImpl>[0]} options
+ * @returns {WebTransportSession}
  */
-function createHttpWTSession(options) {
+function createWebTransportSession(options) {
   validateObject(options, 'options');
   if (options.onClientConnected !== undefined) {
     validateFunction(options.onClientConnected, 'options.onClientConnected');
@@ -49,12 +49,12 @@ function createHttpWTSession(options) {
   if (options.sendBudget !== undefined) {
     validateInteger(options.sendBudget, 'options.sendBudget', 0);
   }
-  return new HttpWTSession(options);
+  return new WebTransportSessionImpl(options);
 }
 
 module.exports = {
   WebTransportError,
-  createHttpWTSession,
+  createWebTransportSession,
 };
 
 /**

@@ -23,7 +23,7 @@ module.exports = {
  * @typedef {import('./lib/client.js').HttpWTClientSessionVisitorEvent} HttpWTClientSessionVisitorEvent
  * @typedef {import('./lib/client.js').HttpClientEventHandler} HttpClientEventHandler
  * @typedef {import('./lib/client.js').HttpClientInit} HttpClientInit
- * @typedef {import('./lib/session.js').HttpWTSession} HttpWTSession
+ * @typedef {import('./lib/session.js').WebTransportSessionImpl} WebTransportSessionImpl
  * @typedef {import('./lib/session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./lib/session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('./lib/session.js').HttpWTSessionVisitorEventBase} HttpWTSessionVisitorEventBase
@@ -34,7 +34,7 @@ module.exports = {
  * @typedef {import('./lib/session.js').WebTransportSessionState} WebTransportSessionState
  * @typedef {import('./lib/session.js').StreamControl} StreamControl
  * @typedef {{
- *   addNewSession?: (session: HttpWTSession) => void,
+ *   addNewSession?: (session: WebTransportSessionImpl) => void,
  *   onHttpWTSessionVisitor?: (evt: any) => void,
  *   [key: string]: any
  * }} HttpServerLike

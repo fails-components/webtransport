@@ -389,7 +389,7 @@ const kSendGroupId = Symbol('kSendGroupId');
 /**
  * @implements {WebTransportSession}
  */
-class HttpWTSession {
+class WebTransportSessionImpl {
   #inner = {
     __proto__: null,
 
@@ -1830,7 +1830,7 @@ class HttpWTSession {
 }
 
 module.exports = {
-  HttpWTSession,
+  WebTransportSessionImpl,
   konClose,
   konInitialError,
   kState,
