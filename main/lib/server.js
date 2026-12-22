@@ -1,7 +1,7 @@
 import { ReadableStream } from 'node:stream/web'
 import { HttpWTSession } from './common/session.js'
 import { WebTransportError } from './common/error.js'
-import { Http2WebTransportServer } from './node/http2node/index.js'
+import { Http2WebTransportServer } from './nodeserver/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
 import { isIPv4 } from 'net'
 import { logger } from './common/utils.js'
@@ -15,13 +15,13 @@ const nodeNativeAvailable =
   !!process?.features?.quic &&
   parseInt(process?.versions?.node?.split?.('.')?.[0], 10) >= 27
 
-/** @type {typeof import('./node/http3native/index.js').Http3WebTransportServerNative} */
+/** @type {typeof import('./nodeserver/http3native/index.js').Http3WebTransportServerNative} */
 let Http3WebTransportServerNative
 let nodeNativeLoaded = false
 const loadNodeNative = async () => {
   if (nodeNativeAvailable && !nodeNativeLoaded) {
     try {
-      const module = await import('./node/http3native/index.js')
+      const module = await import('./nodeserver/http3native/index.js')
       // Use the module here
       Http3WebTransportServerNative = module.Http3WebTransportServerNative
       nodeNativeLoaded = true
