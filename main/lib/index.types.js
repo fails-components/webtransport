@@ -24,10 +24,10 @@
 
 // both imports from the browser side and for nodes to generate a joint type file
 export { HttpServer, Http3Server, Http2Server } from './server.js'
-export { WebTransport } from './webtransport.node.js'
+export { WebTransport } from './nodeclient/webtransport.node.js'
 export { WebTransportError } from '@fails-components/webtransport-common'
 
 export {
   WebTransportPonyfill,
   WebTransportPolyfill
-} from './webtransport.browser.js'
+} from './browser/webtransport.browser.js'

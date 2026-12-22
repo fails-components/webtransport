@@ -26,6 +26,6 @@
 export {
   WebTransportPonyfill,
   WebTransportPolyfill
-} from './webtransport.browser.js'
+} from './browser/webtransport.browser.js'
 export { WebTransportError } from '@fails-components/webtransport-common'
 export { drainableProtocol } from '@fails-components/webtransport-node-backports'

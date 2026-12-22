@@ -9,17 +9,17 @@ import {
   WebTransportBase,
   kCreateClient,
   kStartUpConnection
-} from './webtransportbase.js'
-import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
-import { loadQuiche } from './quicheloader.js'
+} from '../webtransportbase.js'
+import { Http2WebTransportClient } from './capsules/index.js'
+import { loadQuiche } from '../quicheloader.js'
 import {
   loadNodeNativeClient,
   nodeNativeAvailable
-} from './nodenativeloader.js'
+} from '../nodenativeloader.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
 
-/** @type {typeof import('./nodeclient/http3native/index.js').Http3WebTransportClientNative} */
+/** @type {typeof import('./http3native/index.js').Http3WebTransportClientNative} */
 let Http3WebTransportClientNative
 let nodeNativeLoaded = false
 if (nodeNativeAvailable) {
@@ -32,7 +32,7 @@ if (nodeNativeAvailable) {
 
 /**
  * @typedef {import('@fails-components/webtransport-common/internal').WebTransportSessionImpl} WebTransportSessionImpl
- * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
+ * @typedef {import('../webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */
@@ -69,7 +69,7 @@ export class WebTransport extends WebTransportBase {
   }
 
   /**
-   * @param {import('./webtransportbase.js').HttpWebTransportInit} args
+   * @param {import('../webtransportbase.js').HttpWebTransportInit} args
    * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
   [kCreateClient](args) {

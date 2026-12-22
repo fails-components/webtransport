@@ -2,7 +2,7 @@ import {
   WebTransportBase,
   kCreateClient,
   kStartUpConnection
-} from './webtransportbase.js'
+} from '../webtransportbase.js'
 import {
   createWebTransportSession,
   WebTransportError
@@ -13,12 +13,12 @@ import {
   konInitialError,
   logger
 } from '@fails-components/webtransport-common/internal'
-import { Http2WebTransportBrowser } from './browser/browser.js'
+import { Http2WebTransportBrowser } from './browser.js'
 
 const log = logger(`webtransport:browser()`)
 
 /**
- * @typedef {import('./webtransportbase.js').WebTransport} WebTransport
+ * @typedef {import('../webtransportbase.js').WebTransport} WebTransport
  * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
  * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
@@ -60,7 +60,7 @@ if (globalThis.WebTransport) {
 }
 
 /**
- * @typedef {import('./webtransportbase.js').WebTransport} WebTransportInterface
+ * @typedef {import('../webtransportbase.js').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */
@@ -84,7 +84,7 @@ export class WebTransportPonyfill extends WebTransportBase {
   }
 
   /**
-   * @param{import('./webtransportbase.js').HttpWebTransportInit} args
+   * @param{import('../webtransportbase.js').HttpWebTransportInit} args
    * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
   [kCreateClient](args) {
@@ -115,7 +115,7 @@ export class WebTransportPonyfill extends WebTransportBase {
 export class WebTransportPolyfill {
   /**
    * @param {string} url
-   * @param {import('./webtransportbase.js').WebTransportOptions} [args]
+   * @param {import('../webtransportbase.js').WebTransportOptions} [args]
    */
   constructor(url, args) {
     this.curtype = 'native'
