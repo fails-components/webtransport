@@ -152,6 +152,10 @@ function copyBufferSource(source, name) {
  */
 
 /**
+ * @typedef {(evt: { success: boolean }) => void} OnClientConnectedCallback
+ */
+
+/**
  * @typedef {Object} SessionCloseEvent
  * @property {number} errorcode
  * @property {string} error
@@ -347,8 +351,8 @@ export class HttpWTSession {
   #inner = {
     __proto__: null,
 
-    /** @type {HttpServer | HttpClient | undefined} */
-    parentobj: undefined,
+    /** @type {OnClientConnectedCallback | undefined} */
+    onClientConnected: undefined,
 
     /** @type {NativeWebTransportSessionStreamCreator|undefined} */
     streamCreator: undefined,
@@ -450,7 +454,7 @@ export class HttpWTSession {
    * @param {object} args
    * @param {NativeWebTransportSessionStreamCreator} [args.creator]
    * @param {NativeWebTransportSessionControl} [args.control]
-   * @param {HttpServer | HttpClient} args.parentobj
+   * @param {OnClientConnectedCallback} [args.onClientConnected]
    * @param {Object | undefined} [args.header= undefined]
    * @param {Object | undefined} [args.userData= undefined]
    * @param {string | undefined} [args.peerAddress= undefined]
@@ -473,7 +477,7 @@ export class HttpWTSession {
     } else if (args.onSessionSetter) {
       args.onSessionSetter((obj) => this.#setSessionObj(obj))
     }
-    inner.parentobj = args.parentobj
+    inner.onClientConnected = args.onClientConnected
 
     /** @type {(Object | null | undefined)} */
     inner.header = args.header
@@ -830,12 +834,9 @@ export class HttpWTSession {
 
       creator.onerror = () => {
         if (inner.state === 'connecting') {
-          // TODO
-          if (inner.parentobj && 'onClientConnected' in inner.parentobj)
-            // only for clients
-            inner.parentobj?.onClientConnected({
-              success: false
-            })
+          inner.onClientConnected?.({
+            success: false
+          })
         }
       }
       creator.ongoaway = () => {
@@ -895,13 +896,8 @@ export class HttpWTSession {
       // @ts-ignore
       if (control !== creator)
         control.onerror = () => {
-          // @ts-ignore
-          if (
-            inner.state === 'connecting' &&
-            inner.parentobj &&
-            'onClientConnected' in inner.parentobj
-          ) {
-            inner.parentobj.onClientConnected({
+          if (inner.state === 'connecting' && inner.onClientConnected) {
+            inner.onClientConnected({
               success: false
             })
           } else {
@@ -1198,7 +1194,6 @@ export class HttpWTSession {
         'InvalidStateError'
       )
     }
-    if (!inner.parentobj) throw new Error('Parentobject is not set')
   }
 
   /**
@@ -1527,7 +1522,6 @@ export class HttpWTSession {
       if (args.bidirectional || !args.incoming) args.stream.resetStream(0)
       return
     }
-    if (!inner.parentobj) return
 
     const strobj = new HttpWTStream({
       object: args.stream,

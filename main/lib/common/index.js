@@ -17,7 +17,9 @@ export { WebTransportError } from './error.js'
  */
 export function createHttpWTSession(options) {
   validateObject(options, 'options')
-  validateObject(options.parentobj, 'options.parentobj')
+  if (options.onClientConnected !== undefined) {
+    validateFunction(options.onClientConnected, 'options.onClientConnected')
+  }
   if (options.control !== undefined) {
     validateObject(options.control, 'options.control')
   }

@@ -368,7 +368,6 @@ export class HttpServer {
       peerAddress: args.peerAddress,
       userData: args.userData ?? {},
       datagramsReadableType: this.defaultDatagramsReadableMode_,
-      parentobj: this,
       sendBudget: args.sendBudget
     }
     if ('control' in args && 'creator' in args) {

@@ -114,7 +114,7 @@ export class WebTransport extends WebTransportBase {
         args.anticipatedConcurrentIncomingUnidirectionalStreams,
       anticipatedConcurrentIncomingBidirectionalStreams:
         args.anticipatedConcurrentIncomingBidirectionalStreams,
-      parentobj: client,
+      onClientConnected: (evt) => client.onClientConnected(evt),
       sendBudget: args.sendBudget ?? 64 * 1024,
       onSessionSetter: (setter) => client[kSetSessionSetter](setter)
     })
