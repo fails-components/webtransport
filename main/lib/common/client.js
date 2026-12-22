@@ -4,13 +4,18 @@ import { WebTransportError } from './error.js'
 import { konClose, kSetCloseHook } from './session.js'
 import { logger } from './utils.js'
 
-const { FunctionPrototypeBind, Promise, PromisePrototypeCatch } = primordials
+const { FunctionPrototypeBind, Promise, PromisePrototypeCatch, Symbol } =
+  primordials
+
+/** @type {unique symbol} */
+export const kSetSessionSetter = Symbol('kSetSessionSetter')
 
 const pid = typeof process !== 'undefined' ? process.pid : 0
 const log = logger(`webtransport:httpclient(${pid})`)
 
 /**
  * @typedef {import('./session.js').HttpWTSession} HttpWTSession
+ * @typedef {import('./session.js').SetSessionObjCallback} SetSessionObjCallback
  * @typedef {import('./session.js').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('./session.js').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('./session.js').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
@@ -104,6 +109,8 @@ export class HttpClient {
     ) // add default handler if no one cares
     /** @type {HttpWTSession | null | undefined} */
     this.sessionobjint = null
+    /** @type {SetSessionObjCallback | null | undefined} */
+    this.setSessionObj = null
     this.closeHookSession = FunctionPrototypeBind(this.closeHookSession, this)
 
     /** @type {{ resolve: (value?: any) => void, reject: (err?: Error) => void} | null | undefined} */
@@ -258,6 +265,13 @@ export class HttpClient {
   }
 
   /**
+   * @param {SetSessionObjCallback} setter
+   */
+  [kSetSessionSetter](setter) {
+    this.setSessionObj = setter
+  }
+
+  /**
    * @param {HttpWTClientSessionVisitorEvent|undefined} args
    */
   onHttpWTSessionVisitor(args) {
@@ -288,7 +302,7 @@ export class HttpClient {
     }
 
     if (this.sessionProm && this.sessionobjint) {
-      this.sessionobjint.setSessionObj({
+      this.setSessionObj?.({
         control: control,
         creator: creator,
         reliable: !!args.reliable,
@@ -296,6 +310,7 @@ export class HttpClient {
         isclient: true,
         sendBudget: args.sendBudget
       })
+      delete this.setSessionObj
       const sessobj = this.sessionobjint
       process.nextTick(() => {
         sessobj.onReady()

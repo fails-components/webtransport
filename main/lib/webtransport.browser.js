@@ -1,6 +1,6 @@
 import { WebTransportBase } from './webtransportbase.js'
 import { HttpWTSession, konInitialError } from './common/session.js'
-import { HttpClient } from './common/client.js'
+import { HttpClient, kSetSessionSetter } from './common/client.js'
 import { Http2WebTransportBrowser } from './browser/browser.js'
 import { logger } from './common/utils.js'
 import { WebTransportError } from './common/error.js'
@@ -93,7 +93,8 @@ export class WebTransportPonyfill extends WebTransportBase {
       anticipatedConcurrentIncomingBidirectionalStreams:
         args.anticipatedConcurrentIncomingBidirectionalStreams,
       parentobj: client,
-      sendBudget: 64 * 1024
+      sendBudget: 64 * 1024,
+      onSessionSetter: (setter) => client[kSetSessionSetter](setter)
     })
     return { client, sessionint }
   }

@@ -138,6 +138,20 @@ function copyBufferSource(source, name) {
  */
 
 /**
+ * @typedef {Object} SetSessionObjArgs
+ * @property {NativeWebTransportSessionControl} control
+ * @property {NativeWebTransportSessionStreamCreator} creator
+ * @property {boolean} [reliable]
+ * @property {object} [responseHeader]
+ * @property {boolean} isclient
+ * @property {number} sendBudget
+ */
+
+/**
+ * @typedef {(args: SetSessionObjArgs) => void} SetSessionObjCallback
+ */
+
+/**
  * @typedef {Object} SessionCloseEvent
  * @property {number} errorcode
  * @property {string} error
@@ -444,17 +458,20 @@ export class HttpWTSession {
    * @param {number | null} [args.anticipatedConcurrentIncomingUnidirectionalStreams]
    * @param {number | null} [args.anticipatedConcurrentIncomingBidirectionalStreams]
    * @param {number} args.sendBudget
+   * @param {(setter: SetSessionObjCallback) => void} [args.onSessionSetter]
    */
   constructor(args) {
     const inner = this.#inner
 
     if (args.control && args.creator) {
-      this.setSessionObj({
+      this.#setSessionObj({
         control: args.control,
         creator: args.creator,
         isclient: false,
         sendBudget: args.sendBudget || 16 * 1024 // 16 KB
       })
+    } else if (args.onSessionSetter) {
+      args.onSessionSetter((obj) => this.#setSessionObj(obj))
     }
     inner.parentobj = args.parentobj
 
@@ -783,7 +800,7 @@ export class HttpWTSession {
    * @param {boolean} args.isclient
    * @param {number} args.sendBudget
    */
-  setSessionObj({
+  #setSessionObj({
     reliable,
     responseHeader,
     control,

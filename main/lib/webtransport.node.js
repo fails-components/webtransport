@@ -1,6 +1,6 @@
 import { HttpWTSession, konInitialError } from './common/session.js'
 import { WebTransportBase } from './webtransportbase.js'
-import { HttpClient } from './common/client.js'
+import { HttpClient, kSetSessionSetter } from './common/client.js'
 import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
 import { logger } from './common/utils.js'
@@ -123,7 +123,8 @@ export class WebTransport extends WebTransportBase {
       anticipatedConcurrentIncomingBidirectionalStreams:
         args.anticipatedConcurrentIncomingBidirectionalStreams,
       parentobj: client,
-      sendBudget: args.sendBudget ?? 64 * 1024
+      sendBudget: args.sendBudget ?? 64 * 1024,
+      onSessionSetter: (setter) => client[kSetSessionSetter](setter)
     })
     return { client, sessionint }
   }
