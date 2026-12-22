@@ -49,9 +49,14 @@ const {
   globalThis: primordialGlobalThis,
 } = primordials;
 
-const { setTimeout } = require('node:timers');
-const { DOMException, Headers, TextEncoder, console, performance } =
-  primordialGlobalThis;
+const {
+  DOMException,
+  Headers,
+  TextEncoder,
+  console,
+  performance,
+  setTimeout,
+} = primordialGlobalThis;
 
 const {
   HttpWTStream,
@@ -992,6 +997,13 @@ class WebTransportSessionImpl {
           session.#onDatagramReceived(new Uint8Array(datagram));
         };
       }
+      if (inner.state === 'connecting') {
+        inner.state = 'connected';
+        setTimeout(() => {
+          // Maybe do sth to prevent two times calling ready
+          inner.ready.resolve();
+        }, 0);
+      }
     } else {
       throw new Error('Insufficient paramaeters to setSessionObj');
     }
@@ -1423,16 +1435,6 @@ class WebTransportSessionImpl {
     };
     inner.sendGroupIndex.set(sendGroupId, sendGroup);
     return sendGroup;
-  }
-
-  onReady() {
-    const inner = this.#inner;
-    if (inner.state !== 'connecting') return;
-    inner.state = 'connected';
-    setTimeout(() => {
-      // Maybe to sth to prevent two times calling ready
-      inner.ready.resolve();
-    }, 0);
   }
 
   /**

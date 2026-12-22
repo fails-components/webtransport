@@ -1,4 +1,8 @@
-import { WebTransportBase } from './webtransportbase.js'
+import {
+  WebTransportBase,
+  kCreateClient,
+  kStartUpConnection
+} from './webtransportbase.js'
 import {
   createWebTransportSession,
   WebTransportError
@@ -64,7 +68,7 @@ export class WebTransportPonyfill extends WebTransportBase {
   /**
    * @param{{client: HttpClient, sessionint: WebTransportSessionImpl, ourl: URL}} args
    */
-  startUpConnection({ client, sessionint, ourl }) {
+  [kStartUpConnection]({ client, sessionint, ourl }) {
     const path = ourl.pathname + (ourl.search ?? '')
     client
       .handleConnection({ createTransport: true, path })
@@ -83,7 +87,7 @@ export class WebTransportPonyfill extends WebTransportBase {
    * @param{import('./webtransportbase.js').HttpWebTransportInit} args
    * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
-  createClient(args) {
+  [kCreateClient](args) {
     this.curtype = 'websocket'
     const client = new HttpClient({
       // eslint-disable-next-line no-unused-vars

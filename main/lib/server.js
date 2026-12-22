@@ -376,9 +376,6 @@ export class HttpServer {
     if ('control' in args && 'creator' in args) {
       sessOpts.control = args.control
       sessOpts.creator = args.creator
-      process.nextTick(() => {
-        sesobj.onReady()
-      })
     }
     const sesobj = createWebTransportSession(sessOpts)
     if (this.sessionController[args.path])

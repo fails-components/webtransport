@@ -1,5 +1,8 @@
 import { validateDictionary } from '@fails-components/webtransport-node-backports'
 
+export const kCreateClient = Symbol('kCreateClient')
+export const kStartUpConnection = Symbol('kStartUpConnection')
+
 /**
  * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
@@ -122,7 +125,7 @@ export class WebTransportBase {
     const host = ourl.hostname
     let port = ourl.port
     if (port === '') port = '443'
-    const { sessionint, client } = this.createClient({ host, port, ...args })
+    const { sessionint, client } = this[kCreateClient]({ host, port, ...args })
     this.ready = sessionint.ready
     this.closed = sessionint.closed
     this.draining = sessionint.draining
@@ -136,7 +139,7 @@ export class WebTransportBase {
 
     this.sessionint = sessionint
 
-    this.startUpConnection({ client, sessionint, ourl })
+    this[kStartUpConnection]({ client, sessionint, ourl })
   }
 
   /**
@@ -145,7 +148,7 @@ export class WebTransportBase {
    * @abstract
    */
   // eslint-disable-next-line no-unused-vars
-  createClient(args) {
+  [kCreateClient](args) {
     throw new Error('Implement createClient')
   }
 
@@ -154,7 +157,7 @@ export class WebTransportBase {
    * @abstract
    */
   // eslint-disable-next-line no-unused-vars
-  startUpConnection({ client, sessionint, ourl }) {
+  [kStartUpConnection]({ client, sessionint, ourl }) {
     throw new Error('Implement startUpConnection')
   }
 

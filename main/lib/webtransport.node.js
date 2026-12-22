@@ -5,7 +5,11 @@ import {
   konInitialError,
   logger
 } from '@fails-components/webtransport-common/internal'
-import { WebTransportBase } from './webtransportbase.js'
+import {
+  WebTransportBase,
+  kCreateClient,
+  kStartUpConnection
+} from './webtransportbase.js'
 import { Http2WebTransportClient } from './nodeclient/http2node/index.js'
 import { loadQuiche } from './quicheloader.js'
 import {
@@ -36,7 +40,7 @@ export class WebTransport extends WebTransportBase {
   /**
    * @param{{client: HttpClient, sessionint: WebTransportSessionImpl, ourl: URL}} args
    */
-  startUpConnection({ client, sessionint, ourl }) {
+  [kStartUpConnection]({ client, sessionint, ourl }) {
     const path = ourl.pathname + (ourl.search ?? '')
     client
       .handleConnection({ createTransport: true, path })
@@ -68,7 +72,7 @@ export class WebTransport extends WebTransportBase {
    * @param {import('./webtransportbase.js').HttpWebTransportInit} args
    * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
-  createClient(args) {
+  [kCreateClient](args) {
     const nodenativequic = !!args?.nodenativequic
     if (nodenativequic && !nodeNativeLoaded) {
       throw new Error('Lib node native attempt did not end')

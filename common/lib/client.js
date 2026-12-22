@@ -8,9 +8,10 @@ const {
   Promise,
   PromisePrototypeThen,
   Symbol,
+  globalThis: primordialGlobalThis,
 } = primordials;
 
-const { clearTimeout, setTimeout } = require('node:timers');
+const { clearTimeout, setTimeout } = primordialGlobalThis;
 
 const { WebTransportError } = require('./error.js');
 const { konClose, kSetCloseHook } = require('./session.js');
@@ -334,10 +335,6 @@ class HttpClient {
         sendBudget: args.sendBudget,
       });
       delete this.setSessionObj;
-      const sessobj = this.sessionobjint;
-      process.nextTick(() => {
-        sessobj.onReady();
-      });
       this.sessionobjint[kSetCloseHook](this.closeHookSession);
       delete this.sessionobjint;
       this.sessionProm.resolve(this.sessionobjint);

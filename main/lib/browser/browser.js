@@ -237,9 +237,7 @@ export class Http2WebTransportBrowser {
       sendBudget: this.streamFlowControlWindowSizeLimit,
       responseHeader
     }
-    const jsSession = this.jsobj.onHttpWTSessionVisitor(retObj)
-
-    jsSession?.onReady()
+    this.jsobj.onHttpWTSessionVisitor(retObj)
   }
 
   closeClient() {
