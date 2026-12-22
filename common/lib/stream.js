@@ -64,7 +64,8 @@ const kErrorSendStream = Symbol('kErrorSendStream');
 
 /**
  * @typedef {object} MinimalStreamWriter
- * @property {(chunk: any) => boolean} writeSync Synchronously writes a chunk to the underlying stream.
+ * @property {(chunk: Uint8Array | Uint8Array[]) => boolean} writeSync
+ *   Synchronously writes a chunk to the underlying stream.
  * @property {(arg0: { errorcode: number }) => unknown} fail Fails the writer with the given error code.
  * @property {() => number} endSync Synchronously ends the writer.
  * @property {() => number} end Ends the writer.
@@ -72,7 +73,8 @@ const kErrorSendStream = Symbol('kErrorSendStream');
 
 /**
  * @typedef {object} StreamWriter
- * @property {(chunk: any) => boolean} writeSync Synchronously writes a chunk to the underlying stream.
+ * @property {(chunk: Uint8Array | Uint8Array[]) => boolean} writeSync
+ *   Synchronously writes a chunk to the underlying stream.
  * @property {(arg0: { errorcode: number }) => unknown} fail Fails the writer with the given error code.
  * @property {(chunk: Uint8Array[] | Uint8Array | string, options?: { signal?: AbortSignal }) => Promise<void>} write
  *   Asynchronously writes a chunk to the underlying stream.
