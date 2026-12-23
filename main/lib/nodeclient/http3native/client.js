@@ -294,7 +294,8 @@ export class Http3WebTransportClientNative {
           sessionFlowControlWindow: this.initialSessionFlowControlWindow,
           shouldAutoTuneSessionReceiveWindow:
             this.sessionShouldAutoTuneReceiveWindow,
-          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit
+          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+          headers: responseHeader
         })
         const retObj = {
           header: sendHeadersOpts,

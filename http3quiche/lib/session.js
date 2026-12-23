@@ -4,7 +4,7 @@ import { Http3QuicheStream, kOnSessionId, kSetQuicheStream } from './stream.js'
  * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportStream} NativeWebTransportStream
  * @typedef {import('./stream.js').NativeHttpWTStream} NativeHttpWTStream
- * @typedef {import('../../../main/lib/server.js').HttpServerInit} HttpServerInit
+ * @typedef {import('../../main/lib/server.js').HttpServerInit} HttpServerInit
  */
 
 /**
@@ -492,6 +492,10 @@ export class Http3QuicheSession {
   get id() {
     // in principle we could retrieve them, but this object will never be exposed
     return null
+  }
+
+  get opened() {
+    return Promise.resolve()
   }
 
   get closed() {

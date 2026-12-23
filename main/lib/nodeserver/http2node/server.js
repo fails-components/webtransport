@@ -11,7 +11,8 @@ import {
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE,
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
-  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
+  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
+  createWebTransportInit
 } from '@fails-components/webtransport-capsules'
 import { primordials } from '@fails-components/webtransport-node-backports'
 
@@ -351,20 +352,27 @@ export class Http2WebTransportServer {
       } else if (this.paths[path]) {
         const socket = stream.session?.socket
         const remoteSettings = stream?.session?.remoteSettings
-        const capsuleSession = createCapsuleWebtransportSession({
-          stream,
-          isclient: false,
-          iswebsocket: !!websocketProt,
-          streamFlowControlWindow: this.initialStreamFlowControlWindow,
-          maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
-          shouldAutoTuneStreamReceiveWindow:
-            this.streamShouldAutoTuneReceiveWindow,
-          sessionFlowControlWindow: this.initialSessionFlowControlWindow,
-          shouldAutoTuneSessionReceiveWindow:
-            this.sessionShouldAutoTuneReceiveWindow,
-          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
-          remoteSettings
-        })
+        let capsuleSession
+        try {
+          capsuleSession = createCapsuleWebtransportSession({
+            stream,
+            isclient: false,
+            iswebsocket: !!websocketProt,
+            streamFlowControlWindow: this.initialStreamFlowControlWindow,
+            maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+            shouldAutoTuneStreamReceiveWindow:
+              this.streamShouldAutoTuneReceiveWindow,
+            sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+            shouldAutoTuneSessionReceiveWindow:
+              this.sessionShouldAutoTuneReceiveWindow,
+            maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+            remoteSettings,
+            headers: header
+          })
+        } catch {
+          stream.close(constants.NGHTTP2_PROTOCOL_ERROR)
+          return
+        }
         const retObj = {
           creator: capsuleSession,
           control: capsuleSession,
@@ -382,6 +390,13 @@ export class Http2WebTransportServer {
         if (websocketProt) {
           // @ts-ignore
           resp['sec-websocket-protocol'] = websocketProt
+        } else {
+          // @ts-ignore
+          resp['webtransport-init'] = createWebTransportInit({
+            initialUnidirectionalStreams: this.initialUnidirectionalStreams,
+            initialBidirectionalLocalStreams: this.initialBidirectionalStreams,
+            initialBidirectionalRemoteStreams: this.initialBidirectionalStreams
+          })
         }
         stream.respond(resp)
         this.jsobj.onHttpWTSessionVisitor?.(retObj)
@@ -611,26 +626,40 @@ export class Http2WebTransportServer {
               transportPrivate.websocketProt + '_' + selectedProtocol
             : // @ts-ignore
               transportPrivate.websocketProt
-        else if (selectedProtocol)
+        else {
+          if (selectedProtocol)
+            // @ts-ignore
+            resp['wt-protocol'] = '"' + selectedProtocol + '"'
           // @ts-ignore
-          resp['wt-protocol'] = '"' + selectedProtocol + '"'
+          resp['webtransport-init'] = createWebTransportInit({
+            initialUnidirectionalStreams: this.initialUnidirectionalStreams,
+            initialBidirectionalLocalStreams: this.initialBidirectionalStreams,
+            initialBidirectionalRemoteStreams: this.initialBidirectionalStreams
+          })
+        }
         stream.respond(resp)
         const remoteSettings = stream?.session?.remoteSettings
-
-        const capsuleSession = createCapsuleWebtransportSession({
-          stream,
-          isclient: false,
-          iswebsocket: protocol === 'websocket',
-          streamFlowControlWindow: this.initialStreamFlowControlWindow,
-          maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
-          shouldAutoTuneStreamReceiveWindow:
-            this.streamShouldAutoTuneReceiveWindow,
-          sessionFlowControlWindow: this.initialSessionFlowControlWindow,
-          shouldAutoTuneSessionReceiveWindow:
-            this.sessionShouldAutoTuneReceiveWindow,
-          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
-          remoteSettings
-        })
+        let capsuleSession
+        try {
+          capsuleSession = createCapsuleWebtransportSession({
+            stream,
+            isclient: false,
+            iswebsocket: protocol === 'websocket',
+            streamFlowControlWindow: this.initialStreamFlowControlWindow,
+            maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+            shouldAutoTuneStreamReceiveWindow:
+              this.streamShouldAutoTuneReceiveWindow,
+            sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+            shouldAutoTuneSessionReceiveWindow:
+              this.sessionShouldAutoTuneReceiveWindow,
+            maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+            remoteSettings,
+            headers: header
+          })
+        } catch {
+          stream.close(constants.NGHTTP2_PROTOCOL_ERROR)
+          return
+        }
         const retObj = {
           control: capsuleSession,
           creator: capsuleSession,

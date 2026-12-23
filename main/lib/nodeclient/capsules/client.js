@@ -8,7 +8,8 @@ import {
   SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
   SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
-  SETTINGS_WT_SET
+  SETTINGS_WT_SET,
+  createWebTransportInit
 } from '@fails-components/webtransport-capsules'
 import { primordials } from '@fails-components/webtransport-node-backports'
 
@@ -283,7 +284,12 @@ export class Http2WebTransportClient {
       ':scheme': 'https',
       ':path': path,
       authority: this.hostname,
-      origin: this.hostname
+      origin: this.hostname,
+      'webtransport-init': createWebTransportInit({
+        initialUnidirectionalStreams: this.initialUnidirectionalStreams,
+        initialBidirectionalLocalStreams: this.initialBidirectionalStreams,
+        initialBidirectionalRemoteStreams: this.initialBidirectionalStreams
+      })
     }
     if (this.protocols.length > 0) {
       // @ts-ignore
@@ -310,20 +316,27 @@ export class Http2WebTransportClient {
         this.jsobj.onHttpWTSessionVisitor(undefined)
         return // this is an error
       }
-
-      const capsuleSession = createCapsuleWebtransportSession({
-        stream,
-        isclient: true,
-        streamFlowControlWindow: this.initialStreamFlowControlWindow,
-        maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
-        shouldAutoTuneStreamReceiveWindow:
-          this.streamShouldAutoTuneReceiveWindow,
-        sessionFlowControlWindow: this.initialSessionFlowControlWindow,
-        shouldAutoTuneSessionReceiveWindow:
-          this.sessionShouldAutoTuneReceiveWindow,
-        maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
-        remoteSettings
-      })
+      let capsuleSession
+      try {
+        capsuleSession = createCapsuleWebtransportSession({
+          stream,
+          isclient: true,
+          streamFlowControlWindow: this.initialStreamFlowControlWindow,
+          maxStreamFlowControlWindow: this.streamFlowControlWindowSizeLimit,
+          shouldAutoTuneStreamReceiveWindow:
+            this.streamShouldAutoTuneReceiveWindow,
+          sessionFlowControlWindow: this.initialSessionFlowControlWindow,
+          shouldAutoTuneSessionReceiveWindow:
+            this.sessionShouldAutoTuneReceiveWindow,
+          maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+          remoteSettings,
+          headers
+        })
+      } catch {
+        stream.close(http2constants.NGHTTP2_PROTOCOL_ERROR)
+        this.jsobj.onHttpWTSessionVisitor(undefined)
+        return
+      }
 
       const retObj = {
         header: stream.sentHeaders,

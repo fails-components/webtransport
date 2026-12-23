@@ -244,6 +244,7 @@ function copyBufferSource(source, name) {
  * @property {OnWtSessionCloseFunction} onwtsessionclose
  *   Callback invoked when the WebTransport session close capsule is received.
  * @property {bigint | null} id Stream id of the control stream.
+ * @property {Promise<void>} opened Promise that resolves when the control session finishes startup.
  * @property {Promise<void>} closed Promise that resolves when the control stream closes.
  * @property {(code: number, reason: string | undefined) => void} closeWebtransportSessionStream
  *   Sends a close message and closes the WebTransport session.
@@ -997,11 +998,23 @@ class WebTransportSessionImpl {
         };
       }
       if (inner.state === 'connecting') {
-        inner.state = 'connected';
-        setTimeout(() => {
-          // Maybe do sth to prevent two times calling ready
-          inner.ready.resolve();
-        }, 0);
+        const markConnected = () => {
+          if (inner.state !== 'connecting') return;
+          inner.state = 'connected';
+          setTimeout(() => {
+            // Maybe do sth to prevent two times calling ready
+            inner.ready.resolve();
+          }, 0);
+        };
+        PromisePrototypeThen(
+          control.opened,
+          markConnected,
+          (/** @type {any} */ err) => {
+            if (inner.state === 'connecting') {
+              this.#cleanup(err);
+            }
+          },
+        );
       }
     } else {
       throw new Error('Insufficient paramaeters to setSessionObj');

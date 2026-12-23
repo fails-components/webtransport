@@ -85,8 +85,7 @@ class WebTransportErrorPolyfill extends DOMException {
 }
 
 /** @type {typeof WebTransportErrorPolyfill} */
-const WebTransportError =
-  primordialGlobalThis.WebTransportError ?? WebTransportErrorPolyfill;
+const WebTransportError = WebTransportErrorPolyfill;
 
 const CLOSED_TRANSPORT_ERROR_CODES = new SafeSet([
   'ERR_INVALID_STATE',

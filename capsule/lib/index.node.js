@@ -15,6 +15,7 @@ const {
   setupNodejsParser,
   setupBrowserParser,
   createCapsuleWebtransportSession,
+  createWebTransportInit,
 } = require('./index.js');
 const { Http2CapsuleParser } = require('./parser/node/capsuleparser.js');
 const { WebSocketParser } = require('./parser/node/websocketparser.js');
@@ -42,4 +43,5 @@ module.exports = {
   setupNodejsParser,
   setupBrowserParser,
   createCapsuleWebtransportSession,
+  createWebTransportInit,
 };

@@ -24,6 +24,10 @@ const {
 } = primordials;
 
 const { supportedVersions } = require('./parser/websocketcommon.js');
+const {
+  parseWebTransportInit,
+  createWebTransportInit,
+} = require('./webtransportinit.js');
 // Temporary import/export
 const {
   readVarInt,
@@ -148,6 +152,8 @@ function validateNumberOrBigIntOrUndefined(value, name) {
  * @param {ReturnType<typeof import('node:http2').getDefaultSettings>} [options.remoteSettings]
  *   remote settings object used to set initial flow control values. If the protocol allows it, it
  *   should always be provided
+ * @param {import('node:http2').IncomingHttpHeaders} [options.headers]
+ *   HTTP/2 headers object (mandatory for HTTP/2 on both client and server).
  * @param {Uint8Array} [options.head] some initial bytes, that arrived before flow control.
  * @returns  {CapsuleWebTransportSession}
  */
@@ -168,6 +174,7 @@ function createCapsuleWebtransportSession(options) {
     maxSessionFlowControlWindow,
     installCloseHandlers,
     remoteSettings,
+    headers,
     head,
   } = options;
 
@@ -269,6 +276,26 @@ function createCapsuleWebtransportSession(options) {
   if (typeof head !== 'undefined' && !isUint8Array(head)) {
     throw new ERR_INVALID_ARG_TYPE('head', ['Uint8Array'], head);
   }
+  if (
+    (!iswebsocket && typeof stream !== 'undefined') ||
+    typeof headers !== 'undefined'
+  ) {
+    validateObject(headers, 'options.headers');
+  }
+
+  /** @type {import('./webtransportinit.js').WebTransportInitParams} */
+  let wtInit = /** @type {any} */ ({ __proto__: null });
+  if (typeof headers !== 'undefined') {
+    const parsed = parseWebTransportInit(headers['webtransport-init']);
+    if (parsed.error || !parsed.value) {
+      throw new ERR_INVALID_ARG_VALUE(
+        'options.headers.webtransport-init',
+        headers['webtransport-init'],
+        parsed.error,
+      );
+    }
+    wtInit = parsed.value;
+  }
 
   /** @type {bigint} */
   let initialStreamSendWindowOffsetBidi;
@@ -359,6 +386,34 @@ function createCapsuleWebtransportSession(options) {
     );
     initialBidirectionalSendStreams = BigInt(remoteBidirectionalStreams ?? 0);
     initialUnidirectionalSendStreams = BigInt(remoteUnidirectionalStreams ?? 0);
+    // draft-ietf-webtrans-http2-16 Section 4.3.2:
+    // WebTransport-Init values MUST be >= the corresponding SETTINGS values.
+    if (typeof wtInit.br !== 'undefined') {
+      if (
+        typeof remoteBidirectionalStreams !== 'undefined' &&
+        wtInit.br < initialBidirectionalSendStreams
+      ) {
+        throw new ERR_INVALID_ARG_VALUE(
+          'options.headers.webtransport-init.br',
+          wtInit.br,
+          'must be greater than or equal to SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI',
+        );
+      }
+      initialBidirectionalSendStreams = wtInit.br;
+    }
+    if (typeof wtInit.u !== 'undefined') {
+      if (
+        typeof remoteUnidirectionalStreams !== 'undefined' &&
+        wtInit.u < initialUnidirectionalSendStreams
+      ) {
+        throw new ERR_INVALID_ARG_VALUE(
+          'options.headers.webtransport-init.u',
+          wtInit.u,
+          'must be greater than or equal to SETTINGS_WT_INITIAL_MAX_STREAMS_UNI',
+        );
+      }
+      initialUnidirectionalSendStreams = wtInit.u;
+    }
   } else {
     throw new ERR_INVALID_ARG_VALUE(
       'options.ws|options.stream',
@@ -445,4 +500,5 @@ module.exports = {
   setupNodejsParser,
   setupBrowserParser,
   createCapsuleWebtransportSession,
+  createWebTransportInit,
 };

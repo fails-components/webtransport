@@ -266,7 +266,8 @@ export class Http3WebTransportServerNative {
                         shouldAutoTuneSessionReceiveWindow:
                           servernative.sessionShouldAutoTuneReceiveWindow,
                         maxSessionFlowControlWindow:
-                          servernative.sessionFlowControlWindowSizeLimit
+                          servernative.sessionFlowControlWindowSizeLimit,
+                        headers
                       })
                       const retObj = {
                         control: capsuleSession,
@@ -419,7 +420,8 @@ export class Http3WebTransportServerNative {
         sessionFlowControlWindow: this.initialSessionFlowControlWindow,
         shouldAutoTuneSessionReceiveWindow:
           this.sessionShouldAutoTuneReceiveWindow,
-        maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit
+        maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
+        headers: header
       })
       const retObj = {
         control: capsuleSession,

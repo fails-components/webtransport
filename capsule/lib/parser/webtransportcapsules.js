@@ -133,6 +133,20 @@ class WebTransportCapsules {
     this.wtstreams = new SafeMap();
 
     this.scheduler = new PriorityScheduler();
+
+    /** @type {boolean} */
+    this._awaitingInitialLimits = !!capsuleParser.initialParametersMandatory();
+    this._gotMaxData = false;
+    this._gotMaxStreamsBi = false;
+    this._gotMaxStreamsUni = false;
+  }
+
+  #checkInitialLimitsComplete() {
+    if (!this._awaitingInitialLimits) return;
+    if (this._gotMaxData && this._gotMaxStreamsBi && this._gotMaxStreamsUni) {
+      this._awaitingInitialLimits = false;
+      this.sessionControlable.notifyReady?.();
+    }
   }
 
   /**
@@ -239,6 +253,10 @@ class WebTransportCapsules {
       );
       if (pending) this.drainWrites();
     }
+    if (this._awaitingInitialLimits) {
+      this._gotMaxData = true;
+      this.#checkInitialLimitsComplete();
+    }
   }
 
   /**
@@ -264,6 +282,10 @@ class WebTransportCapsules {
       maxOpenStreams,
     );
     this.sessionControlable.trySendingUnidirectionalStreams();
+    if (this._awaitingInitialLimits) {
+      this._gotMaxStreamsUni = true;
+      this.#checkInitialLimitsComplete();
+    }
   }
 
   /**
@@ -275,6 +297,10 @@ class WebTransportCapsules {
       maxOpenStreams,
     );
     this.sessionControlable.trySendingBidirectionalStreams();
+    if (this._awaitingInitialLimits) {
+      this._gotMaxStreamsBi = true;
+      this.#checkInitialLimitsComplete();
+    }
   }
 
   /**
@@ -376,6 +402,17 @@ class WebTransportCapsules {
             curBufOffset: 0,
           } :
           undefined;
+      if (
+        caps._awaitingInitialLimits &&
+        startcapsule &&
+        type !== WebTransportCapsules.PADDING &&
+        type !== WebTransportCapsules.WT_MAX_DATA &&
+        type !== WebTransportCapsules.WT_MAX_STREAMS_BIDI &&
+        type !== WebTransportCapsules.WT_MAX_STREAMS_UNIDI
+      ) {
+        caps._awaitingInitialLimits = false;
+        caps.sessionControlable.notifyReady?.();
+      }
       switch (type) {
         case WebTransportCapsules.PADDING:
           // Only padding do nothing

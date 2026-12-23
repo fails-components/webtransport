@@ -7,7 +7,7 @@ import { Http3WebTransportSocket } from './socket.js'
 const log = logger(`webtransport:Http3WebTransportServerSocket(${process.pid})`)
 
 /**
- * @typedef {import('../../../main/lib/webtransportbase.js').HttpWebTransportInit & {
+ * @typedef {import('../../main/lib/webtransportbase.js').HttpWebTransportInit & {
  *   quicheNodeSocketOptions?: import('node:dgram').SocketOptions
  * }} Http3QuicheServerWebTransportInit
  */

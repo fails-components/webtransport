@@ -64,6 +64,7 @@ const kNilDatagramId = 0n;
  * @property {(this: NativeWebTransportSessionControl, code: number, reason: string | undefined) => void}
  *   onwtsessionclose Callback for incoming close capsules.
  * @property {bigint | null} id The session ID, if determined.
+ * @property {Promise<void>} opened Resolves when the session finishes startup.
  * @property {Promise<void>} closed Resolves when the session is closed.
  * @property {(code: number, reason: string | undefined) => void} closeWebtransportSessionStream
  *   Closes the session control stream.
@@ -160,6 +161,7 @@ const kNilDatagramId = 0n;
  * @property {StreamControlable} streamSessionControl Controls the underlying capsule stream.
  * @property {() => void} trySendingUnidirectionalStreams Attempts to open pending unidirectional streams.
  * @property {() => void} trySendingBidirectionalStreams Attempts to open pending bidirectional streams.
+ * @property {() => void} [notifyReady] Marks the capsule transport startup complete.
  * @property {boolean} blocked Whether writes are currently blocked.
  */
 
@@ -228,6 +230,9 @@ class CapsuleWebTransportSession {
 
     closed: false,
 
+    /** @type {PromiseWithResolvers<void>} */
+    openedPromise: PromiseWithResolvers(),
+
     /** @type {OnDatagramCallback | undefined} */
     ondatagram: undefined,
     /** @type {OnWTSessionCloseCallback | undefined} */
@@ -265,6 +270,9 @@ class CapsuleWebTransportSession {
   }) {
     const inner = this.#inner;
     inner.capsParser = createParser(this, this.#capsParserControlable);
+    if (!inner.capsParser.initialParametersMandatory()) {
+      inner.openedPromise.resolve();
+    }
     inner.isclient = isclient;
     inner.flowController = new FlowController({
       tocontrol: this.#flowControlable,
@@ -302,6 +310,11 @@ class CapsuleWebTransportSession {
   /** @param {WebTransportCapsules} wtCapsules */
   [kSetCapsules](wtCapsules) {
     this.#inner.wtCapsules = wtCapsules;
+  }
+
+  /** @returns {Promise<void>} */
+  get opened() {
+    return this.#inner.openedPromise.promise;
   }
 
   #maySendInitialParameters() {
@@ -371,7 +384,7 @@ class CapsuleWebTransportSession {
       inner.streamIdMngrUni.canOpenNextOutgoingStream()
     ) {
       const streamid = inner.streamIdMngrUni.getNextOutgoingStreamId();
-      const item = inner.orderUniStreams.pop();
+      const item = inner.orderUniStreams.shift();
       if (!item) {
         throw new ERR_INVALID_STATE('Expected item in orderUniStreams');
       }
@@ -485,7 +498,7 @@ class CapsuleWebTransportSession {
       inner.streamIdMngrBi.canOpenNextOutgoingStream()
     ) {
       const streamid = inner.streamIdMngrBi.getNextOutgoingStreamId();
-      const item = inner.orderBiStreams.pop();
+      const item = inner.orderBiStreams.shift();
       if (!item) {
         throw new ERR_INVALID_STATE('Expected item in orderBiStreams');
       }
@@ -744,6 +757,7 @@ class CapsuleWebTransportSession {
      */
     function receiveClose({ code, reason }) {
       // Called in case of failure in parsing or flowcontrol
+      inner.openedPromise.resolve();
       inner.onwtsessionclose?.call(session, code, reason);
     }
 
@@ -753,6 +767,10 @@ class CapsuleWebTransportSession {
      */
     function receiveError(error) {
       inner.onerror?.call(session, error);
+    }
+
+    function notifyReady() {
+      inner.openedPromise.resolve();
     }
 
     function trySendingBidirectionalStreams() {
@@ -795,6 +813,7 @@ class CapsuleWebTransportSession {
       receiveNewStream,
       trySendingBidirectionalStreams,
       trySendingUnidirectionalStreams,
+      notifyReady,
       get receiveWindowSize() {
         return inner.flowController?.receiveWindowSize ?? 0n;
       },
