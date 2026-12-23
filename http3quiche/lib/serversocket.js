@@ -7,9 +7,10 @@ import { Http3WebTransportSocket } from './socket.js'
 const log = logger(`webtransport:Http3WebTransportServerSocket(${process.pid})`)
 
 /**
- * @typedef {import('../../main/lib/webtransportbase.js').HttpWebTransportInit & {
+ * @typedef {import('@fails-components/webtransport-common').HttpWebTransportInit & {
  *   quicheNodeSocketOptions?: import('node:dgram').SocketOptions
  * }} Http3QuicheServerWebTransportInit
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpServerLike} HttpServerLike
  */
 
 export class Http3WebTransportServerSocket extends Http3WebTransportSocket {
@@ -22,7 +23,7 @@ export class Http3WebTransportServerSocket extends Http3WebTransportSocket {
     if (typeof port === 'undefined') port = 443
     this.port = Number(port)
     this.host = args?.host || 'localhost'
-    /** @type {import('@fails-components/webtransport-common/internal').HttpServerLike} */
+    /** @type {HttpServerLike} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 

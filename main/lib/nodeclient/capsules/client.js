@@ -50,6 +50,7 @@ export class Http2WebTransportClient {
     if (typeof port === 'undefined') port = 443
     this.port = Number(port)
     this.hostname = args?.host || 'localhost'
+    /** @type {import('@fails-components/webtransport-common/internal').NativeClientOptions['serverCertificateHashes']} */
     this.serverCertificateHashes = args?.serverCertificateHashes || undefined
     this.protocols = args?.protocols || []
     this.localPort = Number(args?.localPort) || undefined
@@ -91,7 +92,7 @@ export class Http2WebTransportClient {
         ArrayPrototypeSome(
           this.serverCertificateHashes,
           (
-            /** @type {import('../../webtransportbase.js').WebTransportHash} */ el
+            /** @type {import('@fails-components/webtransport-common').WebTransportHash} */ el
           ) => {
             if (el.algorithm !== 'sha-256') return false
             const cbytes = ArrayPrototypeMap(

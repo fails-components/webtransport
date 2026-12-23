@@ -32,7 +32,7 @@ const loadNodeNativeServer = async () => {
  * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportSessionControl} NativeWebTransportSessionControl
  * @typedef {import('@fails-components/webtransport-common/internal').NativeWebTransportSessionStreamCreator} NativeWebTransportSessionStreamCreator
  * @typedef {import('@fails-components/webtransport-common/internal').HttpWTSessionVisitorEventCurrent} HttpWTSessionVisitorEventCurrent
- * @typedef {import('./webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('@fails-components/webtransport-common').HttpWebTransportInit} HttpWebTransportInit
  */
 
 /**

@@ -13,8 +13,8 @@
  * @typedef {import('@fails-components/webtransport-common').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('@fails-components/webtransport-common').WebTransportReceiveStreamStats} WebTransportReceiveStreamStats
  * @typedef {import('@fails-components/webtransport-common').WebTransportReceiveStream} WebTransportReceiveStream
- * @typedef {import('./webtransportbase.js').WebTransportHash} WebTransportHash
- * @typedef {import('./webtransportbase.js').WebTransportOptions} WebTransportOptions
+ * @typedef {import('@fails-components/webtransport-common').WebTransportHash} WebTransportHash
+ * @typedef {import('@fails-components/webtransport-common').WebTransportOptions} WebTransportOptions
  * @typedef {import('@fails-components/webtransport-common').WebTransportReliabilityMode} WebTransportReliabilityMode
  * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
  *

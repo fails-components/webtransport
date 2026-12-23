@@ -1,15 +1,13 @@
 import { createWebTransportSession } from '@fails-components/webtransport-common'
 import {
+  WebTransportBase,
+  kCreateClient,
+  kStartUpConnection,
   HttpClient,
   kSetSessionSetter,
   konInitialError,
   logger
 } from '@fails-components/webtransport-common/internal'
-import {
-  WebTransportBase,
-  kCreateClient,
-  kStartUpConnection
-} from '../webtransportbase.js'
 import { Http2WebTransportClient } from './capsules/index.js'
 import { loadQuiche } from '../quicheloader.js'
 import {
@@ -32,7 +30,7 @@ if (nodeNativeAvailable) {
 
 /**
  * @typedef {import('@fails-components/webtransport-common/internal').WebTransportSessionImpl} WebTransportSessionImpl
- * @typedef {import('../webtransportbase.js').WebTransport} WebTransportInterface
+ * @typedef {import('@fails-components/webtransport-common').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */
@@ -69,7 +67,7 @@ export class WebTransport extends WebTransportBase {
   }
 
   /**
-   * @param {import('../webtransportbase.js').HttpWebTransportInit} args
+   * @param {import('@fails-components/webtransport-common').HttpWebTransportInit} args
    * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
   [kCreateClient](args) {

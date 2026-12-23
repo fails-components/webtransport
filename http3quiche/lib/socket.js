@@ -95,7 +95,7 @@ globalThis.FAILSVerifyProof = (
 
 export class Http3WebTransportSocket {
   /**
-   * @param {import('../../main/lib/webtransportbase.js').HttpWebTransportInit|undefined} args
+   * @param {import('@fails-components/webtransport-common').HttpWebTransportInit|undefined} args
    */
   // eslint-disable-next-line no-unused-vars
   constructor(args) {

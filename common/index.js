@@ -76,4 +76,8 @@ module.exports = {
  * @typedef {import('./lib/stream.js').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('./lib/stream.js').WebTransportReceiveStreamStats} WebTransportReceiveStreamStats
  * @typedef {import('./lib/stream.js').WebTransportReceiveStream} WebTransportReceiveStream
+ * @typedef {import('./lib/webtransportbase.js').WebTransportHash} WebTransportHash
+ * @typedef {import('./lib/webtransportbase.js').WebTransportOptions} WebTransportOptions
+ * @typedef {import('./lib/webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('./lib/webtransportbase.js').WebTransport} WebTransport
  */

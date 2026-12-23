@@ -1,13 +1,11 @@
 import {
-  WebTransportBase,
-  kCreateClient,
-  kStartUpConnection
-} from '../webtransportbase.js'
-import {
   createWebTransportSession,
   WebTransportError
 } from '@fails-components/webtransport-common'
 import {
+  WebTransportBase,
+  kCreateClient,
+  kStartUpConnection,
   HttpClient,
   kSetSessionSetter,
   konInitialError,
@@ -18,13 +16,13 @@ import { Http2WebTransportBrowser } from './browser.js'
 const log = logger(`webtransport:browser()`)
 
 /**
- * @typedef {import('../webtransportbase.js').WebTransport} WebTransport
+ * @typedef {import('@fails-components/webtransport-common').WebTransport} WebTransport
  * @typedef {import('@fails-components/webtransport-common').WebTransportSession} WebTransportSession
  * @typedef {import('@fails-components/webtransport-common').WebTransportCloseInfo} WebTransportCloseInfo
  * @typedef {import('@fails-components/webtransport-common').WebTransportBidirectionalStream} WebTransportBidirectionalStream
- * @typedef {import('@fails-components/webtransport-common').WebTransportSendStream} WebTransportSendStream
+ * @typedef {import('@fails-components/webtransport-common/dist/lib/stream.js').WebTransportSendStream} WebTransportSendStream
  * @typedef {import('@fails-components/webtransport-common').WebTransportSendStreamOptions} WebTransportSendStreamOptions
- * @typedef {import('@fails-components/webtransport-common').WebTransportSendGroup} WebTransportSendGroup
+ * @typedef {import('@fails-components/webtransport-common/dist/lib/stream.js').WebTransportSendGroup} WebTransportSendGroup
  * @typedef {import('@fails-components/webtransport-common/internal').WebTransportSessionImpl} WebTransportSessionImpl
  */
 
@@ -60,13 +58,13 @@ if (globalThis.WebTransport) {
 }
 
 /**
- * @typedef {import('../webtransportbase.js').WebTransport} WebTransportInterface
+ * @typedef {import('@fails-components/webtransport-common').WebTransport} WebTransportInterface
  *
  * @implements {WebTransportInterface}
  */
 export class WebTransportPonyfill extends WebTransportBase {
   /**
-   * @param{{client: HttpClient, sessionint: WebTransportSessionImpl, ourl: URL}} args
+   * @param {{client: HttpClient, sessionint: WebTransportSessionImpl, ourl: URL}} args
    */
   [kStartUpConnection]({ client, sessionint, ourl }) {
     const path = ourl.pathname + (ourl.search ?? '')
@@ -84,7 +82,7 @@ export class WebTransportPonyfill extends WebTransportBase {
   }
 
   /**
-   * @param{import('../webtransportbase.js').HttpWebTransportInit} args
+   * @param{import('@fails-components/webtransport-common').HttpWebTransportInit} args
    * @return {{sessionint: WebTransportSessionImpl, client: HttpClient}}
    */
   [kCreateClient](args) {
@@ -115,7 +113,7 @@ export class WebTransportPonyfill extends WebTransportBase {
 export class WebTransportPolyfill {
   /**
    * @param {string} url
-   * @param {import('../webtransportbase.js').WebTransportOptions} [args]
+   * @param {import('@fails-components/webtransport-common').WebTransportOptions} [args]
    */
   constructor(url, args) {
     this.curtype = 'native'
@@ -235,7 +233,7 @@ export class WebTransportPolyfill {
     } else {
       initiateFallback()
     }
-    /** @type {import('@fails-components/webtransport-common').WebTransportDatagramDuplexStream} */
+    /** @type {import('@fails-components/webtransport-common/dist/lib/session.js').WebTransportDatagramDuplexStream} */
     // @ts-ignore
     this.datagrams = {
       // @ts-ignore

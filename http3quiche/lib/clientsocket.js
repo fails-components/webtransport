@@ -6,9 +6,14 @@ import { Http3WebTransportSocket } from './socket.js'
 
 const log = logger(`webtransport:Http3WebTransportClientSocket(${process.pid})`)
 
+/**
+ * @typedef {import('@fails-components/webtransport-common').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('@fails-components/webtransport-common/internal').HttpClient} HttpClient
+ */
+
 export class Http3WebTransportClientSocket extends Http3WebTransportSocket {
   /**
-   * @param {import('../../main/lib/webtransportbase.js').HttpWebTransportInit} args
+   * @param {HttpWebTransportInit} args
    */
   constructor(args) {
     super(args)
@@ -18,7 +23,7 @@ export class Http3WebTransportClientSocket extends Http3WebTransportSocket {
     this.host = args?.host || 'localhost'
     this.localPort = args?.localPort
     this.forceIpv6 = args?.forceIpv6 || false
-    /** @type {import('@fails-components/webtransport-common/internal').HttpClient} */
+    /** @type {HttpClient} */
     // @ts-ignore
     this.jsobj = undefined // the transport will set this
 

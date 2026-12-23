@@ -3,14 +3,20 @@
 const { HttpClient, kSetSessionSetter } = require('./lib/client.js');
 const { kState, konInitialError } = require('./lib/session.js');
 const { HttpWTStream } = require('./lib/stream.js');
+const { WebTransportBase,
+        kCreateClient,
+        kStartUpConnection } = require('./lib/webtransportbase.js');
 const { logger } = require('./lib/utils.js');
 
 module.exports = {
   HttpClient,
+  kCreateClient,
+  kStartUpConnection,
   kSetSessionSetter,
   kState,
   konInitialError,
   HttpWTStream,
+  WebTransportBase,
   logger,
 };
 
@@ -43,4 +49,7 @@ module.exports = {
  * @typedef {import('./lib/stream.js').StreamWriter} StreamWriter
  * @typedef {import('./lib/stream.js').NativeWebTransportStream} NativeWebTransportStream
  * @typedef {import('./lib/utils.js').Logger} Logger
+ * @typedef {import('./lib/webtransportbase.js').WebTransportOptions} WebTransportOptions
+ * @typedef {import('./lib/webtransportbase.js').HttpWebTransportInit} HttpWebTransportInit
+ * @typedef {import('./lib/webtransportbase.js').WebTransport} WebTransport
  */
