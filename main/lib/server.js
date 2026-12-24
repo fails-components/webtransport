@@ -5,11 +5,11 @@ import {
 } from '@fails-components/webtransport-common'
 import { logger } from '@fails-components/webtransport-common/internal'
 import { Http2WebTransportServer } from './nodeserver/http2node/index.js'
-import { loadQuiche } from './quicheloader.js'
 import {
   loadNodeNativeServer as loadNodeNativeServerModule,
+  loadQuiche,
   nodeNativeAvailable
-} from './nodenativeloader.js'
+} from './libloaders/index.js'
 import { isIPv4 } from 'net'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)

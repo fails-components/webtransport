@@ -24,15 +24,15 @@ async function loadNodeNative(importer) {
 }
 
 /**
- * @returns {Promise<typeof import('./nodeclient/http3native/index.js') | undefined>}
+ * @returns {Promise<typeof import('../nodeclient/http3native/index.js') | undefined>}
  */
 export function loadNodeNativeClient() {
-  return loadNodeNative(() => import('./nodeclient/http3native/index.js'))
+  return loadNodeNative(() => import('../nodeclient/http3native/index.js'))
 }
 
 /**
- * @returns {Promise<typeof import('./nodeserver/http3native/index.js') | undefined>}
+ * @returns {Promise<typeof import('../nodeserver/http3native/index.js') | undefined>}
  */
 export function loadNodeNativeServer() {
-  return loadNodeNative(() => import('./nodeserver/http3native/index.js'))
+  return loadNodeNative(() => import('../nodeserver/http3native/index.js'))
 }

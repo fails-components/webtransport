@@ -9,11 +9,11 @@ import {
   logger
 } from '@fails-components/webtransport-common/internal'
 import { Http2WebTransportClient } from './capsules/index.js'
-import { loadQuiche } from '../quicheloader.js'
 import {
   loadNodeNativeClient,
+  loadQuiche,
   nodeNativeAvailable
-} from '../nodenativeloader.js'
+} from '../libloaders/index.js'
 
 const log = logger(`webtransportnode(${process?.pid})`)
 
