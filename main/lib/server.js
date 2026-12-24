@@ -4,17 +4,17 @@ import {
   WebTransportError
 } from '@fails-components/webtransport-common'
 import { logger } from '@fails-components/webtransport-common/internal'
-import { Http2WebTransportServer } from './nodeserver/http2node/index.js'
+import { Http2WebTransportServer } from '@fails-components/webtransport-nodeserver/http2node'
 import {
   loadNodeNativeServer as loadNodeNativeServerModule,
   loadQuiche,
   nodeNativeAvailable
-} from './libloaders/index.js'
+} from '@fails-components/webtransport-libloaders'
 import { isIPv4 } from 'net'
 
 const log = logger(`webtransport:httpserver(${process?.pid})`)
 
-/** @type {typeof import('./nodeserver/http3native/index.js').Http3WebTransportServerNative} */
+/** @type {typeof import('@fails-components/webtransport-nodeserver/http3native').Http3WebTransportServerNative} */
 let Http3WebTransportServerNative
 let nodeNativeLoaded = false
 const loadNodeNativeServer = async () => {
@@ -36,40 +36,8 @@ const loadNodeNativeServer = async () => {
  */
 
 /**
- * @typedef {Object} NativeServerOptions
- * @property {string | number | 443} port
- * @property {string} [secret]
- * @property {string} host
- * @property {string | string[]} cert
- * @property {string} [certhttp2]
- * @property {string | string[]} privKey
- * @property {string} [privKeyhttp2]
- * @property {number} [initialBidirectionalSendStreams]
- * @property {number} [initialBidirectionalReceiveStreams]
- * @property {number} [initialUnidirectionalSendStreams]
- * @property {number} [initialUnidirectionalReceiveStreams]
- * @property {number} [initialStreamFlowControlWindow]
- * @property {boolean} [streamShouldAutoTuneReceiveWindow]
- * @property {number} [streamFlowControlWindowSizeLimit]
- * @property {number} [initialSessionFlowControlWindow]
- * @property {boolean} [sessionShouldAutoTuneReceiveWindow]
- * @property {number} [sessionFlowControlWindowSizeLimit]
- * @property {number} [initialBidirectionalStreams]
- * @property {number} [initialUnidirectionalStreams]
- */
-
-/**
- * @typedef {Object} NativeFinishSessionRequest
- * @property {string} path
- * @property {import('http2').IncomingHttpHeaders} header
- * @property {string} peerAddress
- * @property {import('http2').ServerHttp2Stream} session
- * @property {number} status
- * @property {'capsule' | 'websocket' | 'websocketoverhttp1' | 'http3'} protocol
- * @property {Buffer} [head]
- * @property {object} [userData]
- * @property {object} [transportPrivate]
- * @property {string} [selectedProtocol]
+ * @typedef {import('@fails-components/webtransport-nodeserver/http2node').NativeServerOptions} NativeServerOptions
+ * @typedef {import('@fails-components/webtransport-nodeserver/http2node').NativeFinishSessionRequest} NativeFinishSessionRequest
  */
 
 /**

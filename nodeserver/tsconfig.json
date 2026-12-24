@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "extends": "../tsconfig.base.json",
+  "include": ["lib"],
+  "exclude": [
+    "test/testinone.js"
+  ]
+}

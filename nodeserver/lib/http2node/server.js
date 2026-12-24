@@ -43,9 +43,46 @@ const {
  * @typedef {import('@fails-components/webtransport-capsules').CapsParserControlable} CapsParserControlable
  */
 
+/**
+ * @typedef {Object} NativeServerOptions
+ * @property {string | number | 443} port
+ * @property {string} [secret]
+ * @property {string} host
+ * @property {string | string[]} cert
+ * @property {string} [certhttp2]
+ * @property {string | string[]} privKey
+ * @property {string} [privKeyhttp2]
+ * @property {number} [initialBidirectionalSendStreams]
+ * @property {number} [initialBidirectionalReceiveStreams]
+ * @property {number} [initialUnidirectionalSendStreams]
+ * @property {number} [initialUnidirectionalReceiveStreams]
+ * @property {number} [initialStreamFlowControlWindow]
+ * @property {boolean} [streamShouldAutoTuneReceiveWindow]
+ * @property {number} [streamFlowControlWindowSizeLimit]
+ * @property {number} [initialSessionFlowControlWindow]
+ * @property {boolean} [sessionShouldAutoTuneReceiveWindow]
+ * @property {number} [sessionFlowControlWindowSizeLimit]
+ * @property {number} [initialBidirectionalStreams]
+ * @property {number} [initialUnidirectionalStreams]
+ */
+
+/**
+ * @typedef {Object} NativeFinishSessionRequest
+ * @property {string} path
+ * @property {import('http2').IncomingHttpHeaders} header
+ * @property {string} peerAddress
+ * @property {import('http2').ServerHttp2Stream} session
+ * @property {number} status
+ * @property {'capsule' | 'websocket' | 'websocketoverhttp1' | 'http3'} protocol
+ * @property {Buffer} [head]
+ * @property {object} [userData]
+ * @property {object} [transportPrivate]
+ * @property {string} [selectedProtocol]
+ */
+
 export class Http2WebTransportServer {
   /**
-   * @param {import('../../server.js').NativeServerOptions} args
+   * @param {NativeServerOptions} args
    */
   constructor(args) {
     let port = args?.port
@@ -543,7 +580,7 @@ export class Http2WebTransportServer {
   }
 
   /**
-   * @param {import('../../server.js').NativeFinishSessionRequest} args
+   * @param {NativeFinishSessionRequest} args
    */
   finishSessionRequest({
     header,

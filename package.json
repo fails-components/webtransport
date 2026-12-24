@@ -55,8 +55,11 @@
     "capsule",
     "common",
     "http3quiche",
+    "libloaders",
     "main",
     "nodebackports",
+    "nodeclient",
+    "nodeserver",
     "test"
   ],
   "overrides": {

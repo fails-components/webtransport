@@ -3,6 +3,9 @@
     "references": [
       { "path": "capsule" },
       { "path": "common" },
+      { "path": "libloaders" },
+      { "path": "nodeclient" },
+      { "path": "nodeserver" },
       { "path": "main" },
       { "path": "http3quiche" }
     ],

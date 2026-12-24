@@ -1,0 +1,55 @@
+{
+  "name": "@fails-components/webtransport-nodeclient",
+  "version": "1.6.14",
+  "description": "Internal client implementations for webtransport on @fails-components/webtransport",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/webtransport.node.d.ts",
+      "default": "./lib/webtransport.node.js"
+    },
+    "./http3native": {
+      "types": "./dist/lib/http3native/index.d.ts",
+      "default": "./lib/http3native/index.js"
+    },
+    "./capsules": {
+      "types": "./dist/lib/capsules/index.d.ts",
+      "default": "./lib/capsules/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "commonjs",
+  "types": "./dist/lib/webtransport.node.d.ts",
+  "scripts": {
+    "lint": "eslint lib"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fails-components/webtransport.git"
+  },
+  "keywords": [
+    "webtransport"
+  ],
+  "author": "Marten Richter",
+  "license": "(BSD-3-Clause AND MIT)",
+  "bugs": {
+    "url": "https://github.com/fails-components/webtransport/issues"
+  },
+  "homepage": "https://github.com/fails-components/webtransport/tree/master/nodeclient#readme",
+  "dependencies": {
+    "@fails-components/webtransport-capsules": "=1.6.14",
+    "@fails-components/webtransport-common": "=1.6.14",
+    "@fails-components/webtransport-libloaders": "=1.6.14",
+    "@fails-components/webtransport-node-backports": "=1.6.14"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^24.1.0",
+    "eslint": "^10.13.0",
+    "eslint-plugin-jsdoc": "^65.4.2",
+    "eslint-plugin-regexp": "^3.3.1",
+    "typescript": "^7.0.2"
+  }
+}

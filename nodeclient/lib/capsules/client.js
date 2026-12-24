@@ -1,18 +1,6 @@
-import { connect, constants as http2constants } from 'node:http2'
-import { logger } from '@fails-components/webtransport-common/internal'
-import {
-  createCapsuleWebtransportSession,
-  SETTINGS_WT_INITIAL_MAX_DATA,
-  SETTINGS_WT_ENABLED,
-  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE,
-  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
-  SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
-  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
-  SETTINGS_WT_SET,
-  createWebTransportInit
-} from '@fails-components/webtransport-capsules'
-import { primordials } from '@fails-components/webtransport-node-backports'
+'use strict';
 
+const { primordials } = require('@fails-components/webtransport-node-backports');
 const {
   ArrayBufferIsView,
   ArrayPrototypeJoin,
@@ -27,122 +15,142 @@ const {
   Error,
   Number,
   NumberParseInt,
-  StringPrototypeReplace,
+  RegExpPrototypeSymbolReplace,
   StringPrototypeSplit,
   TypedArrayPrototypeGetBuffer,
   TypedArrayPrototypeGetByteLength,
   TypedArrayPrototypeGetByteOffset,
-  Uint8Array
-} = primordials
+  Uint8Array,
+} = primordials;
 
-const log = logger(`webtransport:http2:node:client(${process?.pid})`)
+const { Buffer } = require('node:buffer');
+const { connect, constants: http2constants } = require('node:http2');
+const { clearInterval, setInterval } = require('node:timers');
+const { logger } = require('@fails-components/webtransport-common/internal');
+const {
+  createCapsuleWebtransportSession,
+  SETTINGS_WT_INITIAL_MAX_DATA,
+  SETTINGS_WT_ENABLED,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_BIDI_REMOTE,
+  SETTINGS_WT_INITIAL_MAX_STREAM_DATA_UNI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI,
+  SETTINGS_WT_INITIAL_MAX_STREAMS_UNI,
+  SETTINGS_WT_SET,
+  createWebTransportInit,
+} = require('@fails-components/webtransport-capsules');
+
+const log = logger(`webtransport:http2:node:client(${process?.pid})`);
 
 /**
  * @typedef {import('@fails-components/webtransport-capsules').CapsParserControlable} CapsParserControlable
  */
 
-export class Http2WebTransportClient {
+class Http2WebTransportClient {
   /**
    * @param {import('@fails-components/webtransport-common/internal').NativeClientOptions} args
    */
   constructor(args) {
-    let port = args?.port
-    if (typeof port === 'undefined') port = 443
-    this.port = Number(port)
-    this.hostname = args?.host || 'localhost'
-    /** @type {import('@fails-components/webtransport-common/internal').NativeClientOptions['serverCertificateHashes']} */
-    this.serverCertificateHashes = args?.serverCertificateHashes || undefined
-    this.protocols = args?.protocols || []
-    this.localPort = Number(args?.localPort) || undefined
-    this.allowPooling = args?.allowPooling || false
-    this.forceIpv6 = args?.forceIpv6 || false
+    let port = args?.port;
+    if (typeof port === 'undefined') port = 443;
+    this.port = Number(port);
+    this.hostname = args?.host || 'localhost';
+    /**
+     * @type {import('@fails-components/webtransport-common/internal')
+     *   .NativeClientOptions['serverCertificateHashes']}
+     */
+    this.serverCertificateHashes = args?.serverCertificateHashes || undefined;
+    this.protocols = args?.protocols || [];
+    this.localPort = Number(args?.localPort) || undefined;
+    this.allowPooling = args?.allowPooling || false;
+    this.forceIpv6 = args?.forceIpv6 || false;
     this.initialStreamFlowControlWindow =
-      args?.initialStreamFlowControlWindow || 16 * 1024 // 16 KB
+      args?.initialStreamFlowControlWindow || 16 * 1024; // 16 KB
     this.initialSessionFlowControlWindow =
-      args?.initialSessionFlowControlWindow || 16 * 1024 // 16 KB
+      args?.initialSessionFlowControlWindow || 16 * 1024; // 16 KB
 
     this.initialBidirectionalStreams =
-      args?.initialBidirectionalSendStreams || 100
+      args?.initialBidirectionalSendStreams || 100;
     this.initialUnidirectionalStreams =
-      args?.initialUnidirectionalSendStreams || 100
+      args?.initialUnidirectionalSendStreams || 100;
 
     this.streamShouldAutoTuneReceiveWindow =
-      args.streamShouldAutoTuneReceiveWindow || true
+      args.streamShouldAutoTuneReceiveWindow || true;
     this.streamFlowControlWindowSizeLimit =
-      args?.streamFlowControlWindowSizeLimit || 6 * 1024 * 1024
+      args?.streamFlowControlWindowSizeLimit || 6 * 1024 * 1024;
 
     this.sessionShouldAutoTuneReceiveWindow =
-      args.sessionShouldAutoTuneReceiveWindow || true
+      args.sessionShouldAutoTuneReceiveWindow || true;
     this.sessionFlowControlWindowSizeLimit =
-      args?.sessionFlowControlWindowSizeLimit || 15 * 1024 * 1024
+      args?.sessionFlowControlWindowSizeLimit || 15 * 1024 * 1024;
     /** @type {import('@fails-components/webtransport-common/internal').HttpClient} */
     // @ts-ignore
-    this.jsobj = undefined // the transport will set this
-    this.connected = false
+    this.jsobj = undefined; // The transport will set this
+    this.connected = false;
   }
 
   createTransport() {
     /**
      * @param {string} hostname
      * @param {import('node:tls').PeerCertificate} cert
-     * */
+     * @returns {boolean}
+     */
     const webTransportVerifier = (hostname, cert) => {
       if (
         this.serverCertificateHashes &&
         ArrayPrototypeSome(
           this.serverCertificateHashes,
           (
-            /** @type {import('@fails-components/webtransport-common').WebTransportHash} */ el
+            /** @type {import('@fails-components/webtransport-common').WebTransportHash} */ el,
           ) => {
-            if (el.algorithm !== 'sha-256') return false
+            if (el.algorithm !== 'sha-256') return false;
             const cbytes = ArrayPrototypeMap(
               StringPrototypeSplit(cert.fingerprint256, ':'),
-              (/** @type {string} */ part) => NumberParseInt(part, 16)
-            )
-            let val
+              (/** @type {string} */ part) => NumberParseInt(part, 16),
+            );
+            let val;
             if (Buffer.isBuffer(el.value)) {
-              val = el.value
+              val = el.value;
             } else if (ArrayBufferIsView(el.value)) {
               if (el.value instanceof DataView) {
                 val = new Uint8Array(
                   DataViewPrototypeGetBuffer(el.value),
                   DataViewPrototypeGetByteOffset(el.value),
-                  DataViewPrototypeGetByteLength(el.value)
-                )
+                  DataViewPrototypeGetByteLength(el.value),
+                );
               } else {
                 val = new Uint8Array(
                   TypedArrayPrototypeGetBuffer(el.value),
                   TypedArrayPrototypeGetByteOffset(el.value),
-                  TypedArrayPrototypeGetByteLength(el.value)
-                )
+                  TypedArrayPrototypeGetByteLength(el.value),
+                );
               }
             } else {
-              val = new Uint8Array(el.value)
+              val = new Uint8Array(el.value);
             }
-            const valLen = TypedArrayPrototypeGetByteLength(val)
-            if (cbytes.length !== valLen) return false
+            const valLen = TypedArrayPrototypeGetByteLength(val);
+            if (cbytes.length !== valLen) return false;
             for (let i = 0; i < valLen; i++) {
-              if (val[i] !== cbytes[i]) return false
+              if (val[i] !== cbytes[i]) return false;
             }
-            const curdate = new Date()
+            const curdate = new Date();
 
             if (
               new Date(cert.valid_from) > curdate ||
               new Date(cert.valid_to) < curdate
             )
-              return false
+              return false;
 
             const difference =
               DatePrototypeGetTime(new Date(cert.valid_to)) -
-              DatePrototypeGetTime(new Date(cert.valid_from))
-            if (difference > 1000 * 60 * 60 * 24 * 14) return false // no more than 14 days spec says.
-            return true
-          }
+              DatePrototypeGetTime(new Date(cert.valid_from));
+            if (difference > 1000 * 60 * 60 * 24 * 14) return false; // No more than 14 days spec says.
+            return true;
+          },
         )
       )
-        return true
-      else return false
-    }
+        return true;
+      return false;
+    };
     const http2Options = {
       settings: {
         enableConnectProtocol: true,
@@ -155,109 +163,109 @@ export class Http2WebTransportClient {
           [SETTINGS_WT_INITIAL_MAX_STREAMS_UNI]:
             this.initialUnidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_UNI
           [SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI]:
-            this.initialBidirectionalStreams // SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
-        }
+            this.initialBidirectionalStreams, // SETTINGS_WT_INITIAL_MAX_STREAMS_BIDI
+        },
       },
       remoteCustomSettings: SETTINGS_WT_SET,
       localPort: this.localPort,
       // TODO: REMOVE BEFORE RELEASE; UNSAFE SETTING
-      rejectUnauthorized: !this.serverCertificateHashes
-    }
+      rejectUnauthorized: !this.serverCertificateHashes,
+    };
     if (this.serverCertificateHashes)
       // @ts-ignore
-      http2Options.checkServerIdentity = webTransportVerifier
+      http2Options.checkServerIdentity = webTransportVerifier;
 
     // @ts-ignore
     this.clientInt = connect(
       'https://' + this.hostname + ':' + this.port,
-      http2Options
-    )
+      http2Options,
+    );
 
     /** @type {NodeJS.Timeout|undefined} */
-    let pingsender
+    let pingsender;
 
     this.clientInt.on('close', () => {
-      if (pingsender) clearInterval(pingsender)
-    })
+      if (pingsender) clearInterval(pingsender);
+    });
 
-    let authfail = false
+    let authfail = false;
     this.clientInt.socket.on('secureConnect', () => {
       /** @type {import('node:tls').TLSSocket} */
       // @ts-ignore
-      const oursocket = this.clientInt?.socket
-      if (!oursocket) throw new Error('Can not get http2 TLSSocket')
+      const oursocket = this.clientInt?.socket;
+      if (!oursocket) throw new Error('Can not get http2 TLSSocket');
       // @ts-ignore
       if (!oursocket.authorized) {
-        // ok last hope we have hashes
+        // Ok last hope we have hashes
         if (this.serverCertificateHashes) {
           if (
             !webTransportVerifier(this.hostname, oursocket.getPeerCertificate())
           ) {
             this.clientInt?.destroy(
               undefined,
-              http2constants.NGHTTP2_REFUSED_STREAM
-            )
-            log('Certificate hash does not match')
-            authfail = true
+              http2constants.NGHTTP2_REFUSED_STREAM,
+            );
+            log('Certificate hash does not match');
+            authfail = true;
             this.jsobj.onClientConnected({
-              success: false
-            })
+              success: false,
+            });
           } else {
-            oursocket.authorized = true
+            oursocket.authorized = true;
           }
         } else {
           this.clientInt?.destroy(
             new Error('Certificate not authorized'),
-            http2constants.NGHTTP2_REFUSED_STREAM
-          )
-          authfail = true
-          log('Certificate not authorized')
+            http2constants.NGHTTP2_REFUSED_STREAM,
+          );
+          authfail = true;
+          log('Certificate not authorized');
           this.jsobj.onClientConnected({
-            success: false
-          })
+            success: false,
+          });
         }
       }
-    })
-    this.connected = false
-    // eslint-disable-next-line no-unused-vars
+    });
+    this.connected = false;
+
     this.clientInt.on('connect', (session, socket) => {
       if (!authfail) {
-        this.connected = true
+        this.connected = true;
         this.jsobj.onClientConnected({
-          success: true
-        })
-        let rtt = 100
-        let adjust = 1
-        // ok we got a session and want to measure RTT
+          success: true,
+        });
+        let rtt = 100;
+        let adjust = 1;
+        // Ok we got a session and want to measure RTT
         const pingupdater = () => {
           if (this.clientInt && !this.clientInt.closed) {
-            // eslint-disable-next-line no-unused-vars
+
             this.clientInt.ping((err, duration, payload) => {
               if (!err) {
-                rtt = adjust * duration + (1 - adjust) * rtt
-                adjust = 0.2
+                rtt = adjust * duration + (1 - adjust) * rtt;
+                adjust = 0.2;
                 // @ts-ignore
-                this.clientInt.WTrtt = rtt
+                this.clientInt.WTrtt = rtt;
               }
-            })
+            });
           } else {
-            clearInterval(pingsender)
+            clearInterval(pingsender);
             // @ts-ignore
-            pingsender = undefined
+            pingsender = undefined;
           }
-        }
-        pingsender = setInterval(pingupdater, 1000)
-        pingupdater()
+        };
+        pingsender = setInterval(pingupdater, 1000);
+        pingupdater();
       }
-    })
+    });
     this.clientInt.on('error', (error) => {
-      log('http2 client error:', error)
+      log('http2 client error:', error);
       if (!this.connected && !authfail) {
         this.jsobj.onClientConnected({
-          success: false
-        })
+          success: false,
+        });
       }
-    })
+    });
     this.clientInt.on('remoteSettings', (settings) => {
       if (
         settings.enableConnectProtocol &&
@@ -266,58 +274,58 @@ export class Http2WebTransportClient {
       ) {
         // if (settings.webtansportmaxsessions)
         {
-          const retObj = {}
-          this.jsobj.onClientWebTransportSupport(retObj)
+          const retObj = {};
+          this.jsobj.onClientWebTransportSupport(retObj);
         }
       }
-    })
+    });
   }
 
   /**
    * @param {string} path
    */
   openWTSession(path) {
-    if (!this.clientInt) throw new Error('clientInt not present')
+    if (!this.clientInt) throw new Error('clientInt not present');
 
     const requestOpts = {
       ':method': 'CONNECT',
       ':protocol': 'webtransport',
       ':scheme': 'https',
       ':path': path,
-      authority: this.hostname,
-      origin: this.hostname,
+      'authority': this.hostname,
+      'origin': this.hostname,
       'webtransport-init': createWebTransportInit({
         initialUnidirectionalStreams: this.initialUnidirectionalStreams,
         initialBidirectionalLocalStreams: this.initialBidirectionalStreams,
-        initialBidirectionalRemoteStreams: this.initialBidirectionalStreams
-      })
-    }
+        initialBidirectionalRemoteStreams: this.initialBidirectionalStreams,
+      }),
+    };
     if (this.protocols.length > 0) {
       // @ts-ignore
       requestOpts['wt-available-protocols'] =
         '"' +
         ArrayPrototypeJoin(
           ArrayPrototypeMap(this.protocols, (/** @type {string} */ el) =>
-            StringPrototypeReplace(
-              StringPrototypeReplace(el, /\\/g, '\\\\'),
+            RegExpPrototypeSymbolReplace(
               /"/g,
-              '\\"'
-            )
+              RegExpPrototypeSymbolReplace(/\\/g, el, '\\\\'),
+              '\\"',
+            ),
           ),
-          '","'
+          '","',
         ) +
-        '"'
+        '"';
     }
 
-    const stream = this.clientInt.request(requestOpts)
-    const remoteSettings = this.clientInt.remoteSettings
+    const stream = this.clientInt.request(requestOpts);
+    const remoteSettings = this.clientInt.remoteSettings;
     // @ts-ignore
     stream.on('response', (headers) => {
       if (headers[':status'] !== 200) {
-        this.jsobj.onHttpWTSessionVisitor(undefined)
-        return // this is an error
+        this.jsobj.onHttpWTSessionVisitor(undefined);
+        return; // this is an error
       }
-      let capsuleSession
+      let capsuleSession;
       try {
         capsuleSession = createCapsuleWebtransportSession({
           stream,
@@ -331,12 +339,12 @@ export class Http2WebTransportClient {
             this.sessionShouldAutoTuneReceiveWindow,
           maxSessionFlowControlWindow: this.sessionFlowControlWindowSizeLimit,
           remoteSettings,
-          headers
-        })
+          headers,
+        });
       } catch {
-        stream.close(http2constants.NGHTTP2_PROTOCOL_ERROR)
-        this.jsobj.onHttpWTSessionVisitor(undefined)
-        return
+        stream.close(http2constants.NGHTTP2_PROTOCOL_ERROR);
+        this.jsobj.onHttpWTSessionVisitor(undefined);
+        return;
       }
 
       const retObj = {
@@ -345,20 +353,22 @@ export class Http2WebTransportClient {
         control: capsuleSession,
         creator: capsuleSession,
         sendBudget: this.streamFlowControlWindowSizeLimit,
-        reliable: true
-      }
-      this.jsobj.onHttpWTSessionVisitor(retObj)
-    })
+        reliable: true,
+      };
+      this.jsobj.onHttpWTSessionVisitor(retObj);
+    });
     stream.on('error', () => {
-      this.jsobj.onHttpWTSessionVisitor(undefined)
-      this.closeClient()
-    })
+      this.jsobj.onHttpWTSessionVisitor(undefined);
+      this.closeClient();
+    });
   }
 
   closeClient() {
     if (this.clientInt) {
-      if (this.connected) this.clientInt.close()
-      else this.clientInt.destroy()
+      if (this.connected) this.clientInt.close();
+      else this.clientInt.destroy();
     }
   }
 }
+
+module.exports = { Http2WebTransportClient };

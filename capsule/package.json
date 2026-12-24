@@ -1,6 +1,6 @@
 {
   "name": "@fails-components/webtransport-capsules",
-  "version": "1.6.8",
+  "version": "1.6.14",
   "description": "Capsule support for node.js and @fails-components/webtransport",
   "exports": {
     ".": {
@@ -43,7 +43,7 @@
   },
   "homepage": "https://github.com/fails-components/webtransport/tree/master/capsule#readme",
   "dependencies": {
-    "@fails-components/webtransport-node-backports": "=1.6.8",
+    "@fails-components/webtransport-node-backports": "=1.6.14",
     "@types/debug": "^4.1.7",
     "debug": "^4.3.4"
   },
